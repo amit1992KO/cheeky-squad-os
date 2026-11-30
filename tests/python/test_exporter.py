@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import subprocess
 from dataclasses import FrozenInstanceError, replace
@@ -21,7 +22,7 @@ from cheeky_squad_portability.exporter import (
     validate_prepared_export,
 )
 from cheeky_squad_portability.migration import load_roster
-from cheeky_squad_portability.receipt import ExportReceipt
+from cheeky_squad_portability.receipt import ExportReceipt, ReceiptFile
 
 ROOT = Path(__file__).parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "portable"
@@ -460,6 +461,42 @@ def test_reexport_only_updates_and_deletes_unmodified_receipt_owned_files(
         )
 
 
+def test_reexport_stops_when_a_modified_owned_file_is_no_longer_generated(
+    tmp_path: Path,
+) -> None:
+    target = repository(tmp_path)
+
+    def agents(*names: str) -> ProviderCompilers:
+        return ProviderCompilers(
+            claude_agents=lambda squad, _roster: {
+                f"agents/{squad_namespace(squad.squad.id)}--{name}.md": claude_agent_bytes(
+                    f"{squad_namespace(squad.squad.id)}--{name}", "v1"
+                )
+                for name in names
+            }
+        )
+
+    first = plan_export(
+        manifest=manifest(Destination.PROJECT, (Provider.CLAUDE,)),
+        roster=roster(),
+        compilers=agents("reader", "retired"),
+        target_root=target,
+    )
+    apply_export(first, confirmed_plan_id=first.plan.plan_id)
+    namespace = squad_namespace(first.plan.manifest.squad.id)
+    retired_path = f".claude/agents/{namespace}--retired.md"
+    (target / retired_path).write_bytes(b"owner edit\n")
+
+    with pytest.raises(ExportError, match=r"modified.*--retired\.md"):
+        plan_export(
+            manifest=first.plan.manifest,
+            roster=roster(),
+            compilers=agents("reader"),
+            target_root=target,
+        )
+    assert (target / retired_path).read_bytes() == b"owner edit\n"
+
+
 def test_apply_rechecks_preview_and_rolls_back_on_interruption(
     tmp_path: Path, compilers: ProviderCompilers
 ) -> None:
@@ -583,6 +620,81 @@ def test_user_uninstall_requires_separate_global_write_confirmation(
 
     assert result.receipt_retained is False
     assert not any(path.is_file() for path in fake_home.rglob("*"))
+
+
+def claim_in_receipt(receipt_path: Path, target: Path, relative: str) -> None:
+    """Hand-edit a receipt so it also claims an existing file it never generated."""
+
+    receipt = ExportReceipt.from_bytes(receipt_path.read_bytes())
+    claimed = ReceiptFile(
+        path=relative,
+        sha256=hashlib.sha256((target / relative).read_bytes()).hexdigest(),
+    )
+    files = tuple(sorted((*receipt.files, claimed), key=lambda item: item.path))
+    receipt_path.write_bytes(replace(receipt, files=files).to_bytes())
+
+
+def test_user_receipt_cannot_authorize_files_outside_the_squad_namespace(
+    tmp_path: Path, compilers: ProviderCompilers
+) -> None:
+    fake_home = tmp_path / "home"
+    fake_home.mkdir()
+    prepared = plan_export(
+        manifest=manifest(Destination.USER),
+        roster=roster(),
+        compilers=compilers,
+        target_root=fake_home,
+        home=fake_home,
+    )
+    apply_export(
+        prepared,
+        confirmed_plan_id=prepared.plan.plan_id,
+        global_write_confirmed=True,
+    )
+    (fake_home / ".zshrc").write_text("export PATH=/usr/bin\n", encoding="utf-8")
+    namespace = squad_namespace(prepared.plan.manifest.squad.id)
+    claim_in_receipt(fake_home / f".squad/receipts/{namespace}.json", fake_home, ".zshrc")
+
+    with pytest.raises(ExportError, match=r"not namespaced.*\.zshrc"):
+        plan_uninstall_export(
+            target_root=fake_home,
+            destination=Destination.USER,
+            squad_id=prepared.plan.manifest.squad.id,
+            home=fake_home,
+        )
+    assert (fake_home / ".zshrc").is_file()
+
+
+def test_project_receipt_cannot_authorize_files_outside_the_squad_namespace(
+    tmp_path: Path, compilers: ProviderCompilers
+) -> None:
+    target = repository(tmp_path)
+    prepared = plan_export(
+        manifest=manifest(Destination.PROJECT),
+        roster=roster(),
+        compilers=compilers,
+        target_root=target,
+    )
+    apply_export(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    (target / "src").mkdir()
+    (target / "src/app.py").write_text("print('owner code')\n", encoding="utf-8")
+    assert prepared.receipt_path is not None
+    claim_in_receipt(target / prepared.receipt_path, target, "src/app.py")
+
+    with pytest.raises(ExportError, match=r"not namespaced.*src/app\.py"):
+        plan_uninstall_export(
+            target_root=target,
+            destination=Destination.PROJECT,
+            squad_id=prepared.plan.manifest.squad.id,
+        )
+    with pytest.raises(ExportError, match=r"not namespaced.*src/app\.py"):
+        plan_export(
+            manifest=prepared.plan.manifest,
+            roster=roster(),
+            compilers=compilers,
+            target_root=target,
+        )
+    assert (target / "src/app.py").is_file()
 
 
 def test_validate_detects_hash_tampering_and_placeholders(

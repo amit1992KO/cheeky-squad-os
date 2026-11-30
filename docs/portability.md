@@ -200,6 +200,11 @@ delete a receipt-owned file only while its current hash still matches the previo
 receipt. An unowned collision or modified owned file stops the plan so the creator can
 decide what to preserve.
 
+A receipt is read back from the target, so it is treated as untrusted input. For
+`project` and `user` it may claim only paths namespaced for its own squad: the snapshot
+directory and the namespaced provider files. A receipt that lists anything else, such
+as source code or a shell profile, is rejected before any plan is built.
+
 Preview the exact receipt-authorized delete/write set first:
 
 ```bash
