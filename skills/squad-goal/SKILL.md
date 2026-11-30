@@ -149,7 +149,7 @@ those receipts and removes only receipt-owned, unmodified files.
 1. Confirm no dispatch is mid-flight (workers running, or worktrees with uncommitted changes the user hasn't dealt with). If in doubt, ask — never park under a running squad.
 2. Run the installed-export preflight above. If any receipt-backed project snapshot is active, refuse before moving a single file and require its receipt uninstall first. Never move a receipt into the parked directory.
 3. Pick the slug with the user. Refuse if `.squad/squads/<slug>/` already exists.
-4. Move `goal.md`, `roster.json`, `roster.md`, all `role-goal-*.md`, `verification.md`, and `world/` (if present — the whole directory, every `claims-<owner>.md` inside it) from `.squad/` into `.squad/squads/<slug>/`. **Never `partner.md`, `exports/`, `receipts/`, or an `export-receipt.json`** — they stay untouched (see above).
+4. Move `goal.md`, `roster.json`, `roster.md`, all `role-goal-*.md`, `verification.md`, and `world/` (if present — the whole directory, every `claims-<owner>.md` inside it) from `.squad/` into `.squad/squads/<slug>/`. **Never `partner.md`, `ontology.md`, `exports/`, `receipts/`, or an `export-receipt.json`** — they stay untouched (see above; `ontology.md` is the project's vocabulary, hard rule #17, and like `partner.md` it outlives any one squad).
 5. For each role, use the projected Claude `agent_file`. Move that file from `.claude/agents/` into `.squad/squads/<slug>/agents/`; never derive a path when the selected roster shape omits it.
 6. Delete any `.squad/role-comm-*.md`.
 7. Report: *"Squad `<slug>` parked. No active squad — run `squad-onboard` for a new one, or `switch` to a parked squad."*
