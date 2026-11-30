@@ -8,7 +8,7 @@ supported.
 ## Reporting a vulnerability
 
 Report privately through GitHub:
-<https://github.com/cheeky-amit/squad-os/security/advisories/new>
+<https://github.com/amit1992KO/squad-os/security/advisories/new>
 
 Please do not open a public issue for a vulnerability. Include the version, the
 platform, and the smallest input that reproduces it: a roster, a manifest, a receipt,
