@@ -205,7 +205,7 @@ everywhere it makes a claim:
 | **instructional** | The role is told the boundary; nothing blocks a violation |
 | **unsupported** | The provider does not offer the behavior in this release |
 
-Two limits worth knowing before you rely on it:
+Three limits worth knowing before you rely on it:
 
 - **The Claude permission hook is not a firewall.** It approves in-scope writes for you
   and defers everything else to the normal permission prompt, where you can still say
