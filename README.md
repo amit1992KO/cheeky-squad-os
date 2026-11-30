@@ -211,7 +211,7 @@ everywhere it makes a claim:
 | **instructional** | The role is told the boundary; nothing blocks a violation |
 | **unsupported** | The provider does not offer the behavior in this release |
 
-Two limits worth knowing before you rely on it:
+Three limits worth knowing before you rely on it:
 
 - **The Claude permission hook is not a firewall.** It approves in-scope writes for you
   and defers everything else to the normal permission prompt, where you can still say
@@ -235,6 +235,7 @@ vulnerability, see [SECURITY.md](SECURITY.md).
 | [docs/portability.md](docs/portability.md) | Export destinations, plans, receipts |
 | [docs/compatibility-security.md](docs/compatibility-security.md) | What each provider enforces |
 | [docs/providers/claude.md](docs/providers/claude.md), [codex.md](docs/providers/codex.md), [hermes.md](docs/providers/hermes.md), [openclaw.md](docs/providers/openclaw.md) | Activating an exported squad |
+| [docs/orca.md](docs/orca.md) | Running the roles as Orca workers, one worktree each |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is shipped and what is next |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 
