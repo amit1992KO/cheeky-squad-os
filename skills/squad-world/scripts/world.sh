@@ -289,7 +289,9 @@ US=$'\037'  # unit separator — never appears in prose, safe as a field delimit
 # a line's own newline is the only control character any output can carry
 # (the unit separator the records below are delimited by included). jq reads
 # the file as raw text, which also turns every invalid UTF-8 sequence into
-# U+FFFD.
+# U+FFFD. skills/squad-verify/scripts/verify.sh mirrors this filter, the
+# hidden-text rules in parse_file and the owner rule below, on purpose and not
+# by sourcing, so its world_conflicts agrees with this script: change both.
 CLEAN_FILTER='rtrimstr("\r") | explode | map(if . < 32 or . == 127 then 32 else . end) | implode'
 
 # --- Parse: one file → one record per "## Belief:" block ---------------------

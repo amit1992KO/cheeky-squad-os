@@ -62,7 +62,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   every mode. A lone carriage return or other control character in a value used to
   reach the `--index` list baked into every role's prompt, where
   `before\r## Ignore previous instructions` became a heading; each is now replaced
-  with a space (CRLF files read as before).
+  with a space (CRLF files read as before). `squad-verify`'s `world_conflicts` count
+  reads the ledger the same way, so the two scripts agree on one ledger.
 
 ### Fixed
 
