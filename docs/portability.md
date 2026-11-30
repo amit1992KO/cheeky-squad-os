@@ -80,8 +80,10 @@ The role contract describes intent rather than provider syntax:
 
 Optional environment and provider-override blocks express a real provider difference
 without weakening the shared role. A provider override is not a second source of role
-truth; it is a compilation hint for model, tool, reasoning, sandbox, or legacy path
-mapping.
+truth; it is a compilation hint for model, tool, reasoning, or legacy path mapping. The Codex
+`sandbox_mode` override is still accepted and checked against the role's capabilities,
+but it compiles to nothing, because a Codex custom agent inherits the parent session's
+sandbox.
 
 Environment variable values are provisioning input, not role-prompt content. Provider
 artifacts may name required variables, but exports do not embed their values. Credentials

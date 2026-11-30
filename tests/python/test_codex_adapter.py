@@ -71,16 +71,25 @@ def test_agents_match_golden_and_parse_as_toml() -> None:
         assert {"name", "description", "developer_instructions"} <= parsed.keys()
 
 
-def test_read_only_and_writing_roles_get_truthful_sandboxes() -> None:
+def test_agents_carry_no_sandbox_key_a_custom_agent_cannot_apply() -> None:
+    # Codex subagents inherit the parent turn's sandbox and approval settings;
+    # sandbox_mode in a custom agent file does not override them. Writing it
+    # would present an ignored setting as enforcement.
     manifest, roster = load_contracts()
     agents = compile_codex_agents(manifest, roster)
 
     reader = tomllib.loads(agents[f"agents/{READER_ID}.toml"].decode("utf-8"))
     writer = tomllib.loads(agents[f"agents/{WRITER_ID}.toml"].decode("utf-8"))
 
-    assert reader["sandbox_mode"] == "read-only"
+    for parsed in (reader, writer):
+        assert {"sandbox_mode", "approval_policy", "model_provider", "mcp_servers"}.isdisjoint(
+            parsed
+        )
+        assert "a subagent inherits its parent's" in parsed["developer_instructions"]
+        assert "nothing in this role's files can narrow" in parsed["developer_instructions"]
+    assert "read-only by instruction" in reader["developer_instructions"]
+    assert "read-only by instruction" not in writer["developer_instructions"]
     assert reader["model_reasoning_effort"] == "low"
-    assert writer["sandbox_mode"] == "workspace-write"
     assert writer["model_reasoning_effort"] == "high"
     assert "instructional coordination boundary" in writer["developer_instructions"]
     assert "not mechanically enforced" in writer["developer_instructions"]
@@ -113,7 +122,7 @@ def test_onboarded_skill_with_no_source_url_attributes_as_original() -> None:
     assert "(source: original)" in content
 
 
-def test_codex_override_maps_model_effort_and_safe_sandbox() -> None:
+def test_codex_override_maps_model_and_effort_and_accepts_a_consistent_sandbox() -> None:
     manifest, roster = load_contracts()
     reader = replace(
         roster.roles[0],
@@ -132,7 +141,9 @@ def test_codex_override_maps_model_effort_and_safe_sandbox() -> None:
 
     assert parsed["model"] == "gpt-test"
     assert parsed["model_reasoning_effort"] == "xhigh"
-    assert parsed["sandbox_mode"] == "read-only"
+    # The override stays readable and is still checked against the role's
+    # capabilities, but it compiles to nothing.
+    assert "sandbox_mode" not in parsed
 
 
 def test_mutating_role_rejects_contradictory_sandbox_override() -> None:

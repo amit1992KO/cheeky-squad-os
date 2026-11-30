@@ -55,7 +55,21 @@ from squad_portability.namespace import (
 )
 from squad_portability.runtime import is_private_runtime_path
 
-_RUNTIME = RuntimeDialect(label="Codex v1", policy="the active Codex sandbox and tool policy")
+# A Codex subagent inherits the parent turn's sandbox and approval settings, and
+# sandbox_mode or approval_policy in a custom agent file does not override them
+# (https://learn.chatgpt.com/docs/agent-configuration/subagents). Role text names
+# that parent policy and never a per-role sandbox.
+_RUNTIME = RuntimeDialect(
+    label="Codex v1",
+    policy=(
+        "the sandbox and approval policy of the Codex session running this role "
+        "(a subagent inherits its parent's), which nothing in this role's files can narrow"
+    ),
+    read_only_note=(
+        "It is read-only by instruction: nothing in this role's files narrows the "
+        "sandbox Codex runs it under."
+    ),
+)
 _MARKETPLACE = ".agents/plugins/marketplace.json"
 _PACKAGE_MANIFEST = ".codex-plugin/plugin.json"
 _PROFILE_EFFORT = {
@@ -200,18 +214,25 @@ def _codex_override(role: Role) -> CodexOverride | None:
     return role.provider_overrides.codex
 
 
-def _sandbox_mode(role: Role) -> str:
+def _check_sandbox_override(role: Role) -> None:
+    """Reject a ``sandbox_mode`` override that contradicts the role's capabilities.
+
+    The override is kept readable so existing rosters still load, but it compiles to
+    nothing: a Codex custom agent inherits the parent session's sandbox, and a
+    ``sandbox_mode`` key in its file does not override it.
+    """
+
     override = _codex_override(role)
     requested = None if override is None else override.sandbox_mode
+    if requested is None:
+        return
     if is_mutating(role):
-        if requested is not None and requested != "workspace-write":
+        if requested != "workspace-write":
             raise ContractError(
                 f"mutating role {role.id!r} must use Codex sandbox_mode workspace-write"
             )
-        return "workspace-write"
-    if requested is not None and requested != "read-only":
+    elif requested != "read-only":
         raise ContractError(f"read-only role {role.id!r} must use Codex sandbox_mode read-only")
-    return "read-only"
 
 
 def _reasoning_effort(role: Role) -> ReasoningEffort:
@@ -224,6 +245,7 @@ def _reasoning_effort(role: Role) -> ReasoningEffort:
 
 
 def _agent_toml(manifest: SquadManifest, role: Role) -> bytes:
+    _check_sandbox_override(role)
     override = _codex_override(role)
     lines = [
         f"name = {json_string(codex_role_id(manifest, role))}",
@@ -235,7 +257,6 @@ def _agent_toml(manifest: SquadManifest, role: Role) -> bytes:
     effort = _reasoning_effort(role)
     if effort is not ReasoningEffort.INHERIT:
         lines.append(f"model_reasoning_effort = {json_string(effort.value)}")
-    lines.append(f"sandbox_mode = {json_string(_sandbox_mode(role))}")
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 

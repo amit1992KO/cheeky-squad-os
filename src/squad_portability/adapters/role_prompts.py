@@ -31,11 +31,14 @@ class RuntimeDialect:
     """How role text names its runtime.
 
     ``label`` completes "an instructional coordination boundary in ..."; ``policy``
-    completes "remain subject to ...".
+    completes "remain subject to ...". ``read_only_note``, when set, follows the
+    sentence that calls a role read-only, for a runtime where nothing in the role's
+    own files can make it so.
     """
 
     label: str
     policy: str
+    read_only_note: str = ""
 
 
 def is_mutating(role: Role) -> bool:
@@ -79,7 +82,10 @@ def developer_instructions(manifest: SquadManifest, role: Role, runtime: Runtime
             "concurrently with another mutating squad role."
         )
     else:
-        lines.append("This role is read-only and may run concurrently with other read-only roles.")
+        read_only = "This role is read-only and may run concurrently with other read-only roles."
+        if runtime.read_only_note:
+            read_only = f"{read_only} {runtime.read_only_note}"
+        lines.append(read_only)
     lines.append(f"Capabilities and ownership remain subject to {runtime.policy}.")
     return "\n".join(lines)
 

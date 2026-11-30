@@ -5,6 +5,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Fixed
+
+- **Codex role agents no longer carry a `sandbox_mode` the runtime ignores.** Codex
+  documents that a subagent inherits the parent turn's sandbox and approval settings
+  and that `sandbox_mode` in a custom agent file does not override them. The generated
+  TOML drops the key; role instructions and docs now say a role's read-only intent is
+  instructional and that the parent session's sandbox applies. The roster's
+  `provider_overrides.codex.sandbox_mode` is still accepted and checked against the
+  role's capabilities, and compiles to nothing.
+
 ### Added
 
 - **Export to Hermes Agent and OpenClaw.** `providers` accepts `hermes` and `openclaw`.

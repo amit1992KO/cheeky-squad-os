@@ -11,13 +11,26 @@ Each role TOML contains the required fields:
 name = "<generated-provider-role-id>"
 description = "Write the verified release report"
 developer_instructions = "...provider-neutral purpose and boundaries..."
-sandbox_mode = "workspace-write"
 ```
 
 Optional model and reasoning settings are derived from the canonical reasoning profile
-or an explicit Codex override. Read-only roles default to `read-only`; roles with a
-mutating capability use `workspace-write`. Repo-local role skills are generated under
+or an explicit Codex override. Repo-local role skills are generated under
 `.agents/skills/`.
+
+The TOML carries no `sandbox_mode`. Codex documents that a subagent inherits "the
+parent turn's current sandbox and approval settings", and that `sandbox_mode`,
+`approval_policy`, `model_provider` and `mcp_servers` "don't override the parent
+configuration when placed in a custom agent file"
+([Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents)). Writing the
+key would present a setting the runtime ignores as a per-role sandbox. A role's
+read-only intent is therefore **instructional**: its developer instructions say it is
+read-only by instruction and that it runs under the parent session's sandbox.
+
+`provider_overrides.codex.sandbox_mode` stays a valid roster field, so existing rosters
+keep loading. It is still checked against the role's capabilities (a mutating role
+cannot ask for `read-only`, a read-only role cannot ask for `workspace-write`), and it
+compiles to nothing. Set sandbox and approval controls on the Codex session that
+dispatches the squad.
 
 Environment requirements may identify variable names, directories, or tool names;
 generated instructions do not embed environment variable values, live context locations,
@@ -83,12 +96,14 @@ the role owns a mechanically locked set of files.
 
 In Codex v1:
 
-- `sandbox_mode` is sandbox-enforced by the active Codex runtime;
-- provider tool policy remains sandbox/tool-policy enforced;
+- the parent Codex session's sandbox and approval policy are **sandbox-enforced** for
+  every role, because each subagent inherits them;
+- a role's read-only or mutating intent is **instructional**: no generated file sets a
+  per-role sandbox, since a custom agent file cannot override the parent's;
 - `file_ownership` is instructional;
 - there is no exported file-scope auto-approval hook;
 - the exporter does not claim Claude’s `PermissionRequest` hook applies to Codex.
 
-If a mutating role writes outside its instructed ownership paths, the active sandbox may
-still restrict where it can write, but this release does not register a narrower
+If a role writes outside its instructed ownership paths, the parent session's sandbox
+may still restrict where it can write, but this release does not register a narrower
 per-role file-scope mechanism. Reports and user-facing docs must preserve that distinction.

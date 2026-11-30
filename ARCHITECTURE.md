@@ -94,9 +94,11 @@ hooks in a generated plugin. Codex compiles project/user TOML agents and repo-lo
 skills. Its standalone package has a native manifest and prompt-bakes roles because the
 plugin package does not directly install the generated custom-agent discovery surface.
 
-Codex v1 ownership is instructional, and mutating roles dispatch sequentially. The
-active Codex sandbox enforces its sandbox mode; no file-scope auto-approval hook is
-registered or claimed.
+Codex v1 ownership is instructional, and mutating roles dispatch sequentially. A Codex
+subagent inherits the parent session's sandbox and approval settings, which a custom
+agent file cannot override, so the generated TOML sets no per-role sandbox: the parent's
+sandbox is enforced for every role, and a role's read-only intent is instructional. No
+file-scope auto-approval hook is registered or claimed.
 
 Hermes Agent and OpenClaw compile skills: a role skill per role and a lead skill that
 dispatches each role as a sub-agent (`delegate_task`, `sessions_spawn`). Hermes writes to

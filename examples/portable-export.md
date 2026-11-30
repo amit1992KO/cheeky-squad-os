@@ -74,8 +74,8 @@ paths printed by `plan` and the canonical-to-provider mapping in
 `provider-role-map.json`; do not hand-derive collision-safe IDs from the squad or role
 names.
 
-The Codex report writer declares `workspace-write` and instructs sequential dispatch.
-Its ownership list remains instructional. The Claude package may use the selected
+The Codex report writer instructs sequential dispatch and runs under the dispatching
+Codex session's sandbox; its ownership list remains instructional. The Claude package may use the selected
 runtime-owner hook when active.
 
 ## 4. Validate

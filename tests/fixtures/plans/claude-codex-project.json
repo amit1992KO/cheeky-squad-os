@@ -10,12 +10,12 @@
     {
       "executable": false,
       "path": ".agents/skills/acme-dportability-hdemo-role-evidence-hreader/SKILL.md",
-      "sha256": "f794bb4cc5039922ffec5a5da15bf991af9bcf289457fdd371db516420f731a5"
+      "sha256": "4a1a9b1906aa945efa5c51d0ad11fb7ab92df2d6d6f02bc3e604583ed639e10f"
     },
     {
       "executable": false,
       "path": ".agents/skills/acme-dportability-hdemo-role-report-hwriter/SKILL.md",
-      "sha256": "a0f69fc26787e81e4c8cbea11a742abd8b724c4f207d39a0619916d7b94da663"
+      "sha256": "02025de25eab0149735f1433c5d8e0c3b3c8e87ad8bb2ae0b169e713f5f1c5e3"
     },
     {
       "executable": false,
@@ -30,12 +30,12 @@
     {
       "executable": false,
       "path": ".codex/agents/acme-dportability-hdemo--evidence-reader.toml",
-      "sha256": "3f3c16c35061d8ed105a5ba6c1f456ca5a4914a79f3f23096fec92fb0243d94b"
+      "sha256": "7ef6936f0dbbf1be4f0d1387535aee7156d7e12c3008d6beeceb9cbd75c533fb"
     },
     {
       "executable": false,
       "path": ".codex/agents/acme-dportability-hdemo--report-writer.toml",
-      "sha256": "fa467f276b9a213ff780bc933dbebe58513be730c2ae86d396ee30d68b9ca9e3"
+      "sha256": "14c028637ff3a35d61aa3168208111ef60f3f9ad12a841307969ef194dfc8f4c"
     },
     {
       "executable": false,
@@ -60,7 +60,7 @@
     {
       "executable": false,
       "path": ".squad/exports/acme-dportability-hdemo/export-receipt.json",
-      "sha256": "6fdb1a8d2bdbeeeb52fd0f336240ba123554579ddb2c6e6b6a79ecbf2c9a5bbb"
+      "sha256": "08fe900e7a46a25cf1634614587daa3755df8fddd0c21b9ec3d3492343d0fea0"
     },
     {
       "executable": false,
