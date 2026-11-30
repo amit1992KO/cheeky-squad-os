@@ -168,7 +168,7 @@ disciplines, one release.
 
 ### Security
 
-These two fixes merged between 1.1.0 and 1.2.0 and first shipped in 1.2.0. They were
+These fixes merged between 1.1.0 and 1.2.0 and first shipped in 1.2.0. They were
 missing from these notes when 1.2.0 was cut.
 
 - **Provisioning no longer word-splits or glob-expands a roster-controlled path
