@@ -3,7 +3,8 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-from dataclasses import FrozenInstanceError, replace
+from collections.abc import Mapping
+from dataclasses import FrozenInstanceError, dataclass, field, replace
 from pathlib import Path
 
 import pytest
@@ -22,6 +23,7 @@ from squad_portability.exporter import (
     validate_installed_export,
     validate_prepared_export,
 )
+from squad_portability.layout import ArtifactLayout, OwnedRoot
 from squad_portability.migration import load_roster
 from squad_portability.receipt import ExportReceipt, ReceiptFile
 from squad_portability.runtime import collect_runtime_files
@@ -701,7 +703,16 @@ def test_project_receipt_cannot_authorize_files_outside_the_squad_namespace(
 
 @pytest.mark.parametrize(
     "unowned",
-    ["notes.md", "docs/notes.md", "roles/notes.md", "plugins/{namespace}/notes.md"],
+    [
+        "notes.md",
+        "docs/notes.md",
+        "roles/notes.md",
+        "plugins/{namespace}/notes.md",
+        # A squad's live state shares the snapshot's directory name.
+        ".squad/goal.md",
+        ".squad/verification.md",
+        ".squad/role-goal-reader.md",
+    ],
 )
 def test_plugin_receipt_cannot_authorize_files_outside_the_plugin_layout(
     tmp_path: Path, compilers: ProviderCompilers, unowned: str
@@ -941,6 +952,107 @@ def test_registry_holds_one_adapter_per_provider_and_one_injection_path(
             target_root=repository(tmp_path),
             compilers=compilers,
             adapters=AdapterRegistry((ClaudeAdapter(), CodexAdapter())),
+        )
+
+
+def test_reexport_without_a_provider_removes_that_providers_files(tmp_path: Path) -> None:
+    # Why receipt ownership spans every registered adapter, not just the selected
+    # ones: the old receipt still owns Codex files after Codex is deselected.
+    target = repository(tmp_path)
+    both = plan_export(manifest=manifest(Destination.PROJECT), roster=roster(), target_root=target)
+    apply_export(both, confirmed_plan_id=both.plan.plan_id)
+    codex_files = [
+        item.path for item in both.writes if item.path.startswith((".codex/", ".agents/"))
+    ]
+    assert codex_files
+
+    claude_only = plan_export(
+        manifest=manifest(Destination.PROJECT, (Provider.CLAUDE,)),
+        roster=roster(),
+        target_root=target,
+    )
+    assert sorted(item.path for item in claude_only.plan.deletes) == sorted(codex_files)
+    apply_export(claude_only, confirmed_plan_id=claude_only.plan.plan_id)
+
+    assert not any((target / path).exists() for path in codex_files)
+    validate_installed_export(
+        target_root=target,
+        destination=Destination.PROJECT,
+        squad_id=claude_only.plan.manifest.squad.id,
+    )
+
+
+@dataclass(frozen=True)
+class RelocatedCodex:
+    """A Codex adapter that discovers its agents from another directory."""
+
+    inner: CodexAdapter = field(default_factory=CodexAdapter)
+    provider: Provider = Provider.CODEX
+
+    def supports(self, destination: Destination) -> bool:
+        return self.inner.supports(destination)
+
+    def compile(
+        self, squad: SquadManifest, squad_roster: Roster, runtime_files: Mapping[str, bytes]
+    ) -> dict[str, bytes]:
+        compiled = self.inner.compile(squad, squad_roster, runtime_files)
+        return {
+            path.replace(".codex/agents/", ".codex/custom/"): content
+            for path, content in compiled.items()
+        }
+
+    def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
+        return ArtifactLayout(
+            roots=(
+                OwnedRoot(".codex/custom/", (f"{namespace}--",)),
+                OwnedRoot(".agents/skills/", (f"{namespace}-role-",)),
+            )
+        )
+
+    def validate(self, squad: SquadManifest, files: Mapping[str, bytes]) -> None:
+        return None
+
+    def activation_notes(self, squad: SquadManifest) -> str:
+        return ""
+
+
+def test_an_export_made_with_a_custom_registry_validates_and_uninstalls_with_it(
+    tmp_path: Path,
+) -> None:
+    target = repository(tmp_path)
+    registry = AdapterRegistry((ClaudeAdapter(), RelocatedCodex()))
+    prepared = plan_export(
+        manifest=manifest(Destination.PROJECT),
+        roster=roster(),
+        target_root=target,
+        adapters=registry,
+    )
+    apply_export(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    relocated = [item.path for item in prepared.writes if item.path.startswith(".codex/custom/")]
+    assert relocated
+    squad_id = prepared.plan.manifest.squad.id
+
+    validate_installed_export(
+        target_root=target, destination=Destination.PROJECT, squad_id=squad_id, adapters=registry
+    )
+    uninstall = plan_uninstall_export(
+        target_root=target, destination=Destination.PROJECT, squad_id=squad_id, adapters=registry
+    )
+    apply_uninstall_export(uninstall, confirmed_plan_id=uninstall.plan.plan_id)
+    assert not any((target / path).exists() for path in relocated)
+
+    # The built-in registry does not know that directory, so it refuses the receipt
+    # rather than guess at ownership.
+    reapplied = plan_export(
+        manifest=manifest(Destination.PROJECT),
+        roster=roster(),
+        target_root=target,
+        adapters=registry,
+    )
+    apply_export(reapplied, confirmed_plan_id=reapplied.plan.plan_id)
+    with pytest.raises(ExportError, match=r"not namespaced.*\.codex/custom/"):
+        plan_uninstall_export(
+            target_root=target, destination=Destination.PROJECT, squad_id=squad_id
         )
 
 

@@ -522,16 +522,18 @@ def _capture_state(root: Path, target_path: str) -> PathState:
 def _engine_layout(destination: Destination, namespace: str) -> ArtifactLayout:
     """Every path the engine itself writes for a squad at ``destination``."""
 
-    _, _, receipt = _canonical_paths(destination, namespace)
-    layout = ArtifactLayout(
-        files=frozenset({receipt}),
-        roots=(OwnedRoot(f"{snapshot_prefix(destination, namespace)}/"),),
-    )
+    manifest_path, roster_path, receipt = _canonical_paths(destination, namespace)
+    prefix = snapshot_prefix(destination, namespace)
     if destination is Destination.PLUGIN:
-        layout |= ArtifactLayout(
-            files=frozenset({"ACTIVATION.md", "LICENSE"}), roots=(OwnedRoot("shared/"),)
+        # A plugin's snapshot sits directly in .squad/, the directory a squad's live
+        # state (goal, roster, verification, ledger) also uses, so it is owned file
+        # by file. shared/ holds whatever runtime the caller vendored, so it is
+        # owned as a directory.
+        return ArtifactLayout(
+            files=frozenset({manifest_path, roster_path, receipt, "ACTIVATION.md", "LICENSE"}),
+            roots=(OwnedRoot(f"{prefix}/context/"), OwnedRoot("shared/")),
         )
-    return layout
+    return ArtifactLayout(files=frozenset({receipt}), roots=(OwnedRoot(f"{prefix}/"),))
 
 
 def _validate_owned_namespaces(
@@ -1088,14 +1090,22 @@ def validate_installed_export(
     destination: Destination,
     squad_id: str,
     home: Path | None = None,
+    adapters: AdapterRegistry | None = None,
 ) -> ValidationReport:
-    """Validate receipt hashes, canonical contracts, placeholders, and provider artifacts."""
+    """Validate receipt hashes, canonical contracts, placeholders, and provider artifacts.
+
+    ``adapters`` must be the registry the export was made with; it defaults to the
+    built-in providers.
+    """
 
     root = _target_path(destination, target_root, home)
     if root is None:
         raise ExportError("session exports have no installed files to validate")
     manifest_path, roster_path, receipt_path = _installed_common_paths(destination, squad_id)
-    receipt, _ = _load_receipt(root, receipt_path, squad_id=squad_id, destination=destination)
+    registry = DEFAULT_ADAPTERS if adapters is None else adapters
+    receipt, _ = _load_receipt(
+        root, receipt_path, squad_id=squad_id, destination=destination, registry=registry
+    )
     if receipt is None:
         raise ExportError("installed export receipt is missing")
     files: dict[str, bytes] = {}
@@ -1122,9 +1132,7 @@ def validate_installed_export(
     if manifest.execution_mode is not roster.execution_mode:
         raise ExportError("installed manifest and roster execution modes do not match")
     _validate_receipt_source(receipt, manifest, roster)
-    _validate_artifacts(
-        manifest, roster, destination, files, squad_namespace(squad_id), DEFAULT_ADAPTERS
-    )
+    _validate_artifacts(manifest, roster, destination, files, squad_namespace(squad_id), registry)
     return ValidationReport(
         squad_id=squad_id,
         destination=destination,
@@ -1138,8 +1146,13 @@ def plan_uninstall_export(
     destination: Destination,
     squad_id: str,
     home: Path | None = None,
+    adapters: AdapterRegistry | None = None,
 ) -> PreparedUninstall:
-    """Preview the exact receipt-authorized removal without changing the filesystem."""
+    """Preview the exact receipt-authorized removal without changing the filesystem.
+
+    ``adapters`` must be the registry the export was made with; it defaults to the
+    built-in providers.
+    """
 
     if destination is Destination.SESSION:
         raise ExportError("session exports create nothing to uninstall")
@@ -1148,7 +1161,11 @@ def plan_uninstall_export(
     _reject_abandoned_transactions(root)
     manifest_path, _, receipt_path = _installed_common_paths(destination, squad_id)
     receipt, receipt_state = _load_receipt(
-        root, receipt_path, squad_id=squad_id, destination=destination
+        root,
+        receipt_path,
+        squad_id=squad_id,
+        destination=destination,
+        registry=DEFAULT_ADAPTERS if adapters is None else adapters,
     )
     if receipt is None:
         raise ExportError("export receipt is missing; no files can be safely uninstalled")
