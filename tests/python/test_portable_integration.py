@@ -338,17 +338,34 @@ def test_malformed_receipt_blocks_plan_and_uninstall(tmp_path: Path) -> None:
         )
 
 
-def test_release_versions_match_portable_goldens() -> None:
+def test_every_shipped_manifest_declares_the_release_version() -> None:
+    # Claude Code and Codex decide whether an installed plugin is out of date from
+    # these version fields, so a release that leaves one behind never reaches users.
     package = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    version = package["project"]["version"]
+    assert package["project"]["version"] == "1.2.1"
+
+    claude = _json(ROOT / ".claude-plugin/plugin.json")
+    codex = _json(ROOT / ".codex-plugin/plugin.json")
+    marketplace = _json(ROOT / ".claude-plugin/marketplace.json")
+    assert isinstance(claude, dict) and isinstance(codex, dict)
+    assert isinstance(marketplace, dict)
+    assert claude["version"] == "1.2.1"
+    assert codex["version"] == "1.2.1"
+    assert [entry["version"] for entry in marketplace["plugins"]] == ["1.2.1"]
+
+
+def test_portable_goldens_carry_their_manifests_export_version() -> None:
+    # The fixture manifest is an input document: its export_version is whatever the
+    # squad was exported with, and the generated packages must repeat it. It does not
+    # move with each release of the exporter.
     manifest = _json(FIXTURES / "manifest-v2.json")
     assert isinstance(manifest, dict)
 
-    assert version == manifest["export_version"] == "1.2.0"
+    assert manifest["export_version"] == "1.2.0"
     for path in (
         ROOT / "tests/fixtures/providers/claude/plugin.json",
         ROOT / "tests/fixtures/providers/codex/plugin/.codex-plugin/plugin.json",
     ):
         value = _json(path)
         assert isinstance(value, dict)
-        assert value["version"] == version
+        assert value["version"] == manifest["export_version"]

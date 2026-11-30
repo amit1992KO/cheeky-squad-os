@@ -9,7 +9,7 @@ packages the same roles for Claude Code, Codex, Hermes Agent and OpenClaw.*
 
 [![CI](https://github.com/cheeky-amit/squad-os/actions/workflows/ci.yml/badge.svg)](https://github.com/cheeky-amit/squad-os/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.2.1-blue.svg)](CHANGELOG.md)
 [![Providers](https://img.shields.io/badge/providers-Claude_Code_%7C_Codex_%7C_Hermes_%7C_OpenClaw-6f42c1.svg)](docs/compatibility-security.md)
 
 **[Quickstart](#quickstart)** · **[How it works](#how-it-works)** ·
