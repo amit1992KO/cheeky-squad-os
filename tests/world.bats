@@ -591,3 +591,110 @@ belief_keys() {
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
+
+@test "a block inside a fenced code block is not a belief, in any mode" {
+  {
+    valid_block live-key
+    printf '## Example\n\n'
+    printf '```markdown\n'
+    valid_block hidden-backtick
+    printf '```\n'
+    printf '   ~~~\n'
+    valid_block hidden-tilde
+    # Neither a shorter run nor the other character closes a fence.
+    printf '~~\n```\n'
+    valid_block still-hidden-tilde
+    printf '~~~~\n'
+    valid_block after-fences
+    printf '````\n'
+    valid_block hidden-long
+    printf '```\n'
+    valid_block still-hidden-long
+    printf '````  \n'
+    valid_block after-long
+    # A backtick fence's info string has no backtick: this opens no fence.
+    printf '``` not `a fence`\n'
+    valid_block not-fenced
+  } > "$PROJECT_DIR/.squad/world/claims-auditor.md"
+  run_world
+  [ "$status" -eq 0 ]
+  [ "$(belief_keys)" = "$(printf 'after-fences\nafter-long\nlive-key\nnot-fenced')" ]
+  [[ "$output" != *"hidden-"* ]]
+  [[ "$output" != *"still-hidden"* ]]
+  printf '%s\n' "$output" | tail -n 1 | jq -e '.beliefs == 4 and .live == 4 and .invalid == 0'
+  run_world --index
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"- live-key:"* ]]
+  [[ "$output" == *"- after-fences:"* ]]
+  [[ "$output" != *"hidden-"* ]]
+  [[ "$output" != *"still-hidden"* ]]
+  [[ "$output" == *"Invalid: 0 "* ]]
+}
+
+@test "an unclosed fence hides the rest of the file" {
+  {
+    valid_block live-key
+    printf '~~~\n'
+    valid_block hidden-to-the-end
+  } > "$PROJECT_DIR/.squad/world/claims-auditor.md"
+  run_world --index
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"- live-key:"* ]]
+  [[ "$output" != *"hidden-to-the-end"* ]]
+}
+
+@test "a fenced example can neither duplicate a live key nor start a dispute" {
+  {
+    valid_block shared
+    printf '```\n'
+    valid_block shared
+    printf '```\n'
+  } > "$PROJECT_DIR/.squad/world/claims-auditor.md"
+  {
+    printf '```\n'
+    valid_block shared
+    printf '```\n'
+  } > "$PROJECT_DIR/.squad/world/claims-scout.md"
+  run_world
+  [ "$status" -eq 0 ]
+  [[ "$output" != *'"duplicate_live_key"'* ]]
+  [[ "$output" != *'"conflict"'* ]]
+  printf '%s\n' "$output" | tail -n 1 | jq -e '.live == 1 and .invalid == 0 and .conflicts == 0'
+}
+
+@test "a field line inside a fence does not count toward its block, and a fenced heading does not end it" {
+  {
+    printf '## Belief: half-hidden\n\nClaim: c.\n```\nSource: x\n## Notes\n```\nGrade: confirmed\nObserved: 2026-07-01\n'
+    valid_block ok-key
+  } > "$PROJECT_DIR/.squad/world/claims-auditor.md"
+  run_world
+  [ "$status" -eq 0 ]
+  printf '%s\n' "$output" | grep '"invalid":"half-hidden"' | jq -e '.reasons == ["missing_source"]'
+  [ "$(belief_keys)" = "ok-key" ]
+}
+
+@test "a ledger whose only block is in a fence emits nothing, in either mode" {
+  {
+    printf '```\n'
+    valid_block example
+    printf '```\n'
+  } > "$PROJECT_DIR/.squad/world/claims-auditor.md"
+  run_world
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  run_world --index
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "a fence inside a comment, and a comment inside a fence, hide only what they enclose" {
+  {
+    printf '<!--\n```\n-->\n'
+    valid_block after-comment
+    printf '```\n<!--\n```\n'
+    valid_block after-fence
+  } > "$PROJECT_DIR/.squad/world/claims-auditor.md"
+  run_world
+  [ "$status" -eq 0 ]
+  [ "$(belief_keys)" = "$(printf 'after-comment\nafter-fence')" ]
+}

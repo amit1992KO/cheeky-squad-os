@@ -275,24 +275,52 @@ parse_file() {
       sub(/[[:space:]]*<!--.*$/, "", s)
       sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s
     }
+    # A fence opens on a line of three or more backticks or tildes (the
+    # info string of a backtick fence has no backtick) and closes on a line
+    # of the same character, at least as long, with nothing after it but
+    # spaces. fch and flen remember the opener. (No apostrophes in awk
+    # comments: this program sits inside single quotes.)
+    function fence_open(line,    s, c, n) {
+      s = line; sub(/^ */, "", s)
+      c = substr(s, 1, 1); n = 0
+      while (substr(s, n + 1, 1) == c) n++
+      if (n < 3) return 0
+      if (c == "`" && index(substr(s, n + 1), "`") > 0) return 0
+      fch = c; flen = n
+      return 1
+    }
+    function fence_close(line,    s, n) {
+      if (line !~ /^(   |  | )?(```|~~~)/) return 0
+      s = line; sub(/^ */, "", s)
+      n = 0
+      while (substr(s, n + 1, 1) == fch) n++
+      return n >= flen && substr(s, n + 1) ~ /^[ \t]*$/
+    }
     function emit() {
       if (have) {
         printf "%s\037%s\037%s\037%s\037%s\037%s\037%s\n", key, claim, source, grade, observed, status, notes
       }
     }
     BEGIN { have = 0 }
-    # Hidden text is skipped whole, as a Markdown renderer hides it, so a
-    # human can disable a block by commenting it out. An HTML comment block
-    # starts on a line whose first characters (after up to three spaces) are
-    # "<!--" and ends at the end of the first line that contains "-->", the
-    # opening line included. No heading, field or block inside it is seen,
-    # and it neither ends a belief block nor counts toward one.
+    # Hidden text is skipped whole, as a Markdown renderer hides it. So a
+    # human can disable a block by commenting it out, and a documentation
+    # example in a fence is not a belief. No heading, field or block inside
+    # either is seen: it neither ends a belief block nor counts toward one.
+    #
+    # An HTML comment block starts on a line whose first characters (after
+    # up to three spaces) are "<!--" and ends at the end of the first line
+    # that contains "-->", the opening line included. A fence left open runs
+    # to the end of the file. The fence lines themselves are skipped too.
+    # The order matters: inside a comment a fence marker is comment text,
+    # and inside a fence a comment marker is code.
     incomment { if (index($0, "-->") > 0) incomment = 0; next }
+    infence   { if (fence_close($0)) infence = 0; next }
     /^(   |  | )?<!--/ {
       s = $0; sub(/^ *<!--/, "", s)
       if (index(s, "-->") == 0) incomment = 1
       next
     }
+    /^(   |  | )?(```|~~~)/ && fence_open($0) { infence = 1; next }
     /^##[ \t]+Belief:/ {
       emit()
       key = $0
