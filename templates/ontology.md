@@ -81,8 +81,12 @@ WHAT ontology.sh CHECKS (reason codes on an `invalid` line):
                                   label (its own included)
   avoid_shared                    two live terms avoid the same word
   missing_asks, missing_needs     a required question field is empty
+  too_long                        the heading's key or a field value is
+                                  over 1000 bytes
 Words are compared case-insensitively. An invalid block never reaches the
-index, the drift check or the SKOS export. A retired term stays on record,
+index, the drift check or the SKOS export. Each `--index` line is cut to
+300 characters, the last one an ellipsis (…), so one long definition
+cannot crowd the others out of a prompt. A retired term stays on record,
 is never checked against the others and never counts as a target.
 
 WHAT THIS DOES NOT DO - stated plainly:

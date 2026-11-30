@@ -16,7 +16,8 @@
 #      "questions":N,"covered":N,"uncovered":N}
 #   ontology.sh --index [--cap N]  the literal text a spawn prompt pastes in:
 #     ## Vocabulary
-#     - <key> "<label>" (<kind>): <definition> [avoid: <w>, <w>]   key order
+#     - <key> "<label>" (<kind>): <definition> [avoid: <w>, <w>]   key order,
+#       each line cut to 300 characters, the last one "…"
 #     +<N> more on disk                         only beyond --cap (default 40)
 #   ontology.sh --check <file>...  every remaining argument is a file:
 #     {"drift":"<avoided word>","use":"<term-key>","file":"<path>","line":N}
@@ -32,6 +33,9 @@
 # --index and --skos are also silent when no live valid term exists, so a
 # prompt never gets an empty heading. The default mode keeps talking then:
 # it is the human's inspection surface, and silence would hide why.
+#
+# LIMITS: a heading key or field value over 1000 bytes makes its block
+# invalid (too_long); an --index line is cut to 300 characters.
 #
 # Unknown arguments are ignored: this is a reporting tool, not a gate.
 
@@ -79,6 +83,13 @@ trap 'rm -rf "$TMP"' EXIT
 
 US=$'\037'  # field separator; list items inside a field are joined with \036
 
+# Size limits. A heading key or a field value longer than FIELD_MAX bytes
+# (after trimming) makes its block invalid with too_long; nothing of it
+# reaches a prompt. Every --index line is cut to INDEX_WIDTH characters,
+# the last one an ellipsis, so one term can never dominate a prompt.
+FIELD_MAX=1000
+INDEX_WIDTH=300
+
 # --- Clean the input, once, for every mode -------------------------------------
 #
 # Everything below reads this copy, never the raw file. One CR at the end of
@@ -110,7 +121,7 @@ jq -Rr 'rtrimstr("\r") | explode | map(if . < 32 or . == 127 then 32 else . end)
 # an unclosed fence runs to the end of the file. No heading, field or
 # block inside either is seen.
 RECORDS="$TMP/records"
-awk '
+awk -v max="$FIELD_MAX" '
   function trim(s) {
     sub(/[[:space:]]*<!--.*$/, "", s)
     sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s
@@ -131,6 +142,31 @@ awk '
     while (substr(s, n + 1, 1) == fch) n++
     return n >= flen && substr(s, n + 1) ~ /^[ \t]*$/
   }
+  # A value over the limit marks the block too long and is cut, so a huge
+  # value never travels further than this parse.
+  function bounded(v) {
+    if (length(v) > max) { long = 1; v = substr(v, 1, max) }
+    return v
+  }
+  function value(line, name) { sub("^" name ":", "", line); return bounded(trim(line)) }
+  function emit() {
+    if (type == "T") {
+      printf "T\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%d\n", \
+        key, f["Label"], f["Kind"], f["Definition"], f["Avoid"], \
+        f["Relates"], f["Source"], f["Status"], long
+    } else if (type == "Q") {
+      printf "Q\037%s\037%s\037%s\037%d\n", key, f["Asks"], f["Needs"], long
+    }
+    type = ""
+  }
+  function start(t, line) {
+    emit()
+    type = t; key = line; long = 0
+    sub(/^##[ \t]+(Term|Question):/, "", key)
+    key = bounded(trim(key))
+    split("Label Kind Definition Avoid Relates Source Status Asks Needs", names, " ")
+    for (i in names) f[names[i]] = ""
+  }
   incomment { if (index($0, "-->") > 0) incomment = 0; next }
   infence   { if (fence_close($0)) infence = 0; next }
   /^(   |  | )?<!--/ {
@@ -139,25 +175,6 @@ awk '
     next
   }
   /^(   |  | )?(```|~~~)/ && fence_open($0) { infence = 1; next }
-  function value(line, name) { sub("^" name ":", "", line); return trim(line) }
-  function emit() {
-    if (type == "T") {
-      printf "T\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", \
-        key, f["Label"], f["Kind"], f["Definition"], f["Avoid"], \
-        f["Relates"], f["Source"], f["Status"]
-    } else if (type == "Q") {
-      printf "Q\037%s\037%s\037%s\n", key, f["Asks"], f["Needs"]
-    }
-    type = ""
-  }
-  function start(t, line) {
-    emit()
-    type = t; key = line
-    sub(/^##[ \t]+(Term|Question):/, "", key)
-    key = trim(key)
-    split("Label Kind Definition Avoid Relates Source Status Asks Needs", names, " ")
-    for (i in names) f[names[i]] = ""
-  }
   /^##[ \t]+Term:/     { start("T", $0); next }
   /^##[ \t]+Question:/ { start("Q", $0); next }
   /^#+[ \t]/           { emit(); next }
@@ -212,6 +229,7 @@ awk -F"$US" '
     if ($5 == "") add("missing_definition")
     if ($8 == "") add("missing_source")
     if (status != "live" && status != "retired") add("bad_status")
+    if ($10 == "1") add("too_long")
     if (reasons != "") { printf "X\037%s\037term\037%s\n", $2, reasons; next }
     nt++
     tkey[nt] = $2; tlabel[nt] = $3; tkind[nt] = $4; tdef[nt] = $5
@@ -224,6 +242,7 @@ awk -F"$US" '
     check_key($2)
     if ($3 == "") add("missing_asks")
     if (list($4, ",") == "") add("missing_needs")
+    if ($5 == "1") add("too_long")
     if (reasons != "") { printf "X\037%s\037question\037%s\n", $2, reasons; next }
     nq++; qkey[nq] = $2; qasks[nq] = $3; qneeds[nq] = list($4, ","); nqk[$2]++
     next
@@ -305,46 +324,30 @@ awk -F"$US" '
   }
 ' "$RECORDS" > "$VALIDATED"
 
-count() { awk -F"$US" -v t="$1" '$1==t' "$VALIDATED" | wc -l | tr -d ' '; }
-
 # --- Mode: default JSON lines ------------------------------------------------------
-
+#
+# One jq reads every record from its input, so no value is ever an argument
+# (no size can hit the argument limit), and the summary is counted from the
+# same records as the lines above it, so the two always agree.
 if [ "$MODE" = "default" ]; then
-  while IFS="$US" read -r t key label kind definition avoid relates source status; do
-    [ "$t" = "V" ] || continue
-    jq -nc --arg term "$key" --arg label "$label" --arg kind "$kind" \
-      --arg definition "$definition" --arg avoid "$avoid" --arg relates "$relates" \
-      --arg source "$source" --arg status "$status" '
-      def items: if . == "" then [] else split("\u001e") end;
-      {term:$term, label:$label, kind:$kind, definition:$definition,
-       avoid: ($avoid | items),
-       relates: ($relates | items | map([splits("[ \t]+")] | {relation: .[0], target: .[1]})),
-       source:$source, status:$status}'
-  done < "$VALIDATED"
-
-  while IFS="$US" read -r t key block reasons; do
-    [ "$t" = "X" ] || continue
-    jq -nc --arg invalid "$key" --arg block "$block" --arg r "$reasons" \
-      '{invalid:$invalid, block:$block, reasons: ($r | split(","))}'
-  done < "$VALIDATED"
-
-  while IFS="$US" read -r t key asks needs covered missing; do
-    [ "$t" = "Q" ] || continue
-    jq -nc --arg q "$key" --arg asks "$asks" --arg needs "$needs" \
-      --argjson covered "$([ "$covered" = 1 ] && echo true || echo false)" --arg missing "$missing" '
-      def items: if . == "" then [] else split("\u001e") end;
-      {question:$q, asks:$asks, needs:($needs | items), covered:$covered,
-       missing:($missing | items)}'
-  done < "$VALIDATED"
-
-  TERMS=$(count V)
-  LIVE=$(awk -F"$US" '$1=="V" && $9=="live"' "$VALIDATED" | wc -l | tr -d ' ')
-  RETIRED=$((TERMS - LIVE))
-  jq -nc --argjson terms "$TERMS" --argjson live "$LIVE" --argjson retired "$RETIRED" \
-    --argjson invalid "$(count X)" --argjson questions "$(count Q)" \
-    --argjson covered "$(awk -F"$US" '$1=="Q" && $5=="1"' "$VALIDATED" | wc -l | tr -d ' ')" \
-    '{summary:true, terms:$terms, live:$live, retired:$retired, invalid:$invalid,
-      questions:$questions, covered:$covered, uncovered:($questions - $covered)}'
+  jq -nRc '
+    def items: if . == "" then [] else split("\u001e") end;
+    [inputs | split("\u001f")] as $r
+    | ([$r[] | select(.[0] == "V")]) as $v
+    | ([$r[] | select(.[0] == "Q")]) as $q
+    | ($v[] | {term:.[1], label:.[2], kind:.[3], definition:.[4], avoid:(.[5] | items),
+               relates:(.[6] | items | map(split(" ") | map(select(. != ""))
+                                         | {relation:.[0], target:.[-1]})),
+               source:.[7], status:.[8]}),
+      ($r[] | select(.[0] == "X") | {invalid:.[1], block:.[2], reasons:(.[3] | split(","))}),
+      ($q[] | {question:.[1], asks:.[2], needs:(.[3] | items), covered:(.[4] == "1"),
+               missing:(.[5] | items)}),
+      ([$v[] | select(.[8] == "live")] | length) as $live
+      | ([$q[] | select(.[4] == "1")] | length) as $covered
+      | {summary:true, terms:($v | length), live:$live, retired:(($v | length) - $live),
+         invalid:([$r[] | select(.[0] == "X")] | length), questions:($q | length),
+         covered:$covered, uncovered:(($q | length) - $covered)}
+  ' < "$VALIDATED"
   exit 0
 fi
 
@@ -358,15 +361,15 @@ awk -F"$US" '$1=="V" && $9=="live"' "$VALIDATED" | sort -t"$US" -k2,2 > "$LIVE_T
 # exists: a prompt has nothing to be told, so it gets no heading at all.
 if [ "$MODE" = "index" ]; then
   [ -s "$LIVE_TERMS" ] || exit 0
-  printf '## Vocabulary\n'
-  awk -F"$US" -v cap="$CAP" '
-    NR <= cap {
-      line = "- " $2 " \"" $3 "\" (" $4 "): " $5
-      if ($6 != "") { a = $6; gsub(/\036/, ", ", a); line = line " [avoid: " a "]" }
-      print line
-    }
-    END { if (NR > cap) print "+" (NR - cap) " more on disk" }
-  ' "$LIVE_TERMS"
+  jq -nRr --argjson cap "$CAP" --argjson width "$INDEX_WIDTH" '
+    [inputs | split("\u001f")] as $t
+    | "## Vocabulary",
+      ($t[:$cap][]
+       | "- \(.[1]) \"\(.[2])\" (\(.[3])): \(.[4])"
+         + (if .[5] == "" then "" else " [avoid: \(.[5] | split("\u001e") | join(", "))]" end)
+       | if length > $width then .[:$width - 1] + "\u2026" else . end),
+      (if ($t | length) > $cap then "+\(($t | length) - $cap) more on disk" else empty end)
+  ' < "$LIVE_TERMS"
   exit 0
 fi
 

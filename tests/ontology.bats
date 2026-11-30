@@ -531,3 +531,51 @@ term:latin-term a skos:Concept ;
   valid_utf8
   [ "$(lines_of skipped)" = '{"skipped":"n'$'\357\277\275''.md"}' ]
 }
+
+# --- size limits -----------------------------------------------------------------------------
+
+# xs <n> — n ASCII "x" characters.
+xs() { head -c "$1" /dev/zero | tr '\0' x; }
+
+@test "a field over 1000 bytes makes its block invalid with too_long" {
+  write_ontology "$(term at-limit 'At limit' thing "$(xs 1000)")
+$(term over-limit 'Over limit' thing "$(xs 1001)")
+$(term "k$(xs 1000)" 'Long key' thing 'Fine.')
+## Question: long-asks
+
+Asks: $(xs 1001)
+Needs: at-limit
+"
+  run_onto
+  lines_of term | jq -e '.term == "at-limit"'
+  lines_of invalid | jq -e 'select(.invalid == "over-limit") | .reasons == ["too_long"]'
+  lines_of invalid | jq -e 'select(.block == "question") | .invalid == "long-asks" and .reasons == ["too_long"]'
+  lines_of invalid | jq -e 'select(.invalid | startswith("kxx")) | .reasons == ["too_long"] and (.invalid | length) == 1000'
+  printf '%s\n' "$output" | tail -n 1 | jq -e '.terms == 1 and .invalid == 3 and .questions == 0'
+}
+
+@test "--index cuts each line to 300 characters with a visible ellipsis" {
+  write_ontology "$(term long-def 'Long' thing "$(xs 999)")
+$(term wide-def 'Wide' thing "$(printf '%0400d' 0 | sed 's/0/é/g')")
+$(term short-def 'Short' thing 'Short.')"
+  run_onto --index
+  [ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" -eq 4 ]
+  valid_utf8
+  printf '%s\n' "$output" | sed -n 2p | jq -Re 'length == 300 and startswith("- long-def \"Long\" (thing): xxx") and endswith("x…")'
+  printf '%s\n' "$output" | sed -n 4p | jq -Re 'length == 300 and startswith("- wide-def \"Wide\" (thing): éé") and endswith("é…")'
+  [ "$(printf '%s\n' "$output" | sed -n 3p)" = '- short-def "Short" (thing): Short.' ]
+}
+
+@test "a megabyte value is one invalid line and the summary still agrees with the lines" {
+  write_ontology "$(term huge-def 'Huge' thing "$(xs 1048576)")
+$(term small-def 'Small' thing 'Small.')"
+  run_onto
+  [ "$status" -eq 0 ]
+  [ "$(printf '%s\n' "$output" | grep -c 'Argument list too long')" -eq 0 ]
+  lines_of invalid | jq -e '. == {"invalid":"huge-def","block":"term","reasons":["too_long"]}'
+  local terms invalid
+  terms=$(lines_of term | wc -l | tr -d ' ')
+  invalid=$(lines_of invalid | wc -l | tr -d ' ')
+  printf '%s\n' "$output" | tail -n 1 | jq -e --argjson t "$terms" --argjson i "$invalid" \
+    '.terms == $t and .invalid == $i and $t == 1 and $i == 1'
+}
