@@ -368,3 +368,57 @@ $(term Beta-Term 'Beta' thing 'Bad key, sorts oddly under some locales.')"
   run_onto --skos
   [ -n "$output" ]
 }
+
+# --- hidden text: HTML comments and fenced code ----------------------------------------------
+
+@test "blocks inside HTML comments and fenced code are invisible to every mode" {
+  write_ontology "$(term live-term 'Live term' thing 'The only visible one.' 'Avoid: live word')
+<!-- one-line comment -->
+<!--
+$(term hidden-comment 'Hidden comment' thing 'Disabled by a comment.' 'Avoid: comment word')
+-->
+   <!-- a comment that opens indented
+$(term hidden-indented 'Hidden indented' thing 'Disabled too.' 'Avoid: indented word')
+the comment ends on this line --> and the rest of it is still comment
+\`\`\`markdown
+$(term hidden-backtick 'Hidden backtick' thing 'An example in a fence.' 'Avoid: fence word')
+\`\`\`
+~~~
+$(term hidden-tilde 'Hidden tilde' thing 'An example in a tilde fence.' 'Avoid: tilde word')
+~~
+~~~~
+\`\`\`\`
+## Term: still-hidden
+~~~~
+## Term: also-still-hidden"
+  printf 'live word, comment word, indented word, fence word, tilde word\n' > "$PROJECT_DIR/n.md"
+  run_onto
+  [ "$status" -eq 0 ]
+  [ "$(lines_of term | jq -r .term)" = "live-term" ]
+  [ -z "$(lines_of invalid)" ]
+  printf '%s\n' "$output" | tail -n 1 | jq -e '.terms == 1 and .invalid == 0'
+  run_onto --index
+  [ "$output" = "$(printf '## Vocabulary\n- live-term "Live term" (thing): The only visible one. [avoid: live word]')" ]
+  run_onto --check n.md
+  [ "$(lines_of drift | jq -r .drift)" = "live word" ]
+  run_onto --skos
+  [ "$(printf '%s\n' "$output" | grep -c '^term:')" -eq 1 ]
+  printf '%s\n' "$output" | grep -q '^term:live-term a skos:Concept'
+}
+
+@test "a field line inside a comment or a fence does not count toward its block" {
+  write_ontology "## Term: half-hidden
+
+Label: Half hidden
+<!--
+Kind: thing
+-->
+\`\`\`
+Definition: Only an example.
+\`\`\`
+Source: goal
+# Unrelated
+"
+  run_onto
+  lines_of invalid | jq -e '.invalid == "half-hidden" and .reasons == ["missing_kind","missing_definition"]'
+}

@@ -84,12 +84,47 @@ US=$'\037'  # field separator; list items inside a field are joined with \036
 # under an unrelated heading can never complete a block from outside it
 # (the same rule world.sh follows). A trailing HTML comment is stripped from
 # every field value. A repeated field inside one block: the last one wins.
+#
+# Hidden text is skipped whole, as a Markdown renderer hides it, so a human
+# can disable a block by commenting it out and can show an example in a
+# fence. An HTML comment block starts on a line whose first characters
+# (after up to three spaces) are "<!--" and ends at the end of the first line
+# that contains "-->", the opening line included. A fenced code block opens
+# on a line of three or more backticks or tildes (after up to three spaces;
+# a backtick fence's info string has no backtick) and closes on a line of
+# the same character, at least as long, with nothing after it but spaces;
+# an unclosed fence runs to the end of the file. No heading, field or
+# block inside either is seen.
 RECORDS="$TMP/records"
 awk '
   function trim(s) {
     sub(/[[:space:]]*<!--.*$/, "", s)
     sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s
   }
+  function fence_open(line,    s, c, n) {
+    s = line; sub(/^ */, "", s)
+    c = substr(s, 1, 1); n = 0
+    while (substr(s, n + 1, 1) == c) n++
+    if (n < 3) return 0
+    if (c == "`" && index(substr(s, n + 1), "`") > 0) return 0
+    fch = c; flen = n
+    return 1
+  }
+  function fence_close(line,    s, n) {
+    if (line !~ /^(   |  | )?(```|~~~)/) return 0
+    s = line; sub(/^ */, "", s)
+    n = 0
+    while (substr(s, n + 1, 1) == fch) n++
+    return n >= flen && substr(s, n + 1) ~ /^[ \t]*$/
+  }
+  incomment { if (index($0, "-->") > 0) incomment = 0; next }
+  infence   { if (fence_close($0)) infence = 0; next }
+  /^(   |  | )?<!--/ {
+    s = $0; sub(/^ *<!--/, "", s)
+    if (index(s, "-->") == 0) incomment = 1
+    next
+  }
+  /^(   |  | )?(```|~~~)/ && fence_open($0) { infence = 1; next }
   function value(line, name) { sub("^" name ":", "", line); return trim(line) }
   function emit() {
     if (type == "T") {
