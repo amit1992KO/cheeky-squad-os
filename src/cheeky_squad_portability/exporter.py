@@ -583,27 +583,44 @@ def _capture_state(root: Path, relative_path: str) -> PathState:
     raise ExportError(f"export paths must resolve to regular files or be absent: {path}")
 
 
-def _validate_user_namespaces(paths: Iterable[str], namespace: str) -> None:
-    canonical_prefix = f".squad/squads/{namespace}/"
-    receipt = f".squad/receipts/{namespace}.json"
-    direct_roots = {
-        ".agents/skills": (2, f"{namespace}-"),
-        ".claude/agents": (2, f"{namespace}--"),
-        ".claude/skills": (2, f"{namespace}--"),
-        ".codex/agents": (2, f"{namespace}--"),
-        ".codex/skills": (2, f"{namespace}-"),
+def _validate_owned_namespaces(
+    paths: Iterable[str], destination: Destination, namespace: str
+) -> None:
+    """Reject any path a project or user export of this squad could not own.
+
+    Both destinations share their target with files the squad does not own, so every
+    owned path must carry the squad namespace. A plugin target is a dedicated
+    directory and a session writes nothing; neither is namespaced.
+    """
+
+    if destination not in {Destination.PROJECT, Destination.USER}:
+        return
+    canonical_prefix = f"{_snapshot_prefix(destination, namespace)}/"
+    _, _, receipt = _canonical_paths(destination, namespace)
+    agent_marker = f"{namespace}--"
+    # A skill directory needs its kind marker, not just "<namespace>-": a squad
+    # whose ID extends this one ("acme-two" beside "acme") has a namespace that
+    # starts with "<namespace>-" too. A namespace never contains "--", so the
+    # agent marker needs no such care.
+    skill_prefixes = (f"{namespace}-role-", f"{namespace}-squad-dispatch/")
+    provider_roots = {
+        ".agents/skills/": skill_prefixes,
+        ".claude/agents/": (agent_marker,),
+        ".claude/skills/": (agent_marker,),
+        ".codex/agents/": (agent_marker,),
+        ".codex/skills/": skill_prefixes,
     }
     for path in paths:
         if path.startswith(canonical_prefix) or path == receipt:
             continue
-        parts = PurePosixPath(path).parts
-        matched = False
-        for root, (index, expected) in direct_roots.items():
-            if path.startswith(f"{root}/") and len(parts) > index:
-                matched = parts[index].startswith(expected)
-                break
-        if not matched:
-            raise ExportError(f"user artifact is not namespaced for {namespace}: {path}")
+        owned = any(
+            path.startswith(root) and path.removeprefix(root).startswith(prefixes)
+            for root, prefixes in provider_roots.items()
+        )
+        if not owned:
+            raise ExportError(
+                f"{destination.value} artifact is not namespaced for {namespace}: {path}"
+            )
 
 
 def _validate_text(path: str, content: bytes, *, plugin: bool, namespace: str) -> None:
@@ -647,8 +664,7 @@ def _validate_artifacts(
     namespace: str,
 ) -> None:
     paths = _validate_path_set(files)
-    if destination is Destination.USER:
-        _validate_user_namespaces(paths, namespace)
+    _validate_owned_namespaces(paths, destination, namespace)
     for path in paths:
         _validate_text(
             path,
@@ -965,7 +981,10 @@ def _load_receipt(
     expected_destination = manifest.destination if manifest is not None else destination
     if receipt.squad_id != expected_squad or receipt.destination is not expected_destination:
         raise ExportError("existing receipt belongs to a different squad or destination")
-    _validate_path_set(item.path for item in receipt.files)
+    # A receipt is read back from the target, so it is untrusted input: it may only
+    # claim paths this squad's export could have generated there.
+    paths = _validate_path_set(item.path for item in receipt.files)
+    _validate_owned_namespaces(paths, receipt.destination, squad_namespace(receipt.squad_id))
     return receipt, state
 
 
@@ -1062,8 +1081,16 @@ def plan_export(
             raise ExportError(f"receipt cannot authorize private or live state: {path}")
         state = _capture_state(root, path)
         preconditions[path] = state
-        if state.kind == "file" and state.sha256 == old.sha256:
-            deletes.append(path)
+        if state.kind != "file":
+            continue
+        if state.sha256 != old.sha256:
+            # Dropping it from the new receipt would orphan it: left on disk, owned by
+            # nothing, and unreachable by any later uninstall.
+            raise ExportError(
+                f"receipt-owned file was modified and cannot be deleted: {path}; "
+                "restore its exported content or delete it, then plan again"
+            )
+        deletes.append(path)
 
     receipt = ExportReceipt(
         squad_id=manifest.squad.id,

@@ -318,7 +318,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests
 shellcheck hooks/*.sh skills/**/scripts/*.sh tests/*.sh
 bats tests/*.bats
 bash tests/mermaid-lint.sh
-node --check templates/squad-dispatch.workflow.js
+bash tests/workflow-syntax.sh
 ```
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing contracts, adapters, generated

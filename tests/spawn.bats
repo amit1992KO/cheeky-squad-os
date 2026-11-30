@@ -93,6 +93,54 @@ JSON
   [ -d .claude/worktrees/v2-alpha ]
 }
 
+# --- existing role branches ---------------------------------------------------
+# A role branch can outlive its worktree (the worktree was removed, the branch
+# was not). Re-spawning must never throw away what a teammate committed there.
+
+@test "an existing role branch with unmerged commits is kept, never reset" {
+  git checkout -q -b squad-alpha
+  echo "teammate work" > teammate.txt
+  git add teammate.txt && git commit -q -m "teammate work"
+  WORK=$(git rev-parse HEAD)
+  git checkout -q -
+
+  run "$SPAWN"
+  [ "$status" -eq 0 ]
+  [ "$(git rev-parse squad-alpha)" = "$WORK" ]
+  [ -f .claude/worktrees/alpha/teammate.txt ]
+  printf '%s\n' "$output" | grep '"role":"alpha"' | jq -e '.branch_state == "kept"'
+  printf '%s\n' "$output" | grep '"role":"beta"' | jq -e '.branch_state == "new"'
+}
+
+@test "a tag named like the role branch cannot make its commits look merged" {
+  git checkout -q -b squad-alpha
+  echo "teammate work" > teammate.txt
+  git add teammate.txt && git commit -q -m "teammate work"
+  WORK=$(git rev-parse HEAD)
+  git checkout -q -
+  git tag squad-alpha
+
+  run "$SPAWN"
+  [ "$status" -eq 0 ]
+  [ "$(git rev-parse refs/heads/squad-alpha)" = "$WORK" ]
+  [ "$(git -C .claude/worktrees/alpha symbolic-ref HEAD)" = "refs/heads/squad-alpha" ]
+  [ -f .claude/worktrees/alpha/teammate.txt ]
+}
+
+@test "an existing role branch with nothing unmerged starts from the current HEAD" {
+  git branch squad-alpha
+  echo "later" > later.txt
+  git add later.txt && git commit -q -m "later"
+
+  run "$SPAWN"
+  [ "$status" -eq 0 ]
+  [ "$(git rev-parse squad-alpha)" = "$(git rev-parse HEAD)" ]
+  [ -f .claude/worktrees/alpha/later.txt ]
+  # The branch existed and was moved; "new" would hide that from the human.
+  printf '%s\n' "$output" | grep '"role":"alpha"' | jq -e '.branch_state == "advanced"'
+  printf '%s\n' "$output" | grep '"role":"beta"' | jq -e '.branch_state == "new"'
+}
+
 # --- preflight refusals ------------------------------------------------------
 
 @test "refuses when goal is missing" {
@@ -386,4 +434,29 @@ render_workflow_prompt() {
   rolegoal_pos=$(printf '%s' "$output" | grep -bo "# Your role's goal" | head -1 | cut -d: -f1)
   [ "$goal_pos" -lt "$partner_pos" ]
   [ "$partner_pos" -lt "$rolegoal_pos" ]
+}
+
+# --- The workflow template's syntax gate -------------------------------------
+#
+# The gate must accept what the Workflow runtime accepts (top-level await and
+# return) and still reject a real syntax error, or it is not a gate.
+
+@test "workflow syntax gate accepts the shipped template" {
+  run bash "$BATS_TEST_DIRNAME/workflow-syntax.sh" \
+    "$BATS_TEST_DIRNAME/../templates/squad-dispatch.workflow.js"
+  [ "$status" -eq 0 ]
+}
+
+@test "workflow syntax gate rejects a template with a syntax error" {
+  BROKEN="$BATS_TEST_TMPDIR/broken.workflow.js"
+  { cat "$BATS_TEST_DIRNAME/../templates/squad-dispatch.workflow.js"; echo 'const = ;'; } > "$BROKEN"
+  run bash "$BATS_TEST_DIRNAME/workflow-syntax.sh" "$BROKEN"
+  [ "$status" -eq 1 ]
+}
+
+@test "workflow syntax gate rejects a script with no meta export" {
+  PLAIN="$BATS_TEST_TMPDIR/plain.js"
+  echo 'const x = 1' > "$PLAIN"
+  run bash "$BATS_TEST_DIRNAME/workflow-syntax.sh" "$PLAIN"
+  [ "$status" -eq 1 ]
 }

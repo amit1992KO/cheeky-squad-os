@@ -45,6 +45,15 @@
 #   - <its own environment.workspace>/** its own sandbox (hard rule #8)
 # Deferred: every other .squad/ path, for every role, at every scope.
 #
+# AGENT-CONTROL FILES
+# -------------------
+# Checked before the .squad/ reservation and before file_scope, on both
+# surfaces: files that configure an agent harness, git, or CI are never
+# auto-approved, whatever the role's scope or workspace says. So is any path
+# that could open one of them, or a reserved .squad/ file, under a spelling a
+# textual match cannot recognize. See rel_is_agent_control and
+# rel_may_alias_protected.
+#
 # THE PLAN GATE (hard rule #11)
 # -----------------------------
 # Both auto-approve surfaces above — in-scope Edit/Write and in-sandbox Bash —
@@ -468,6 +477,120 @@ rel_under_squad() {
   return 1
 }
 
+# rel_is_agent_control <rel> → returns 0 if <rel> configures an agent harness,
+# git, or CI. A file scope is a claim on work product; these files decide what
+# the NEXT tool call may do (grant permissions, rewrite another role's prompt,
+# run code on the next commit or push), so no scope glob and no workspace
+# prefix ever reaches them. The caller defers and the human decides.
+#
+# The list is exact, not a category: a path defers when any of its segments is
+# one of the names below. Build files that can also run code (package.json,
+# Makefile) are ordinary work product and stay under file_scope.
+#
+# Matched in lower case: on a case-insensitive disk (the macOS default)
+# ".Claude/settings.json" IS ".claude/settings.json". LC_ALL=C is set above,
+# so the fold is exactly A-Z.
+#
+# Matched at any depth: harnesses read their files from nested packages, and
+# a monorepo package or a submodule has its own hooks and workflows.
+#
+# One exception. spawn.sh puts role worktrees under .claude/worktrees/<role>/.
+# A worktree is a second copy of the project, so the path is judged by what it
+# names inside the worktree. One level only: a worktree nested in a worktree
+# is not something spawn.sh creates.
+rel_is_agent_control() {
+  local rel seg
+  rel=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  case "$rel" in
+    .claude/worktrees/?*/?*)
+      rel="${rel#.claude/worktrees/}"
+      rel="${rel#*/}"
+      ;;
+  esac
+
+  while [ -n "$rel" ]; do
+    seg="${rel%%/*}"
+    if [ "$seg" = "$rel" ]; then rel=''; else rel="${rel#*/}"; fi
+    case "$seg" in
+      # git, and what runs on commit or push
+      .git|.gitmodules|.githooks|.husky) return 0 ;;
+      .pre-commit-config.yaml|lefthook.yml|.lefthook.yml) return 0 ;;
+      # CI
+      .github|.gitlab-ci.yml|.circleci) return 0 ;;
+      # agent harnesses and editors that run tasks or load rules
+      .claude|.codex|.agents|.gemini|.cursor|.vscode) return 0 ;;
+      .claude-plugin|.codex-plugin|.mcp.json) return 0 ;;
+      # instruction files
+      claude.md|claude.local.md|agents.md|agents.override.md|gemini.md) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# rel_may_alias_protected <rel> → returns 0 if <rel> could open a reserved or
+# control file under a spelling the textual checks cannot recognize.
+#
+# Every protection in this hook is a textual match, and a filesystem may treat
+# two different texts as one file. Three cases are closed here:
+#
+#   1. Any casing of ".squad" other than the exact one. Only the exact
+#      spelling takes the structural reservation; ".Squad/verification.md"
+#      would otherwise fall through to file_scope and be auto-approved.
+#   2. The two aliasing mechanisms that are known. A case-insensitive disk
+#      folds U+017F to "s" and U+212A to "k", and some filesystems ignore
+#      zero-width characters wherever they sit, before the leading dot
+#      included. So the path is folded, stripped of every remaining non-ASCII
+#      byte, and asked the same questions again: ".ſquad", "AGENTſ.md" and
+#      "<U+200D>.git" all come out as the names they open.
+#   3. Any other non-ASCII byte in a dot-segment. Folding rules differ per
+#      filesystem and are not all modelled; a dot-directory with a non-ASCII
+#      name is rare enough in work product that it simply defers.
+#
+# Non-ASCII names elsewhere ("src/café.ts", "docs/סיכום.md") are ordinary work
+# product and reach file_scope as usual.
+rel_may_alias_protected() {
+  local rest="$1" seg lower folded
+  local long_s=$'\xc5\xbf' kelvin=$'\xe2\x84\xaa'
+
+  lower=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  case "$lower" in
+    .squad|.squad/*)
+      rel_under_squad "$1" || return 0
+      ;;
+  esac
+
+  case "$1" in
+    *[!\ -~]*) ;;
+    *) return 1 ;;     # printable ASCII only: the textual checks are complete
+  esac
+
+  folded="${1//$long_s/s}"
+  folded="${folded//$kelvin/k}"
+  folded="${folded//[! -~]/}"
+  if rel_is_agent_control "$folded"; then
+    return 0
+  fi
+  lower=$(printf '%s' "$folded" | tr '[:upper:]' '[:lower:]')
+  case "$lower" in
+    .squad|.squad/*) return 0 ;;
+  esac
+
+  while [ -n "$rest" ]; do
+    seg="${rest%%/*}"
+    if [ "$seg" = "$rest" ]; then rest=''; else rest="${rest#*/}"; fi
+    case "$seg" in
+      .*[!\ -~]*) return 0 ;;
+    esac
+  done
+  return 1
+}
+
+# rel_never_scope_approved <rel> → the one question both auto-approve surfaces
+# ask before any scope or workspace test.
+rel_never_scope_approved() {
+  rel_is_agent_control "$1" || rel_may_alias_protected "$1"
+}
+
 # safe_agent_name <agent_type> → returns 0 if the name is safe to build a path
 # from: lowercase kebab, no dots, no slashes, no leading hyphen. A name failing
 # this is never used in a derived path (it could otherwise smuggle "../" or a
@@ -561,6 +684,9 @@ case "$TOOL_NAME" in
     fi
     if path_has_symlink "$REL_PATH"; then
       exit 0  # a textual in-scope path can escape through a symlink
+    fi
+    if rel_never_scope_approved "$REL_PATH"; then
+      exit 0  # harness, git and CI configuration is never scope-approved
     fi
 
     # ----- The .squad/ structural reservation --------------------------------
@@ -679,6 +805,9 @@ case "$TOOL_NAME" in
       fi
       if path_has_symlink "$REL"; then
         exit 0  # a workspace path can escape through a symlink
+      fi
+      if rel_never_scope_approved "$REL"; then
+        exit 0  # a workspace declared on a control directory grants nothing
       fi
       # An operand under .squad/ takes the SAME structural reservation the
       # Edit/Write surface takes — squad_grant decides, the workspace prefix

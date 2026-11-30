@@ -23,6 +23,10 @@
 #
 # Outputs (stdout, one JSON object per line — easy to parse by the skill):
 #   {"role": "<name>", "worktree": "<absolute path>", "branch": "squad-<name>", "status": "created|exists"}
+#   A "created" line also carries "branch_state":
+#     "new"      — the branch did not exist; it starts at HEAD.
+#     "advanced" — the branch existed with nothing unmerged; it was moved to HEAD.
+#     "kept"     — the branch held commits HEAD lacks; attached as it stood.
 #   {"summary": {"created": N, "existed": M, "errors": K}}
 #
 # Errors go to stderr. Exit 0 on full success, 1 on any per-role error.
@@ -226,8 +230,7 @@ cmd_spawn() {
   while IFS= read -r ROLE; do
     [ -z "$ROLE" ] && continue
     WT_PATH="$WORKTREE_BASE/$ROLE"
-    # Branch name: squad-<role>. Branches from origin/HEAD (worktrees doc default)
-    # unless worktree.baseRef is set to "head" in settings.
+    # Branch name: squad-<role>. A new branch starts from the current HEAD.
     BRANCH="squad-$ROLE"
 
     # Already-registered check. `git worktree list --porcelain` prints CANONICAL
@@ -244,9 +247,26 @@ cmd_spawn() {
       fi
     fi
 
-    if git worktree add -B "$BRANCH" "$WT_PATH" 2>/dev/null; then
+    # A role branch can outlive its worktree. If it holds commits HEAD does not
+    # have, the worktree starts from the branch's own tip: starting from HEAD
+    # would reset it and silently discard a teammate's work. A branch with
+    # nothing unmerged starts from HEAD, because that loses nothing.
+    # Always the full ref: a bare name would resolve a same-named tag first.
+    BRANCH_STATE=new
+    START=HEAD
+    if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
+      if git merge-base --is-ancestor "refs/heads/$BRANCH" HEAD 2>/dev/null; then
+        BRANCH_STATE=advanced
+      else
+        BRANCH_STATE=kept
+        START="refs/heads/$BRANCH"
+      fi
+    fi
+
+    if GIT_ERR=$(git worktree add -B "$BRANCH" "$WT_PATH" "$START" 2>&1 >/dev/null); then
       WT_ABS=$(cd "$WT_PATH" && pwd -P)
-      printf '{"role":"%s","worktree":"%s","branch":"%s","status":"created"}\n' "$ROLE" "$WT_ABS" "$BRANCH"
+      printf '{"role":"%s","worktree":"%s","branch":"%s","status":"created","branch_state":"%s"}\n' \
+        "$ROLE" "$WT_ABS" "$BRANCH" "$BRANCH_STATE"
       CREATED=$((CREATED + 1))
     elif WT_ABS=$(cd "$WT_PATH" 2>/dev/null && pwd -P) \
         && [ -n "$WT_ABS" ] \
@@ -255,7 +275,7 @@ cmd_spawn() {
       printf '{"role":"%s","worktree":"%s","branch":"%s","status":"exists"}\n' "$ROLE" "$WT_ABS" "$BRANCH"
       EXISTED=$((EXISTED + 1))
     else
-      err "failed to create worktree for role '$ROLE' at $WT_PATH"
+      err "failed to create worktree for role '$ROLE' at $WT_PATH: ${GIT_ERR:-unknown git error}"
       ERRORS=$((ERRORS + 1))
     fi
   done <<< "$ROLES"
