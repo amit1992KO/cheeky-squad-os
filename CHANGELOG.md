@@ -23,7 +23,38 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   `python3 -m pip install -e .` again or `squad-export` will fail to import. Entries below this one keep the name they were written
   under. See `docs/adr/0003-rename-to-squad-os.md`.
 
+### Security
+
+- **Skills no longer pre-approve every shell command and every file write.** Five
+  skills declared `allowed-tools` with bare `Bash`, `Write` and `Edit`, which Claude
+  Code treats as "run without asking for the rest of this turn": any command, any
+  file, including the harness settings the permission hook refuses to approve. Each
+  skill now pre-approves only the bundled scripts it runs and, where it writes, files
+  under `.squad/`. `squad-spawn` pre-approves three scripts (its own, `squad-env`'s
+  and `squad-world`'s) and no writes. Anything else reaches you as a normal prompt:
+  deleting stale hand-off files before a dispatch, the partner model's `.gitignore`
+  line, and every `provision.sh --install` run. That last one is enforced in two
+  places: the skills pre-approve only invocations that begin with a `.squad/` path,
+  and `provision.sh` now refuses `--install` anywhere but first (exit 2), so a run
+  that executes a role's install commands can no longer match the pre-approval.
+
 ### Fixed
+
+- **The plugin works when installed under a path that contains a space.** Hook
+  commands and four script invocations used `${CLAUDE_PLUGIN_ROOT}` unquoted, so on a
+  machine whose plugin directory sits under, for example, `Application Support`, the
+  hooks failed with "No such file" and the squad ran with no goal injection and no
+  file-scope approval. Every path is now quoted, as the plugin reference requires.
+- **A long goal or partner model can no longer push the goal out of context.** Claude
+  Code replaces any session-start context over 10,000 characters with a file path and
+  a short preview. The hook now stays under that limit: the goal goes first and whole,
+  the partner model is cut at a line break with a pointer to the file, and the text
+  says so whenever something was cut. Sizes are measured in bytes, because the limit's
+  unit is not documented and no other unit can come out larger; text outside ASCII is
+  therefore cut sooner than a character count would cut it. A file written as one
+  very long line is cut between characters and keeps its start.
+- `CLAUDE.md` imports `AGENTS.md` instead of asking the reader to open it, so
+  contributors using Claude Code actually load the contributor contract.
 
 - **A role is registered once, at the end.** `squad-role` wrote the roster's
   `onboarded_skills` and handed off to `squad-env` before the role-goal file and the

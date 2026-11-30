@@ -793,6 +793,7 @@ Hooks provide **mechanical enforcement** — markdown rules in skills are aspira
 
 **Behavior:**
 - If `.squad/goal.md` exists: read it, return it in `hookSpecificOutput.additionalContext` so the goal is injected into the session's working context automatically.
+- The hook keeps what it injects under 9,500 bytes, because Claude Code replaces any session-start context over 10,000 characters with a file path and a 2,000-character preview. It measures bytes because the limit's unit is not documented and no other unit can come out larger. The goal goes first and whole; the partner model takes what is left and is cut at a line break, or is named and left out, with a line saying which file to read. A goal that is itself too long is cut the same way and tells the reader to open `.squad/goal.md` before acting. A file written as one line too long to fit is cut between characters, so its start is still injected.
 - If `.squad/goal.md` does not exist: return a one-line notice — *"no squad goal set — run /squad-os:squad-onboard"* — also via `additionalContext`.
 - Always exit 0 (never block session start).
 

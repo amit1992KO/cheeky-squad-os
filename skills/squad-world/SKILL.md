@@ -2,7 +2,10 @@
 name: squad-world
 description: Use when the human wants to record, inspect, settle, or research what the squad believes about the world — phrases like "the squad should know X", "note that X is true", "what does the squad believe about X", "show the world model", "what's disputed", "settle the disagreement about X", "adjudicate X", "that's no longer true", "retire the belief about X", "research the domain first", or "research whether X changed". Manages owner-keyed claims files under .squad/world as the shared belief ledger — the human's own beliefs and rulings in claims-user.md, a read/adjudicate surface over every role's claims file, and the research verb's human-gated findings in claims-research.md. Seed, inspect, adjudicate, and retire are triggered on demand; research is the one exception, offered once by squad-onboard after goal approval and re-runnable thereafter.
 license: MIT
-allowed-tools: [Read, Write, Edit, Bash]
+allowed-tools:
+  - Read
+  - Edit(.squad/**)
+  - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-world/scripts/world.sh" *)'
 ---
 
 # squad-world
@@ -100,7 +103,7 @@ Operations are: **seed**, **inspect**, **adjudicate**, **retire**, **research**.
 
 **Trigger: the human has something to say — not an onboarding question.** The world-seed onboarding question was cut as ceremony (it taxed every user for a feature few used on day one); this verb is what carries seeding instead, invoked whenever the human says something shaped like "the squad should know X" / "note that X" / "for the record, X is true."
 
-1. Confirm `.squad/world/` exists (`mkdir -p .squad/world` if not).
+1. `.squad/world/` may not exist yet. Do not create it with a shell command: writing the first claims file creates the directory.
 2. Get what a valid block needs, asking only for what's missing from what the human already said:
    - **Claim** — restate it as one falsifiable sentence; confirm the restatement rather than assuming it's right.
    - **Key** — propose a kebab-case key from the claim; let the human override.
