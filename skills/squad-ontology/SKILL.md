@@ -10,7 +10,9 @@ description: >-
   hard rule #17 (one word, one meaning). Verbs: add (or revise) a term, add a
   question, inspect, check, retire, export. Never lets a role define a term.
 license: MIT
-allowed-tools: Read Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-ontology/scripts/ontology.sh" *)
+allowed-tools:
+  - Read
+  - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-ontology/scripts/ontology.sh" *)'
 ---
 
 # squad-ontology
