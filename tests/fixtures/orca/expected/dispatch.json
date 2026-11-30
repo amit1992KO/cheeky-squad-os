@@ -1,0 +1,142 @@
+{
+  "agent": "claude",
+  "base_branch": "main",
+  "commands": [
+    {
+      "kind": "enter-project",
+      "shell": "cd <PROJECT_ROOT>"
+    },
+    {
+      "kind": "check-agent",
+      "shell": "orca agent installed --json"
+    },
+    {
+      "kind": "provision",
+      "shell": "bash <RUNTIME_ROOT>/skills/squad-env/scripts/provision.sh .squad/roster.json .squad/goal.md"
+    },
+    {
+      "kind": "create-run",
+      "shell": "orca orchestration run-create --environment local --objective 'Squad OS squad Portability demo (acme.portability-demo)'"
+    },
+    {
+      "kind": "start-worker",
+      "role": "evidence-reader",
+      "shell": "orca orchestration worker-start --environment local --spec-file .squad/dispatch/orca/specs/worker-evidence-reader.md --worktree new-child --name squad-evidence-reader --display-name squad-evidence-reader --base-branch main --agent claude --task-title 'squad evidence-reader'",
+      "stage": 1
+    },
+    {
+      "kind": "check-stage",
+      "shell": "orca orchestration task-list --environment local",
+      "stage": 1
+    },
+    {
+      "kind": "collect",
+      "shell": "bash <RUNTIME_ROOT>/skills/squad-spawn/scripts/spawn.sh collect .squad/roster.json --from evidence-reader=\"$(orca worktree show --worktree name:squad-evidence-reader --json | jq -r .result.worktree.path)\"",
+      "stage": 1
+    },
+    {
+      "kind": "merge",
+      "role": "evidence-reader",
+      "shell": "git merge --no-ff \"$(orca worktree show --worktree name:squad-evidence-reader --json | jq -r .result.worktree.branch)\"",
+      "stage": 1
+    },
+    {
+      "kind": "start-worker",
+      "role": "report-writer",
+      "shell": "{ cat .squad/dispatch/orca/specs/worker-report-writer.md; bash <RUNTIME_ROOT>/skills/squad-spawn/scripts/spawn.sh handoffs report-writer; } | orca orchestration worker-start --environment local --spec-file - --worktree new-child --name squad-report-writer --display-name squad-report-writer --base-branch main --agent claude --task-title 'squad report-writer'",
+      "stage": 2
+    },
+    {
+      "kind": "check-stage",
+      "shell": "orca orchestration task-list --environment local",
+      "stage": 2
+    },
+    {
+      "kind": "collect",
+      "shell": "bash <RUNTIME_ROOT>/skills/squad-spawn/scripts/spawn.sh collect .squad/roster.json --from report-writer=\"$(orca worktree show --worktree name:squad-report-writer --json | jq -r .result.worktree.path)\"",
+      "stage": 2
+    },
+    {
+      "kind": "merge",
+      "role": "report-writer",
+      "shell": "git merge --no-ff \"$(orca worktree show --worktree name:squad-report-writer --json | jq -r .result.worktree.branch)\"",
+      "stage": 2
+    }
+  ],
+  "enforcement": {
+    "file_ownership": {
+      "detail": "The prompt states the role's file ownership. The Squad OS PermissionRequest hook, where the plugin is installed for the worker, recognizes a role only by the subagent `agent_type`; an Orca worker is a top-level session, so the hook defers every write to the worker's normal permission flow. It neither approves nor blocks a write by ownership on this path.",
+      "label": "instructional"
+    },
+    "five_seat_cap": {
+      "detail": "The planner refuses a roster with more than 5 active roles, so the plan never starts a sixth worker. Workers started by hand outside the plan are not counted.",
+      "label": "mechanically enforced"
+    },
+    "plan_before_act": {
+      "detail": "Step 0 is baked into every prompt. The hook's plan gate keys on the subagent `agent_type`, which an Orca worker does not have, so nothing on this path holds a write back until the engagement record exists.",
+      "label": "instructional"
+    },
+    "stage_order": {
+      "detail": "The plan orders stages so a producer finishes, is collected and is merged before its consumer starts. It does not use Orca task dependencies, so Orca does not hold a stage back; whoever runs the plan does.",
+      "label": "instructional"
+    },
+    "worktree_isolation": {
+      "detail": "Orca creates one Git worktree and branch per role (`worker-start --worktree new-child`). That separates working copies. It does not restrict what a worker writes: a worker can still write any path its agent's permissions allow, including the main checkout or another worktree by absolute path.",
+      "label": "mechanically enforced"
+    }
+  },
+  "files": {
+    ".squad/dispatch/orca/DISPATCH.md": "146e4fde1bbac1da64dfed888b009abecd0a502c3706e19317dba760a2b36d27",
+    ".squad/dispatch/orca/specs/worker-evidence-reader.md": "0fbbe1f4e2bd0277b3b49179ee0e4dbcc80e8a339ac1c24599fa1a1c2548c554",
+    ".squad/dispatch/orca/specs/worker-report-writer.md": "e96e3cf969c09963b8c5df434b82f286e6965689b147d56a348bf30e5f5d0d80"
+  },
+  "kind": "squad-os/orca-dispatch-plan",
+  "omitted_from_prompts": [
+    "the partner model (.squad/partner.md): private state this plan never writes to disk",
+    "the shared world-model index (world.sh --index): live state computed at dispatch"
+  ],
+  "project_root": "<PROJECT_ROOT>",
+  "roles": [
+    {
+      "consumers": [
+        "report-writer"
+      ],
+      "id": "evidence-reader",
+      "mutating": false,
+      "producers": [],
+      "spec_file": ".squad/dispatch/orca/specs/worker-evidence-reader.md",
+      "stage": 1,
+      "worktree": "squad-evidence-reader"
+    },
+    {
+      "consumers": [],
+      "id": "report-writer",
+      "mutating": true,
+      "producers": [
+        "evidence-reader"
+      ],
+      "spec_file": ".squad/dispatch/orca/specs/worker-report-writer.md",
+      "stage": 2,
+      "worktree": "squad-report-writer"
+    }
+  ],
+  "schema_version": 1,
+  "squad": {
+    "id": "acme.portability-demo",
+    "name": "Portability demo"
+  },
+  "stages": [
+    {
+      "roles": [
+        "evidence-reader"
+      ],
+      "stage": 1
+    },
+    {
+      "roles": [
+        "report-writer"
+      ],
+      "stage": 2
+    }
+  ]
+}
