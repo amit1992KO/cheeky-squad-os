@@ -532,8 +532,20 @@ def _engine_layout(destination: Destination, namespace: str) -> ArtifactLayout:
         return ArtifactLayout(
             files=frozenset({manifest_path, roster_path, receipt, "ACTIVATION.md", "LICENSE"}),
             roots=(OwnedRoot(f"{prefix}/context/"), OwnedRoot("shared/")),
+            authored=("shared/runtime/skills/", "shared/runtime/templates/"),
         )
     return ArtifactLayout(files=frozenset({receipt}), roots=(OwnedRoot(f"{prefix}/"),))
+
+
+def _owned_layout(
+    destination: Destination, namespace: str, registry: AdapterRegistry
+) -> ArtifactLayout:
+    """The engine's layout joined with every registered adapter's."""
+
+    owned = _engine_layout(destination, namespace)
+    for adapter in registry.adapters:
+        owned |= adapter.layout(destination, namespace)
+    return owned
 
 
 def _validate_owned_namespaces(
@@ -549,9 +561,7 @@ def _validate_owned_namespaces(
     ones: a receipt may still own the output of a provider dropped since.
     """
 
-    owned = _engine_layout(destination, namespace)
-    for adapter in registry.adapters:
-        owned |= adapter.layout(destination, namespace)
+    owned = _owned_layout(destination, namespace, registry)
     for path in paths:
         if not owned.owns(path):
             raise ExportError(
@@ -559,24 +569,17 @@ def _validate_owned_namespaces(
             )
 
 
-def _validate_text(path: str, content: bytes, *, plugin: bool, namespace: str) -> None:
+def _validate_text(path: str, content: bytes, *, plugin: bool, authored: bool) -> None:
+    """Check one text artifact; ``authored`` files are vendored verbatim, so an
+    author's placeholder in them is content (the layouts say which those are)."""
+
     if PurePosixPath(path).suffix.lower() not in _TEXT_SUFFIXES:
         return
     try:
         text = content.decode("utf-8")
     except UnicodeDecodeError as error:
         raise ExportError(f"text artifact is not UTF-8: {path}") from error
-    generated_skill = path.startswith(f"skills/{namespace}-") or (
-        f"/skills/{namespace}-" in f"/{path}"
-    )
-    authored_template = not generated_skill and (
-        "templates" in PurePosixPath(path).parts
-        or path.startswith("skills/")
-        or path.startswith("runtime/skills/")
-        or path.startswith("shared/runtime/skills/")
-        or "/runtime/skills/" in f"/{path}"
-    )
-    if not authored_template and any(pattern.search(text) for pattern in _PLACEHOLDERS):
+    if not authored and any(pattern.search(text) for pattern in _PLACEHOLDERS):
         raise ExportError(f"unresolved placeholder in generated artifact: {path}")
     imports_generator = "import squad_portability" in text or "from squad_portability" in text
     if plugin and PurePosixPath(path).suffix.lower() in {".py", ".sh"} and imports_generator:
@@ -600,12 +603,13 @@ def _validate_artifacts(
 ) -> None:
     paths = _validate_path_set(files)
     _validate_owned_namespaces(paths, destination, namespace, registry)
+    layout = _owned_layout(destination, namespace, registry)
     for path in paths:
         _validate_text(
             path,
             files[path],
             plugin=destination is Destination.PLUGIN,
-            namespace=namespace,
+            authored=layout.is_authored(path),
         )
 
     context_index = f"{snapshot_prefix(destination, namespace)}/context/index.json"

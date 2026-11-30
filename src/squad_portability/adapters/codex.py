@@ -451,6 +451,8 @@ def _package_layout(prefix: str, namespace: str) -> ArtifactLayout:
             OwnedRoot(f"{prefix}roles/", (agent_prefix(namespace),)),
             OwnedRoot(f"{prefix}runtime/"),
         ),
+        # Vendored lifecycle skills and templates may carry an author's placeholders.
+        authored=(f"{prefix}runtime/skills/", f"{prefix}runtime/templates/"),
     )
 
 

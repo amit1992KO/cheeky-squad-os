@@ -48,6 +48,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Added
 
+- **Adapter layouts name their vendored directories.** `ArtifactLayout.authored` lists
+  the directories an adapter fills verbatim from the caller's runtime (lifecycle skills,
+  templates), where an author's placeholder is content. The engine's placeholder check
+  reads it from the joined layout instead of Codex-shaped path tests in `exporter.py`.
+  It never widens ownership, and a namespaced root inside an authored directory stays
+  generated. Classification is unchanged for every existing provider and destination.
 - **Export to Hermes Agent and OpenClaw.** `providers` accepts `hermes` and `openclaw`.
   Hermes exports to `project` (`.hermes/skills/`, active after `hermes skills trust`)
   and `user` (`~/.hermes/skills/`); OpenClaw exports to `user` (`~/.openclaw/skills/`

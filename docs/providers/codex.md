@@ -85,7 +85,10 @@ default, Codex looks for `hooks/hooks.json` inside the plugin root",
 [Hooks](https://learn.chatgpt.com/docs/hooks)), and this package declares neither, so the
 scripts could never run in Codex. They ship only in a Claude package whose manifest
 registers them. The engine's provider-neutral `shared/runtime/` archive still holds
-every vendored file; no provider loads anything from `shared/`.
+every vendored file; no provider loads anything from `shared/`. The adapter's layout
+marks each copy's `runtime/skills/` and `runtime/templates/` as authored, so export
+validation accepts an author's placeholder there and rejects one in the generated
+`skills/<namespace>-...` files.
 
 Codex plugins do not directly package custom-agent discovery for these generated roles.
 The standalone dispatcher therefore prompt-bakes every packaged role. This is a stated

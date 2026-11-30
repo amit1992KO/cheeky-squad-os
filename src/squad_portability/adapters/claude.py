@@ -66,6 +66,8 @@ _REQUIRED_HOOKS = (
     "hooks/user-prompt-submit.sh",
 )
 _RUNTIME_PREFIXES = ("commands/", "hooks/", "scripts/", "skills/", "templates/")
+# The vendored runtime directories whose files may carry an author's placeholders.
+_AUTHORED_PREFIXES = ("skills/", "templates/")
 _PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
 _PLUGIN_ROLE_MAP = ".squad/provider-role-map.json"
 _PLUGIN_README = "README.md"
@@ -518,6 +520,7 @@ class ClaudeAdapter:
                     OwnedRoot("agents/", (agent_prefix(namespace),)),
                     *(OwnedRoot(prefix) for prefix in _RUNTIME_PREFIXES),
                 ),
+                authored=_AUTHORED_PREFIXES,
             )
         return ArtifactLayout()
 

@@ -18,7 +18,10 @@ Each provider is one adapter satisfying the `ProviderAdapter` Protocol
 (`src/squad_portability/adapters/base.py`) and one entry in `DEFAULT_ADAPTERS`
 (`adapters/registry.py`). The adapter compiles target-relative bytes for the
 destinations it supports and declares an `ArtifactLayout`: the files and namespaced
-roots it may write. The engine asks the registry for each selected provider's adapter
+roots it may write, and which of its directories hold runtime files vendored verbatim
+(`authored`), whose author placeholders are content rather than unfinished generation.
+`authored` only classifies paths the layout already owns; it never makes a path owned,
+and a path under a namespaced root is generated even inside an authored directory. The engine asks the registry for each selected provider's adapter
 and fails closed on a missing adapter or unsupported destination.
 
 Three choices a reader might question:
@@ -47,9 +50,9 @@ Three choices a reader might question:
 ## Consequences
 
 - Adding a provider touches the contract enums and schema, one adapter module, one
-  registry entry, its tests and its provider guide. `exporter.py` does not change,
-  with one known exception: `_validate_text` still names the Codex package's skill
-  paths, so a provider that vendors skills somewhere else needs an edit there.
+  registry entry, its tests and its provider guide. `exporter.py` does not change: a
+  provider that vendors skills or templates names those directories in its layout's
+  `authored`, and the engine's placeholder check reads them from the joined layout.
 - `validate_installed_export` and `plan_uninstall_export` take the same `adapters=`
   registry as `plan_export`. An export made with a custom registry must be validated
   and uninstalled with it; the built-in registry refuses a receipt whose paths it does

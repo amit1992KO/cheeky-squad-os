@@ -60,7 +60,9 @@ class ProviderAdapter(Protocol):
         """Every path this adapter may write for ``destination`` under ``namespace``.
 
         The engine admits a receipt path only if some registered adapter's layout,
-        or the engine's own, owns it; uninstall can delete nothing else.
+        or the engine's own, owns it; uninstall can delete nothing else. The layout's
+        ``authored`` directories name the vendored files whose author placeholders
+        the engine accepts; they add no ownership.
         """
         ...
 

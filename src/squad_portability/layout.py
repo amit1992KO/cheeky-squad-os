@@ -36,16 +36,44 @@ class OwnedRoot:
 
 @dataclass(frozen=True)
 class ArtifactLayout:
-    """Every target-relative path one export participant may write, and so own."""
+    """Every target-relative path one export participant may write, and so own.
+
+    ``authored`` names directories whose files are copied verbatim from the caller's
+    vendored runtime (lifecycle skills, templates), so an author's placeholder in them
+    is content rather than unfinished generation. It only classifies paths that
+    ``files`` or ``roots`` already own; it never makes a path owned.
+    """
 
     files: frozenset[str] = frozenset()
     roots: tuple[OwnedRoot, ...] = ()
+    authored: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        for directory in self.authored:
+            if not directory.endswith("/") or directory.startswith("/"):
+                raise ExportError(f"an authored directory must be relative: {directory!r}")
 
     def owns(self, path: str) -> bool:
         return path in self.files or any(root.owns(path) for root in self.roots)
 
+    def is_authored(self, path: str) -> bool:
+        """Whether ``path`` is vendored verbatim rather than generated for the squad.
+
+        A path under a namespaced root is this squad's generated output even inside
+        an authored directory: a dual-provider plugin vendors Claude lifecycle skills
+        under ``skills/``, where Codex also writes the squad's own skills.
+        """
+
+        if not path.startswith(self.authored):
+            return False
+        return not any(root.names and root.owns(path) for root in self.roots)
+
     def __or__(self, other: ArtifactLayout) -> ArtifactLayout:
-        return ArtifactLayout(files=self.files | other.files, roots=self.roots + other.roots)
+        return ArtifactLayout(
+            files=self.files | other.files,
+            roots=self.roots + other.roots,
+            authored=self.authored + other.authored,
+        )
 
 
 def snapshot_prefix(destination: Destination, namespace: str) -> str:
