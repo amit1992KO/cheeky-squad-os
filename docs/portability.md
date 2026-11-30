@@ -56,6 +56,10 @@ provider adapters.
   `claude` and `codex` can own it. A manifest that selects only `hermes` and `openclaw`
   sets `runtime_owner` to `none`.
 - `export_version` identifies the snapshot format and generated package version.
+- Every string in a manifest or roster is one line: no line break, control character,
+  or Unicode line or paragraph separator. Names and purposes are written into generated
+  prompts and guides, where a line break could start a forged heading. Both the parser
+  and the schemas reject one.
 
 The canonical schema is [schemas/manifest.schema.json](../schemas/manifest.schema.json).
 
