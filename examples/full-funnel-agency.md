@@ -209,10 +209,47 @@ squad-onboard: Proposed workstreams:
   8. Build the lifecycle engine — email and SMS sequences — plus
      organic search.
 
+Proposed vocabulary (I'll write it to .squad/ontology.md, committed
+with the project; edit any line, or say skip vocabulary):
+
+  new-customer-acquisition-cost — New-customer acquisition cost
+     (metric): Tracked spend over a trailing 28-day window divided by
+     first-time orders in the store of record in the same window.
+     [avoid: CPA, cost per acquisition, cost per result]
+     [relates: counts first-time-order; divides tracked-spend]
+  first-time-order — First-time order (event): A paid order in the
+     store of record from a customer account with no earlier paid
+     order, net of returns. [avoid: new customer order, first purchase]
+     [relates: recorded-in store-of-record]
+  store-of-record — Store of record (system): The store's own order
+     system, the only authority for whether an order exists and what
+     it was worth. [avoid: backend]
+  tracked-spend — Tracked spend (metric): Ad spend as each ad platform
+     reports it for the window, summed across every paid channel.
+  platform-reported-conversion — Platform-reported conversion (event):
+     A conversion an ad platform credits to itself; compared against
+     the store of record, never counted as an order.
+     [relates: reconciled-against store-of-record]
+  attribution-basis — Attribution basis (artifact): The written rules
+     for crediting an order to a channel: window, model, time zone,
+     returns, value basis.
+  creative-concept — Creative concept (artifact): One tested idea with
+     a written hypothesis and a kill-or-scale criterion recorded before
+     launch; its variants are not separate concepts.
+  ? which-orders-count — Which orders count toward new-customer
+     acquisition cost, and who says an order exists?
+     [needs: new-customer-acquisition-cost, first-time-order,
+     store-of-record]
+  ? is-reconciled — Do platform-reported conversions agree with
+     store-of-record orders within 3% on one attribution basis?
+     [needs: platform-reported-conversion, store-of-record,
+     attribution-basis]
+
 Does this decomposition cover the goal? Any to merge, split, or
 drop?
 
-User: That's the whole agency, yes. Generate all eight.
+User: That's the whole agency, yes, and the vocabulary is right.
+Generate all eight.
 
 squad-onboard: I can't, and I'd rather say why than quietly drop
 three.
@@ -286,8 +323,18 @@ squad-onboard: Final squad:
                                  reconciliation
   - lifecycle-organic-marketer — email/SMS + organic search
 
+Vocabulary written to .squad/ontology.md: 7 terms live, 0 invalid,
+2 questions, both covered.
+
 Handing off to squad-role to generate each role interactively.
 ```
+
+Two notes on the vocabulary before the cap. It rode the decomposition message and the
+decomposition's own question, so it cost the human no extra beat, and "the vocabulary is
+right" was the whole confirmation. And every definition restates something the goal
+already said (the 28-day window, the store of record as the authority, a hypothesis and a
+kill-or-scale criterion before launch); none of it is new policy. "Both covered" means the
+two questions' words are defined, not that anyone can answer them yet.
 
 That last exchange is the whole rule working as intended. The cap did not just refuse —
 refusing alone would have cost the builder something real. It refused, and then found the
@@ -964,6 +1011,23 @@ if wrong → <what breaks> if you took the step and found something better, or
 didn't check. Never spiral — one step, bounded, then proceed with whichever
 method you're using.
 
+# Squad vocabulary (hard rule #17)
+## Vocabulary
+- attribution-basis "Attribution basis" (artifact): The written rules for crediting an order to a channel: window, model, time zone, returns, value basis.
+- creative-concept "Creative concept" (artifact): One tested idea with a written hypothesis and a kill-or-scale criterion recorded before launch; its variants are not separate concepts.
+- first-time-order "First-time order" (event): A paid order in the store of record from a customer account with no earlier paid order, net of returns. [avoid: new customer order, first purchase]
+- new-customer-acquisition-cost "New-customer acquisition cost" (metric): Tracked spend over a trailing 28-day window divided by first-time orders in the store of record in the same window. [avoid: CPA, cost per acquisition, cost per result]
+- platform-reported-conversion "Platform-reported conversion" (event): A conversion an ad platform credits to itself; compared against the store of record, never counted as an order.
+- store-of-record "Store of record" (system): The store's own order system, the only authority for whether an order exists and what it was worth. [avoid: backend]
+- tracked-spend "Tracked spend" (metric): Ad spend as each ad platform reports it for the window, summed across every paid channel.
+
+Binding on this run:
+- Use these words with these meanings, in your work and in your hand-offs.
+- Do not use the avoided words listed in brackets; write the term instead.
+- If a term you need is missing or a definition looks wrong, report it in
+  the `## Caveats` section of your hand-off manifest and in your final
+  report, instead of redefining it. The human owns the vocabulary and decides.
+
 # Your role's file ownership
 Includes:
 - deliverables/creative/**
@@ -974,7 +1038,7 @@ Excludes (these win over every include):
 ...
 ```
 
-Four things about that block:
+Four things about the skills block:
 
 - **The kind label rides along.** A role reads `(knowledge)` or `(execution)` next to each
   skill and knows, without opening the file, which ones tell it how to think and which
@@ -988,13 +1052,37 @@ Four things about that block:
   every one of them against the project root before baking it in, because a teammate
   running in a git worktree will not have `.squad/skills/**` on disk unless it is tracked —
   and a relative path that silently resolves to nothing is worse than a missing section.
-- **The section is per-role, not per-dispatch.** Unlike the world-model and partner-model
-  blocks, which are decided once for the whole dispatch, this one is read straight from
+- **The section is per-role, not per-dispatch.** Unlike the vocabulary, world-model and
+  partner-model blocks, which are decided once for the whole dispatch, this one is read straight from
   each role's own `onboarded_skills`. A role with none gets no heading at all — never an
   empty one.
 - **It is baked, not referenced.** Same reason as the goal (hard rule #4): the prompt is
   the only channel from parent to worker that survives every mode and every isolation
   setting.
+
+The vocabulary block above it is the same seven lines in all five prompts, pasted from
+`ontology.sh --index` without an edit. For `creative-strategist` the line that matters is
+`creative-concept`: the Definition of done counts twelve *distinct* concepts, and the
+definition says a variant is not a new one, so a role cannot reach twelve by resizing three
+ads.
+
+### The vocabulary, caught drifting
+
+Nothing stops a role from writing an avoided word; the check reports it afterwards. Run
+over the hand-off `tracking-analyst` published in week one:
+
+```text
+$ bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-ontology/scripts/ontology.sh" \
+    --check .squad/role-comm-tracking-analyst--performance-media-buyer.md
+{"drift":"cost per acquisition","use":"new-customer-acquisition-cost","file":".squad/role-comm-tracking-analyst--performance-media-buyer.md","line":14}
+{"summary":true,"files":1,"drift":1}
+```
+
+One line, and it is a real one: the manifest says "cost per acquisition" where the squad
+agreed on new-customer acquisition cost. The two mean the same thing here, which is exactly
+why the drift is cheap to fix now and expensive later, when a second role reads "cost per
+acquisition" as a platform's own figure. The check edits nothing; the human decides whether
+to ask for a corrected hand-off.
 
 ### The step further, actually taken
 
