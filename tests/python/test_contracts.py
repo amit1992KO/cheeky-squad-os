@@ -594,3 +594,27 @@ def test_two_roles_that_compile_to_one_provider_id_are_rejected() -> None:
 
     with pytest.raises(ExportError, match="same provider ID"):
         provider_role_map(manifest, roster)
+
+
+@pytest.mark.parametrize(
+    ("schema_name", "fixture_name", "path"),
+    [
+        ("manifest.schema.json", "manifest-v2.json", ("squad", "name")),
+        ("manifest.schema.json", "manifest-v2.json", ("squad", "description")),
+        ("roster.schema.json", "roster-v2.json", ("roles", 0, "purpose")),
+        ("roster.schema.json", "roster-v2.json", ("roles", 0, "description")),
+    ],
+)
+@pytest.mark.parametrize("hostile", ["one\ntwo", "one\rtwo", "one\x7ftwo", "one two"])
+def test_the_schemas_reject_the_line_breaks_the_contract_rejects(
+    schema_name: str, fixture_name: str, path: tuple[str | int, ...], hostile: str
+) -> None:
+    schema = load_json(SCHEMAS / schema_name)
+    validator = validator_for(schema)(schema, registry=schema_registry())
+    document = load_json(FIXTURES / fixture_name)
+    holder = document
+    for key in path[:-1]:
+        holder = holder[key]  # type: ignore[index]
+    holder[path[-1]] = hostile  # type: ignore[index]
+
+    assert list(validator.iter_errors(document))
