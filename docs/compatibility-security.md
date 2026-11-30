@@ -67,7 +67,7 @@ subagent, so the rows above for Claude do not carry over:
 | Plan before act (Step 0) | Instructional; the hook's plan gate never sees an Orca worker |
 | Five-seat cap | Mechanically enforced when the plan is generated; workers started by hand are not counted |
 | Stage order and sequential Codex mutation | Instructional; the plan orders stages, the person running it starts them |
-| Plan writes | Mechanically enforced: plan-ID confirmation, a project Git root, only `.squad/dispatch/orca/`, hash-checked replacement; the planner never invokes `orca` |
+| Plan writes | Mechanically enforced: plan-ID confirmation, a project Git root, only `.squad/dispatch/orca/`, hash-checked replacement and deletion against a ledger that may claim only the paths the planner generates; the planner never invokes `orca` |
 
 ## Destination boundary matrix
 

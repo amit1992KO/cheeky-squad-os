@@ -44,8 +44,13 @@ The apply writes `.squad/dispatch/orca/`:
 | `specs/worker-<role>.md` | Each worker's whole prompt |
 | `.gitignore` | Git: the plan holds absolute paths from this machine, so the whole directory is ignored. Regenerate it on another machine instead of committing it |
 
-Re-running replaces only plan files whose hashes match the ledger, deletes the spec of a
-role you deactivated, and refuses an edited plan file or a file it did not write.
+Re-running replaces a plan file only when its hash matches the ledger in
+`dispatch.json`, and deletes the spec of a role you deactivated the same way. It
+refuses to go on when a plan file was edited, or when a file sits at a path it would
+write but the ledger does not list it. The ledger is read back from disk, so the planner
+trusts it only for paths it generates itself (`DISPATCH.md`, `.gitignore` and
+`specs/worker-<role>.md`); a ledger listing any other path is rejected before anything
+is planned, so no other file in the directory is ever replaced or deleted.
 
 ## 2. Run it
 

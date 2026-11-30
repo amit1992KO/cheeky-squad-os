@@ -589,6 +589,17 @@ def _render_guide(dispatch: Mapping[str, object], agent: Provider) -> bytes:
     return ("\n\n".join(parts) + "\n").encode()
 
 
+# The role ID shape the roster contract enforces (contracts.Role.id: lowercase kebab-case).
+_ROLE_ID = r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?"
+_GENERATED_SPEC = re.compile(re.escape(f"{DISPATCH_DIR}/specs/worker-") + _ROLE_ID + r"\.md")
+
+
+def _generated_path(path: str) -> bool:
+    """Whether ``path`` is one the planner writes and lists in its ledger."""
+
+    return path in {_GUIDE, _IGNORE} or _GENERATED_SPEC.fullmatch(path) is not None
+
+
 def _load_ledger(root: Path) -> tuple[dict[str, str], PathState]:
     state = capture_state(root, _LEDGER)
     if state.kind == "missing":
@@ -600,9 +611,11 @@ def _load_ledger(root: Path) -> tuple[dict[str, str], PathState]:
             raise TypeError("files must be an object")
         owned: dict[str, str] = {}
         for path, digest in files.items():
+            # The ledger is read back from disk, so it is untrusted: it may claim only
+            # a path this planner can generate. It never lists itself.
             normalized = relative_path(path, "dispatch ledger path")
-            if not normalized.startswith(f"{DISPATCH_DIR}/") or normalized == _LEDGER:
-                raise ValueError(f"path outside the dispatch plan: {path}")
+            if not _generated_path(normalized):
+                raise ValueError(f"lists a path the planner never writes: {path}")
             if not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest):
                 raise ValueError(f"invalid hash for {path}")
             owned[normalized] = digest

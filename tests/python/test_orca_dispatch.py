@@ -12,6 +12,7 @@ changes. That is the reuse working: review the diff, then update the golden.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import shlex
@@ -446,6 +447,40 @@ def test_an_unowned_or_edited_file_in_the_plan_directory_fails_closed(tmp_path: 
 
     with pytest.raises(ExportError, match="modified"):
         _plan(root)
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "NOTES.md",
+        "specs/notes.md",
+        "specs/worker-Bad_Role.md",
+        "specs/worker-report-writer.md.bak",
+        "specs/extra/worker-report-writer.md",
+        "dispatch.json",
+    ],
+)
+def test_a_forged_ledger_cannot_make_a_re_plan_delete_a_human_file(
+    tmp_path: Path, path: str
+) -> None:
+    # dispatch.json is read back from disk, so it is untrusted. The directory's
+    # .gitignore is `*`: a file the plan deletes there cannot be recovered from Git.
+    root = _project(tmp_path)
+    prepared = _plan(root)
+    apply_orca_dispatch(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    ledger_path = root / DISPATCH_DIR / "dispatch.json"
+    human_file = root / DISPATCH_DIR / path
+    if path != "dispatch.json":
+        human_file.parent.mkdir(parents=True, exist_ok=True)
+        human_file.write_text("a human's notes\n")
+    ledger = json.loads(ledger_path.read_text())
+    ledger["files"][f"{DISPATCH_DIR}/{path}"] = hashlib.sha256(human_file.read_bytes()).hexdigest()
+    ledger_path.write_text(json.dumps(ledger))
+
+    with pytest.raises(ExportError, match="ledger"):
+        _plan(root)
+
+    assert human_file.is_file()
 
 
 def _cli(root: Path, *extra: str) -> int:

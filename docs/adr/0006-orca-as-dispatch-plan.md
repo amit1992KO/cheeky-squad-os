@@ -47,6 +47,21 @@ registry, and the exporter never invokes `orca`.
 - **Collection reuses `spawn.sh collect`.** `--from <role>=<dir>` reads a worktree Orca
   placed. Such a role also returns its own outbox, because the next stage reads
   hand-offs from the project root. `squad-verify` then reads the collected records.
+- **The plan reuses the engine through its public helpers.** `orca.py` calls the export
+  engine's `target_path`, `reject_abandoned_transactions`, `context_snapshot`,
+  `capture_state`, `source_hash_from_hashes`, `assert_preconditions` and `atomic_apply`,
+  the same target checks, preconditions and rollback an export gets. It does not reach
+  into the engine's private functions.
+- **Its ownership ledger is `dispatch.json`, not an export receipt.** An
+  `ExportReceipt` is keyed by squad and destination, and the engine derives what it may
+  claim from the engine's and the adapters' declared layouts; `validate` and `uninstall`
+  read it back. A dispatch plan has no destination or adapter layout (that is this
+  ADR's decision), and nothing uninstalls it. Folding it into receipts would need an
+  Orca destination or layout, which is the provider-shaped coupling rejected above. So
+  the ledger stays separate but follows the engine's ownership rule: it is read back from
+  disk and therefore untrusted, it may claim only paths the planner itself generates
+  (`DISPATCH.md`, `.gitignore`, `specs/worker-<role>.md`), and a ledger that lists any
+  other path is rejected before any delete is planned.
 - **Enforcement is labelled per boundary** in `DISPATCH.md`, `dispatch.json` and
   `docs/orca.md`. Worktree isolation is mechanical but does not restrict writes. File
   ownership and plan-before-act are instructional, because the PermissionRequest hook
