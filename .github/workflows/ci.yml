@@ -50,7 +50,9 @@ jobs:
           node-version: "22"
 
       - name: Validate the plugin and marketplace manifests
-        run: npx --yes @anthropic-ai/claude-code plugin validate .
+        # Pinned, like ShellCheck below, so CI and a local run check the same rules
+        # and a new CLI release cannot fail an unrelated PR. Bump it on purpose.
+        run: npx --yes @anthropic-ai/claude-code@2.1.332 plugin validate .
 
   shell-macos:
     # The hooks and scripts run on the user's machine, and macOS is where they

@@ -6,13 +6,15 @@ allowed-tools:
   - Read
   - Agent
   - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-spawn/scripts/spawn.sh" *)'
-  - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh" *)'
+  - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh" .squad/*)'
   - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-world/scripts/world.sh" *)'
 ---
 
 # squad-spawn
 
 You orchestrate dispatch. The squad has been onboarded (`.squad/goal.md` exists), roles have been generated (`.squad/roster.json` is populated, `.claude/agents/<role>.md` files exist). Your job is to launch them in the right way for the squad's mode.
+
+**What still asks.** This skill pre-approves reading, dispatching agents, and three bundled scripts (for `provision.sh`, the dry pass only). Everything else shows a normal permission prompt, and that is intended: deleting stale hand-off manifests and engagement records (steps 7 and 8), the Agent Teams environment check, and any `provision.sh --install` run. Tell the human a prompt is coming before the first one, so it does not read as a fault.
 
 ## Roster shape compatibility
 

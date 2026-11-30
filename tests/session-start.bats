@@ -490,3 +490,71 @@ long_lines() {
   [ "$(ctx | wc -m)" -le 10000 ]
   ctx | grep -q "open escalation"
 }
+
+# Claude Code does not say whether its limit counts characters, UTF-16 units or
+# bytes, so the hook measures bytes: no other unit can come out larger. These run
+# in a UTF-8 locale, where bash would otherwise count characters.
+
+# utf8_locale → a UTF-8 locale this machine has, or nothing.
+utf8_locale() {
+  locale -a 2>/dev/null | grep -i -E '^(C|en_US)\.(UTF-8|utf8)$' | head -1
+}
+
+# repeat_lines <count> <text> → <count> numbered lines, each ending in <text>.
+repeat_lines() {
+  awk -v n="$1" -v text="$2" 'BEGIN { for (i = 1; i <= n; i++) printf "goal line %04d %s\n", i, text }'
+}
+
+# utf16_units → the length of the decoded context as JavaScript's .length sees it.
+utf16_units() {
+  printf '%s' "$output" | jq '.hookSpecificOutput.additionalContext
+    | explode | map(if . > 65535 then 2 else 1 end) | add'
+}
+
+@test "size: a goal of four-byte characters stays under the limit in every unit" {
+  local loc; loc="$(utf8_locale)"
+  [ -n "$loc" ] || skip "no UTF-8 locale on this machine"
+  # 7,200 characters, 11,200 UTF-16 units, 21,200 bytes.
+  publish_goal "$(repeat_lines 200 '🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯')"
+  LC_ALL="$loc" run_hook
+  [ "$status" -eq 0 ]
+  [ "$(utf16_units)" -le 10000 ]
+  [ "$(ctx | LC_ALL=C wc -c)" -le 10000 ]
+  ctx | grep -q "goal line 0001"
+  ctx | grep -q "goal.md is cut here"
+}
+
+@test "size: a goal written as one long line keeps its start, not just the cut notice" {
+  publish_goal "START $(awk 'BEGIN { for (i = 0; i < 12000; i++) printf "a" }') END"
+  run_hook
+  [ "$status" -eq 0 ]
+  [ "$(ctx | LC_ALL=C wc -c)" -le 10000 ]
+  ctx | grep -q "START aaaa"
+  ! ctx | grep -q " END"
+  ctx | grep -q "goal.md is cut here"
+  [ "$(ctx | LC_ALL=C wc -c)" -ge 9000 ]
+}
+
+@test "size: one long line without spaces is cut between characters, never inside one" {
+  local loc; loc="$(utf8_locale)"
+  [ -n "$loc" ] || skip "no UTF-8 locale on this machine"
+  publish_goal "$(awk 'BEGIN { for (i = 0; i < 5000; i++) printf "目標" }')"
+  LC_ALL="$loc" run_hook
+  [ "$status" -eq 0 ]
+  [ "$(ctx | LC_ALL=C wc -c)" -le 10000 ]
+  ctx | grep -q "目標目標"
+  # jq replaces a broken sequence with U+FFFD when it encodes the string.
+  [ "$(printf '%s' "$output" | jq '.hookSpecificOutput.additionalContext | explode | map(select(. == 65533)) | length')" -eq 0 ]
+  ctx | grep -q "goal.md is cut here"
+}
+
+@test "size: an oversized partner model written as one long line keeps its start" {
+  publish_goal "Ship the thing."
+  printf 'PARTNER %s\n' "$(awk 'BEGIN { for (i = 0; i < 12000; i++) printf "b" }')" > "$PROJECT_DIR/.squad/partner.md"
+  run_hook
+  [ "$status" -eq 0 ]
+  [ "$(ctx | LC_ALL=C wc -c)" -le 10000 ]
+  ctx | grep -q "Ship the thing."
+  ctx | grep -q "PARTNER bbbb"
+  ctx | grep -q "partner.md is cut here"
+}

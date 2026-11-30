@@ -5,7 +5,7 @@ license: MIT
 allowed-tools:
   - Read
   - Edit(.squad/**)
-  - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh" *)'
+  - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh" .squad/*)'
 ---
 
 # squad-env
@@ -94,7 +94,7 @@ Needs your decision (cannot be contained):
 ```
 
 Then:
-- **Local plan** — print every command verbatim and explain that changing its working directory does not mechanically confine it. Run the provisioner once more **with `--install`** only after the user explicitly approves that exact batch. One approval may cover the batch, but silence or a prior generic approval does not.
+- **Local plan** — print every command verbatim and explain that changing its working directory does not mechanically confine it. Run the provisioner once more **with `--install`** only after the user explicitly approves that exact batch. One approval may cover the batch, but silence or a prior generic approval does not. This run also shows Claude Code's own permission prompt, by design: the skill pre-approves only invocations that begin with a `.squad/` path, and `--install` is accepted only as the first argument, so no install run is ever pre-approved.
 
   ```bash
   bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh" --install .squad/roster.json .squad/goal.md

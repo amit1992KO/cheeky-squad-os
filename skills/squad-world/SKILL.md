@@ -103,7 +103,7 @@ Operations are: **seed**, **inspect**, **adjudicate**, **retire**, **research**.
 
 **Trigger: the human has something to say — not an onboarding question.** The world-seed onboarding question was cut as ceremony (it taxed every user for a feature few used on day one); this verb is what carries seeding instead, invoked whenever the human says something shaped like "the squad should know X" / "note that X" / "for the record, X is true."
 
-1. Confirm `.squad/world/` exists (`mkdir -p .squad/world` if not).
+1. `.squad/world/` may not exist yet. Do not create it with a shell command: writing the first claims file creates the directory.
 2. Get what a valid block needs, asking only for what's missing from what the human already said:
    - **Claim** — restate it as one falsifiable sentence; confirm the restatement rather than assuming it's right.
    - **Key** — propose a kebab-case key from the claim; let the human override.
