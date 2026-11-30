@@ -78,6 +78,19 @@ trap 'rm -rf "$TMP"' EXIT
 
 US=$'\037'  # field separator; list items inside a field are joined with \036
 
+# --- Clean the input, once, for every mode -------------------------------------
+#
+# Everything below reads this copy, never the raw file. One CR at the end of
+# a line is dropped (CRLF files parse as LF files). Then every other C0
+# control character (U+0000-U+001F, tab and a lone CR included) and DEL
+# becomes one space, so the line's own newline is the only control character
+# any output can carry: a lone CR, which Markdown renders as a line break,
+# can never start a new heading in a prompt. jq reads the file as raw text,
+# which also replaces every invalid UTF-8 sequence with U+FFFD.
+CLEAN="$TMP/clean"
+jq -Rr 'rtrimstr("\r") | explode | map(if . < 32 or . == 127 then 32 else . end) | implode' \
+  < "$ONTOLOGY" > "$CLEAN" 2>/dev/null || exit 0
+
 # --- Parse: one record per "## Term:" / "## Question:" block -----------------
 #
 # A block ends at the next markdown heading of ANY level, so a field line
@@ -154,7 +167,7 @@ awk '
     n = $0; sub(/:.*/, "", n); f[n] = value($0, n); next
   }
   END { emit() }
-' "$ONTOLOGY" > "$RECORDS" 2>/dev/null
+' "$CLEAN" > "$RECORDS" 2>/dev/null
 
 # Absence contract: no parseable block anywhere → nothing, in every mode.
 [ -s "$RECORDS" ] || exit 0
