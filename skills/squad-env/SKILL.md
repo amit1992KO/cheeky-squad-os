@@ -44,7 +44,7 @@ shape, stop and offer that migration instead of dropping data.
 
 1. Read `.squad/goal.md`. If absent: refuse with *"No squad goal set. Run `/cheeky-squad-os:squad-onboard` first."* and stop.
 2. Read `.squad/roster.json`. If absent or no `active: true` roles: refuse with *"No active roles. Run `/cheeky-squad-os:squad-role` first."* and stop.
-3. For each active role, read `.squad/role-goal-<role>.md` (its slice of the goal) — you derive the environment from it.
+3. For each active role, read `.squad/role-goal-<role>.md` (its slice of the goal) — you derive the environment from it. Every role you provision is already registered: `squad-role` calls you only after its Register step has written the roster entry and the role-goal file. When it names one role, work on that role alone.
 
 ## Step 1 — Derive an environment for each role that lacks one
 
@@ -60,11 +60,7 @@ A role's `roster.json` entry MAY already carry an `environment` block. For each 
 
 Write the derived block into the role's `roster.json` entry **via `squad-roster`** (it owns the file and re-validates). Do not hand-edit `roster.json`.
 
-## Step 2 — Make the workspace writable by the role
-
-For the in-sandbox boundary to be hook-enforced, each role's `workspace` must be inside `file_ownership.include` (otherwise the role's own Edit/Write into its sandbox would prompt). For every active role with an `environment`, ensure `<workspace>/**` is present in `file_ownership.include`. If missing, add it **via `squad-roster`** and tell the user you widened the scope to cover the sandbox.
-
-## Step 3 — Provision (dry pass first)
+## Step 2 — Provision (dry pass first)
 
 Run the provisioner **without `--install`** to materialize the contained, deterministic parts (dirs, `env`, local context) and to verify tool readiness:
 
@@ -76,7 +72,7 @@ It emits one JSON line per role plus a final `{"summary": …}` line. Parse them
 - `global_needs` — everything that can't be contained (system/MCP tools missing, network fetches). Each is `{role, name, kind, hint}`.
 - `local_plan` — the install commands for missing `kind: "local"` tools that *would* run inside the sandbox with `--install`.
 
-## Step 4 — Present, then act on each tier
+## Step 3 — Present, then act on each tier
 
 Show the user a short report:
 
@@ -103,7 +99,7 @@ Then:
 
 - **Global needs** — never run these. Print the exact command for each (`brew install jq`, "enable MCP server X in settings", `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, etc.) and ask the user to handle them. If a need is a Claude Code setting (like the Agent Teams flag), you may offer to write it **with explicit consent in the same turn** (same rule `squad-spawn` uses for `settings.json`) — otherwise just surface it.
 
-## Step 5 — Confirm
+## Step 4 — Confirm
 
 ```
 Squad environments provisioned.
@@ -116,7 +112,7 @@ path and the env-source line into the spawn prompt.
 
 ## The workspace_block (for squad-role / role files)
 
-When a role has an `environment`, its `.claude/agents/<role>.md` body gets this section (substituted for `{{workspace_block}}` in `templates/role-definition.md`). When it does not, `{{workspace_block}}` is omitted entirely:
+When a role has an `environment`, its `.claude/agents/<role>.md` body gets this section (substituted for `{{workspace_block}}` in `${CLAUDE_PLUGIN_ROOT}/templates/role-definition.md`). When it does not, `{{workspace_block}}` is omitted entirely:
 
 ```markdown
 ## Your workspace (sandbox)
@@ -136,10 +132,10 @@ it can be added to your `environment` and provisioned.
 
 ## How this composes with the rest of the squad
 
-- `squad-role` may call you to derive an `environment` for a role it just generated.
+- `squad-role` calls you after registering a role whose sandbox answer (Q7) was yes, to derive that role's `environment`.
 - `squad-spawn` calls you (or runs `provision.sh`) before dispatch, then bakes each role's workspace path + the env-source line into the spawn prompt.
-- The `PermissionRequest` hook reads `environment.workspace` to auto-approve a running role's in-sandbox scaffolding. Keep `workspace` accurate or the hook will defer.
-- **Execution skills need tools; Q8 and this skill propose them together.** An execution skill `squad-role`'s Q8 onboards may name a specific MCP server, CLI, or bulk/export mechanism the role needs to actually act on its platform — not just read about it. Q8 doesn't provision anything itself: it folds that need into the role's `environment.tools` (a `kind: "system"` or `kind: "mcp"` entry, same shape as any other tool) and lets this skill's ordinary `global_needs` proposal surface it, in the same pass as onboarding the skill — never a second, separate ask for the same gap. This is also where a Q8 execution-gap declaration (`squad-role`'s "Execution-gap check") resolves in practice: once the proposed tool is connected, `squad-roster`'s Refresh-skills operation can find the execution skill that was missing at intake.
+- The `PermissionRequest` hook reads `environment.workspace` to auto-approve a running role's in-sandbox Edit/Write and scaffolding. That grant needs nothing in `file_ownership`. Keep `workspace` accurate or the hook will defer.
+- **Execution skills need tools; Q8 and this skill propose them together.** An execution skill `squad-role`'s Q8 onboards may name a specific MCP server, CLI, or bulk/export mechanism the role needs to actually act on its platform — not just read about it. Q8 doesn't provision anything itself: `squad-role` passes that need to you when it calls you after registration, you fold it into the role's `environment.tools` (a `kind: "system"` or `kind: "mcp"` entry, same shape as any other tool), and this skill's ordinary `global_needs` proposal surfaces it — never a second, separate ask for the same gap. This is also where a Q8 execution-gap declaration (`squad-role`'s "Execution-gap check") resolves in practice: once the proposed tool is connected, `squad-roster`'s Refresh-skills operation can find the execution skill that was missing at intake.
 
 ## Refusals
 

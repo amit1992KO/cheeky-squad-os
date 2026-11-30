@@ -237,10 +237,12 @@ ${role.handoffs.join("\n\n---\n\n")}
 
 # Step 0 (hard rule #11) — publish your engagement record BEFORE any other write
 Before writing anything else — including your deliverables — publish your
-engagement record at .squad/role-plan-${role.name}.md, following the schema in
-templates/role-plan.md exactly: frontmatter (role: ${role.name}, created,
-status: active), then the sections ## Task read, ## Intended approach,
-## Deliverables, ## Assumptions, ## Amendments. Grade every assumption by
+engagement record at .squad/role-plan-${role.name}.md, with exactly this
+shape: frontmatter (role: ${role.name}, created: <ISO-8601>, status: active),
+then the sections ## Task read, ## Intended approach, ## Deliverables (one
+path per bullet), ## Assumptions, ## Amendments. status is active, amended
+(append a timestamped note under ## Amendments; never rewrite the sections
+above it), or escalated (below) — no other value. Grade every assumption by
 evidence class, never by a confidence number — [confirmed] names the file,
 command, or URL that proves it; [reported] names the source (goal / hand-off
 / artifact / human); [inferred] says how you reasoned to it; [assumed] names
@@ -261,9 +263,8 @@ Your role goal above may declare a "## Stop conditions" section. If one of
 its stop: bounds fires while you work, do not push through it and do not
 quietly stop: rewrite your engagement record's frontmatter to
 status: escalated and fired: <the bullet that fired, verbatim>, then fill
-three sections exactly as templates/role-plan.md describes for the
-direct-Agent dispatch path — ## What happened (which condition fired, on
-what evidence, at which step), ## State of the work (per declared
+three sections at the end of the record's body — ## What happened (which
+condition fired, on what evidence, at which step), ## State of the work (per declared
 deliverable: complete / partial: <gap> / untouched), ## What would unblock
 (the smallest grant, file, or ruling that resumes you). That record is your
 only hand-back. Also set status: "blocked" on the structured result you
@@ -288,9 +289,12 @@ ${role.task || "Contribute your role's slice of the squad goal: produce the arti
 
 Write your deliverables to files inside your scope (do not paste large artifacts
 into your reply). When a deliverable is ready for another role, also publish a
-hand-off manifest at .squad/role-comm-${role.name}--<consumer>.md (shape:
-templates/role-comm.md — what's ready, how to consume, caveats); a later stage
-or run will deliver it. Then return the structured result.`;
+hand-off manifest at .squad/role-comm-${role.name}--<consumer>.md: frontmatter
+(from: ${role.name}, to: <consumer>, created: <ISO-8601>, status: ready), then
+## What's ready (one artifact path per bullet, with a one-line description),
+## How to consume (read order, entry point, format notes), and ## Caveats
+(known gaps; leave it empty only if the consumer may rely on everything). A
+later stage or run will deliver it. Then return the structured result.`;
 }
 
 // ---- Phase 1: fan out one agent per role (barrier), then synthesize --------

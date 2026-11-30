@@ -58,6 +58,40 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   treats the template as an ES module and, on newer Node releases, rejects its
   top-level `return`, which the Workflow runtime allows. CI now runs
   `tests/workflow-syntax.sh`, which parses the body as an async function.
+- **A role is registered once, at the end.** `squad-role` wrote the roster's
+  `onboarded_skills` and handed off to `squad-env` before the role-goal file and the
+  roster entry existed, so both steps failed on a role that was not there yet. Q1 to Q8
+  now only collect answers; one Register step writes the skill files, the role goal,
+  the agent file and the roster entry, and `squad-env` runs after it.
+- **Export works from a plugin install.** `squad-roster` called a `squad-export` command
+  the plugin never puts on PATH. It now runs
+  `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m cheeky_squad_portability.cli`.
+  On a Python older than 3.11 (stock macOS ships 3.9) the exporter answers with one line
+  naming the interpreter it found, in place of an `ImportError` traceback.
+- **Role prompts no longer point at files the project does not have.** The prompts
+  built by `squad-spawn` and the workflow template told a role to read
+  `templates/role-plan.md` and `templates/role-comm.md`, which exist only inside the
+  plugin. The short schemas are written into the prompt. Template paths read by the
+  orchestrating agent are spelled `${CLAUDE_PLUGIN_ROOT}/templates/...`.
+- **`squad-verify` does not count worktrees or dependencies.** `verify.sh` walked
+  `.claude/worktrees/` and `node_modules/`, so a broad scope counted every file again
+  per worktree.
+- **One vocabulary for skill-onboarding approval.** Onboarding asked `ask|auto` while
+  the roster stores `user|auto`. Every skill and `templates/goal.md` now use
+  `user|auto`; a goal without the field means `user`.
+
+### Changed
+
+- **The plugin stays quiet in projects that have no squad.** `SessionStart` printed a
+  "no goal yet" nudge in every project where the plugin was enabled. It now prints
+  nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
+  descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
+- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run and private
+  files (`partner.md`, `role-plan-*`, `role-comm-*`, `workspaces/`). The project's root
+  `.gitignore` is never edited.
+- **A sandbox no longer widens file ownership.** `squad-env` added
+  `<workspace>/**` to the role's `file_scope`; the permission hook already grants
+  in-sandbox writes from `environment.workspace`, so the extra entry is gone.
 
 ## [1.2.0] - 2026-08-15
 

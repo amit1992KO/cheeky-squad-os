@@ -2,6 +2,7 @@
 mode: <one-time | multi-use | evergreen>
 created: <ISO-8601 datetime>
 target: <ISO-8601 deadline OR the literal string "ongoing">
+skill_onboarding: <user | auto>
 ---
 
 # Squad goal

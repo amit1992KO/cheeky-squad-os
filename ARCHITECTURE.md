@@ -649,7 +649,7 @@ Switch on goal.mode:
       "purpose": "Extract flow performance, list health, deliverability from Klaviyo MCP",
       "agent_file": ".claude/agents/klaviyo-data-puller.md",
       "role_goal": ".squad/role-goal-klaviyo-data-puller.md",
-      "file_scope": ["reports/klaviyo/**", "data/klaviyo/**", ".squad/workspaces/klaviyo-data-puller/**"],
+      "file_scope": ["reports/klaviyo/**", "data/klaviyo/**"],
       "tools": ["Read", "Write", "Bash", "mcp__claude_ai_Klaviyo__*"],
       "model": "sonnet",
       "environment": {
@@ -666,7 +666,7 @@ Switch on goal.mode:
 }
 ```
 
-The `environment` block is **optional** — it is the role's sandbox spec (see `templates/roster.json` for the annotated canonical shape), materialized by `squad-env`/`provision.sh`. `workspace` must be project-relative (no `..`), and `<workspace>/**` is mirrored into the role's `file_scope` so in-sandbox Edit/Write auto-approve. `dirs` are scaffolded subdirs; `env` is written to `<workspace>/env` and sourced (never exported globally); `context` seeds local reference material; `tools` declare readiness — `kind: "local"` installs into the sandbox, `kind: "system"`/`"mcp"` is never run and becomes a `global_need` proposed to the user.
+The `environment` block is **optional** — it is the role's sandbox spec (see `templates/roster.json` for the annotated canonical shape), materialized by `squad-env`/`provision.sh`. `workspace` must be project-relative (no `..`). The hook grants in-sandbox Edit/Write from `workspace` itself, so the sandbox never appears in `file_scope`. `dirs` are scaffolded subdirs; `env` is written to `<workspace>/env` and sourced (never exported globally); `context` seeds local reference material; `tools` declare readiness — `kind: "local"` installs into the sandbox, `kind: "system"`/`"mcp"` is never run and becomes a `global_need` proposed to the user.
 
 ### 6. `squad-env`
 
@@ -945,7 +945,7 @@ Schemas for `goal.md` and `roster.json` are above. `role-goal-<role-name>.md` mi
 | `.claude/workflows/squad-dispatch.js` | **Commit** | Generated dynamic-Workflow dispatch script (One-time mode, optional); committing it makes the squad's fan-out rerunnable by anyone who clones. |
 | `.squad/squads/<slug>/` | **Commit** | Parked squads (see below) — same commit-grade state as the active squad, just inactive. |
 
-The shipped `.gitignore` matches exactly this policy. Users who want their generated roles to stay private can move them to `~/.claude/agents/` instead (user scope) — Claude Code's subagent scanner finds both locations.
+The shipped `.gitignore` matches exactly this policy. In a user's project, `squad-goal` writes a managed `.squad/.gitignore` when it first creates `.squad/`, covering the four gitignored `.squad/` paths above (`partner.md`, `role-plan-*`, `role-comm-*`, `workspaces/`); it never edits the project's root `.gitignore`, so `.claude/worktrees/` is the one line left for the user to add. Users who want their generated roles to stay private can move them to `~/.claude/agents/` instead (user scope) — Claude Code's subagent scanner finds both locations.
 
 ### One active squad, many parked
 

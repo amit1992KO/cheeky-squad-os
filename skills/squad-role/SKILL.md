@@ -6,7 +6,7 @@ license: MIT
 
 # squad-role
 
-You generate one bespoke role per invocation. Roles are tailored to the squad's goal — never generic. The provider-neutral role is registered in `.squad/roster.json` schema v2 by `squad-roster`. For the active Claude lifecycle, also render `templates/role-definition.md` to `.claude/agents/<role-name>.md`. Codex artifacts are compiled from the same canonical role during export; do not author a second Codex-specific roster.
+You generate one bespoke role per invocation. Roles are tailored to the squad's goal — never generic. The provider-neutral role is registered in `.squad/roster.json` schema v2 by `squad-roster`. For the active Claude lifecycle, also render `${CLAUDE_PLUGIN_ROOT}/templates/role-definition.md` to `.claude/agents/<role-name>.md`. Q1–Q8 only collect answers; every file is written once, in **Register** below. Codex artifacts are compiled from the same canonical role during export; do not author a second Codex-specific roster.
 
 ## Roster shape compatibility
 
@@ -116,7 +116,7 @@ Most roles benefit from a sandbox — a private workspace dir with scaffolded fo
 
 *"Should this role get a provisioned sandbox (a private `.squad/workspaces/<name>/` it works inside, with the reference material and tools it needs prepared up front)? Yes for most working roles; no for a trivial one-shot."*
 
-If **yes**, hand off to `/cheeky-squad-os:squad-env` to derive the `environment` block from the role's purpose, role goal, `file_scope`, and tools — it sets `workspace`, `dirs`, `env`, `context`, and `tools`, and (importantly) adds `<workspace>/**` to this role's `file_scope` so the role's in-sandbox writes auto-approve. Substitute the canonical "Your workspace (sandbox)" section for `{{workspace_block}}`.
+Record the answer; nothing is written yet. If **yes**, the role's workspace is `.squad/workspaces/<name>/`: substitute the canonical "Your workspace (sandbox)" section for `{{workspace_block}}` with that path, and Register step 6 hands the registered role to `/cheeky-squad-os:squad-env`, which derives and writes the `environment` block and provisions the sandbox. The hook grants the role's in-sandbox writes from `environment.workspace`, so `file_scope` stays as Q3 set it.
 
 If **no**, omit `{{workspace_block}}` entirely and leave the `environment` field off the roster entry.
 
@@ -173,7 +173,7 @@ onboard it, and improve it; always keep attribution.*
    approved it. The same gate governs `squad-roster`'s Refresh-skills operation later —
    an upgrade proposed on refresh is still a proposal, never a silent swap.
 
-4. **Onboard.** For each approved item: fetch the source, rewrite/adapt it into
+4. **Adapt.** For each approved item: fetch the source, rewrite/adapt it into
    standard SKILL.md shape (YAML frontmatter `name`/`description`, then body), keep a
    `Source: <url>` attribution line near the top of the body (`Source: original` if
    authored fresh), and **end the body with a mandatory `## Provenance & limits`
@@ -195,9 +195,10 @@ onboard it, and improve it; always keep attribution.*
    periodically rather than treating this as final.
    ```
 
-   Write the finished file to `.squad/skills/<role-id>/<skill-name>/SKILL.md`. Append
-   the entry to this role's `onboarded_skills` via `squad-roster` — do not hand-edit
-   `roster.json` — and let `squad-roster` regenerate `roster.md`.
+   Hold the finished text and its `onboarded_skills` entry (with the approval mode and
+   `approved_at` from step 3) for Register, which writes the file to
+   `.squad/skills/<role-id>/<skill-name>/SKILL.md` and registers the entry through
+   `squad-roster`.
 
 5. **Execution-gap check — not optional.** A role whose Q1 purpose names a specific
    platform, tool, or service it must *operate* (not just read about) may not close Q8
@@ -211,13 +212,16 @@ onboard it, and improve it; always keep attribution.*
    propose `<the fix — an MCP server to connect, a CLI to install>` for you to approve
    via `squad-env`."*
 
-   Then, both of the following — neither is optional narration:
-   - Write a `## Declared capability gaps` section to this role's role-goal file (see
-     "Write role goal" below) — one bullet per gap, same shape as the printed line.
-   - Hand the proposed fix to `squad-env`'s existing contain/propose channel
+   Then record both of the following for Register — neither is optional narration:
+   - A `## Declared capability gaps` bullet for this role's role-goal file (see
+     "Compose the role goal" below) — one bullet per gap, same shape as the printed
+     line.
+   - The proposed fix, for `squad-env`'s existing contain/propose channel
      (`global_needs`) — the same mechanism that already proposes a missing system CLI
      or MCP server; do not invent a second channel (see `squad-env`'s "How this
-     composes with the rest of the squad").
+     composes with the rest of the squad"). Register step 6 passes it to `squad-env`
+     when the role has a sandbox; without one, the printed line and the role-goal
+     bullet are the proposal.
 
    This check applies even when the user said `skip` at step 2: a platform-operating
    role that skipped Q8 entirely still gets a declared capability gap — there is
@@ -241,9 +245,8 @@ still produces a Claude agent. Before registration, map them into roster v2:
   `provider_overrides.claude.tools`. Never guess an `external.mcp` mapping.
 - Q5 model/effort → neutral reasoning profile/effort plus a Claude model override when
   the choice is provider-specific.
-- Q7 sandbox → canonical `environment` (`dirs` becomes `directories`; `env` becomes
-  `variables`). Values may contain non-secret provisioning configuration; credentials never
-  belong in the roster, and export redacts all values from the portable snapshot.
+- Q7 sandbox → no field at registration. `squad-env` writes the canonical `environment`
+  after registration (Register step 6).
 - Q8 skill picks → `onboarded_skills` entries (`name`, `kind`: `knowledge` |
   `execution`, `source_url` — omitted for an original skill, `local_path`, `purpose`,
   `approval_mode`, optional `approved_at`).
@@ -274,7 +277,7 @@ Cap at 4 — pick the most concrete and likely, not every conceivable one. A con
 
 ## Compose the role's system prompt
 
-Build the system prompt body from these answers. The template lives at `templates/role-definition.md`. Substitute **every** placeholder it defines — leaving any `{{...}}` unsubstituted produces a broken role (e.g. a literal `description: {{description}}` in frontmatter disables auto-delegation). Use the exact placeholder names from the template:
+Build the system prompt body from these answers. The template lives at `${CLAUDE_PLUGIN_ROOT}/templates/role-definition.md`. Substitute **every** placeholder it defines — leaving any `{{...}}` unsubstituted produces a broken role (e.g. a literal `description: {{description}}` in frontmatter disables auto-delegation). Use the exact placeholder names from the template:
 
 - `{{name}}` — role name (Q2)
 - `{{description}}` — the auto-delegation trigger. **Not collected by a question — derive it** from Q1 purpose + the squad goal, phrased as a "Use when…" trigger (e.g. *"Use when the squad needs Klaviyo flow performance pulled and dumped as JSON"*). This is the `description:` frontmatter field Claude reads to decide when to delegate to this role.
@@ -299,17 +302,20 @@ Build the system prompt body from these answers. The template lives at `template
   step and found something better, or didn't check. Never spiral — one
   step, bounded, then proceed with whichever method you're using.
   ```
-- `{{plan_block}}` — the "Step 0 — publish your engagement record" section (hard rule #11). **Not collected by a question, and never omitted** — every generated role gets it, every time, regardless of mode or scope; it is a role-behavior contract, not a generation choice. Substitute the canonical text (same heading `templates/role-definition.md`'s placeholder legend names, and the same wording `squad-spawn` bakes into its spawn prompt — the standing role file and the per-dispatch prompt must not disagree):
+- `{{plan_block}}` — the "Step 0 — publish your engagement record" section (hard rule #11). **Not collected by a question, and never omitted** — every generated role gets it, every time, regardless of mode or scope; it is a role-behavior contract, not a generation choice. Substitute the canonical text (same heading `${CLAUDE_PLUGIN_ROOT}/templates/role-definition.md`'s placeholder legend names, and the same wording `squad-spawn` bakes into its spawn prompt — the standing role file and the per-dispatch prompt must not disagree):
 
   ```markdown
   ## Step 0 — publish your engagement record (hard rule #11)
 
   Before your first write to anything else, on every invocation, publish
-  your engagement record to `.squad/role-plan-{{name}}.md`, using the
-  schema in `templates/role-plan.md`: frontmatter `role: {{name}}`,
-  `created: <ISO-8601>`, `status: active`; body sections in order —
-  `## Task read`, `## Intended approach`, `## Deliverables`,
-  `## Assumptions`, `## Amendments`. Grade every assumption `[confirmed]`,
+  your engagement record to `.squad/role-plan-{{name}}.md`, with exactly
+  this shape: frontmatter `role: {{name}}`, `created: <ISO-8601>`,
+  `status: active`; body sections in order — `## Task read`,
+  `## Intended approach`, `## Deliverables` (one path per bullet),
+  `## Assumptions`, `## Amendments`. `status` is `active`, `amended`
+  (append a timestamped note under `## Amendments`; never rewrite the
+  sections above it), or `escalated` (see your stop conditions) — no other
+  value. Grade every assumption `[confirmed]`,
   `[reported]`, `[inferred]`, or `[assumed]` — never a number — and for
   every `[assumed]` bullet, name what breaks: `if wrong → <deliverable or
   DoD signal>`. This path is granted unconditionally, before anything else —
@@ -334,9 +340,8 @@ Build the system prompt body from these answers. The template lives at `template
   1. Update your own engagement record (`.squad/role-plan-{{name}}.md`) in
      place: set frontmatter `status: escalated` and `fired: <the bullet
      that fired, verbatim from ## Stop conditions>`.
-  2. Fill three sections at the end of the record's body, exactly as
-     `templates/role-plan.md` describes: `## What happened` (which
-     condition fired, on what evidence, at which step of your `##
+  2. Fill three sections at the end of the record's body: `## What
+     happened` (which condition fired, on what evidence, at which step of your `##
      Intended approach`), `## State of the work` (per declared
      deliverable: complete / partial: `<gap>` / untouched), and `## What
      would unblock` (the smallest grant, file, or ruling that would let
@@ -352,7 +357,7 @@ Build the system prompt body from these answers. The template lives at `template
   that could clear its own escalation could mint the verdict.
   ```
 
-- **The belief-writing duty (hard rule #13).** **Not a `templates/role-definition.md` placeholder** — that template isn't touched by this feature, so there is no `{{...}}` token for it. Instead, insert the canonical text below directly into the composed body, immediately after `{{stop_conditions_block}}`'s substituted content and before the template's static `## Your file scope` heading. **Never omitted, never asked about** — same unconditional footing as `{{plan_block}}` and `{{stop_conditions_block}}`: every role can learn something durable about the domain regardless of purpose, and unlike those two, this duty is exercised mid-run rather than at dispatch, so it is never baked a second time into `squad-spawn`'s per-dispatch prompt — it lives here, in the standing role file, only. Substitute `{{name}}` with the role's own name, same as everywhere else in this composition. (Fenced with four backticks below because its own body contains a nested three-backtick example — don't collapse that to three or the inner fence breaks out early.)
+- **The belief-writing duty (hard rule #13).** **Not a `${CLAUDE_PLUGIN_ROOT}/templates/role-definition.md` placeholder** — that template isn't touched by this feature, so there is no `{{...}}` token for it. Instead, insert the canonical text below directly into the composed body, immediately after `{{stop_conditions_block}}`'s substituted content and before the template's static `## Your file scope` heading. **Never omitted, never asked about** — same unconditional footing as `{{plan_block}}` and `{{stop_conditions_block}}`: every role can learn something durable about the domain regardless of purpose, and unlike those two, this duty is exercised mid-run rather than at dispatch, so it is never baked a second time into `squad-spawn`'s per-dispatch prompt — it lives here, in the standing role file, only. Substitute `{{name}}` with the role's own name, same as everywhere else in this composition. (Fenced with four backticks below because its own body contains a nested three-backtick example — don't collapse that to three or the inner fence breaks out early.)
 
   ````markdown
   ## Sharing what you learn (hard rule #13)
@@ -415,9 +420,9 @@ The body must include:
 7. The stop-condition contract (`{{stop_conditions_block}}`) — likewise already unconditional; nothing further to add here.
 8. The belief-writing duty (the "Sharing what you learn" block above) — likewise already unconditional; nothing further to add here.
 
-## Write role goal
+## Compose the role goal
 
-Compose `.squad/role-goal-<name>.md`. It mirrors the squad goal structure but scoped to this role's slice. Derive it from:
+Compose the text of `.squad/role-goal-<name>.md` (Register writes it). It mirrors the squad goal structure but scoped to this role's slice. Derive it from:
 
 - The squad goal (read from `.squad/goal.md`)
 - The role's purpose (Q1)
@@ -454,7 +459,7 @@ created: <ISO-8601>
      start) or stop: (a mid-run bound the role self-polices — no external
      monitor). When a stop: bound fires, the role writes status: escalated
      and fired: <the bullet, verbatim> on its own engagement record and
-     hands back via templates/role-plan.md's three escalation sections — it
+     hands back via that record's three escalation sections — it
      never marks itself resolved; only the human's ruling in
      .squad/verification.md closes an escalation. Schema and full rationale:
      templates/role-goal.md. -->
@@ -475,24 +480,45 @@ created: <ISO-8601>
   proposed via squad-env's global_needs to close it>
 ```
 
-Write to `.squad/role-goal-<name>.md`. This mirrors `templates/role-goal.md`'s shape exactly — squad-role composes this schema directly rather than reading the template file at generation time, so if you ever touch this inlined copy, touch `templates/role-goal.md` to match (the two must not diverge).
+This mirrors `${CLAUDE_PLUGIN_ROOT}/templates/role-goal.md`'s shape exactly — squad-role composes this schema directly rather than reading the template file at generation time, so if you ever touch this inlined copy, touch `templates/role-goal.md` to match (the two must not diverge).
 
-## Write the role definition
+## Register
 
-Write the composed system prompt to `.claude/agents/<name>.md`. Use the YAML frontmatter from `templates/role-definition.md`.
+The one write step. Everything above only collected answers and composed text; write
+all of this role's files here, in this order:
 
-## Register in roster
+1. **Check the roster write first.** Re-read `.squad/roster.json` and confirm the ID is
+   still free and the active count is still under 5. For a legacy roster, `squad-roster`
+   preserves the legacy source shape with its documented reverse projection and
+   forward-projection check; if this role uses exclusions, Codex overrides,
+   `onboarded_skills`, or other v2-only semantics, stop and separately preview/confirm
+   migration now, before any file exists. Never silently convert the whole roster or
+   discard those semantics.
+2. **Onboarded skills.** Write each skill adapted in Q8 step 4 to
+   `.squad/skills/<role-id>/<skill-name>/SKILL.md`, each ending in its
+   `## Provenance & limits` block.
+3. **Role goal.** Write the composed role goal to `.squad/role-goal-<name>.md`,
+   including `## Declared capability gaps` when Q8's execution-gap check fired.
+4. **Role definition.** Write the composed system prompt to `.claude/agents/<name>.md`,
+   with the YAML frontmatter from `${CLAUDE_PLUGIN_ROOT}/templates/role-definition.md`.
+5. **Roster entry.** Call into `squad-roster` to add the canonical role: `id`,
+   `purpose`, `description`, `file_ownership`, `capabilities`, `reasoning`,
+   `active: true`, `goal_ref`, the created timestamp, `onboarded_skills` (Q8, omitted
+   when none), and the exact Claude choices under `provider_overrides.claude`. A v2
+   roster stores that object directly. `squad-roster` validates each skill file from
+   step 2 and regenerates `roster.md`. If it refuses, delete the files steps 2–4 created
+   in this run, report the refusal, and stop: a role exists only once its roster entry
+   does.
+6. **Environment (Q7 yes only).** Invoke `/cheeky-squad-os:squad-env` for this role,
+   passing any capability-gap fix from Q8 step 5. Its preflight needs the registered
+   role and its role-goal file, which steps 3 and 5 just wrote. It writes the
+   `environment` block through `squad-roster` and provisions the sandbox.
 
-Call into `squad-roster` to add the canonical role. It includes `id`,
-`purpose`, `description`, `file_ownership`, `capabilities`, `reasoning`, `active: true`,
-`goal_ref`, the created timestamp, optional canonical `environment`, optional
-`onboarded_skills` (Q8), and the exact Claude choices under `provider_overrides.claude`. A v2 roster stores that object directly.
-For a legacy roster, `squad-roster` must preserve the legacy source shape with its
-documented reverse projection and forward-projection check. If this role uses exclusions,
-Codex overrides, or other v2-only semantics, stop and separately preview/confirm migration
-before registration; never silently convert the whole roster or discard those semantics.
+Register is done when the roster lists the role with its `onboarded_skills`, the
+role-goal and agent files exist, and, for a Q7 yes, the roster entry carries an
+`environment` whose `workspace` matches the one in the agent file.
 
-**Do not register `.squad/` contract paths in `file_scope`.** Since v0.4.1's `.squad/` structural reservation, the `PermissionRequest` hook grants a role three of its `.squad/` contract paths structurally, derived from its own `agent_type`, checked *before* `file_scope` is ever consulted for a `.squad/` path: its own engagement record, `.squad/role-plan-<name>.md` (hard rule #11, always granted — it's the bootstrap); its own hand-off outbox, `.squad/role-comm-<name>--*` (`templates/role-comm.md`, granted once the record exists); and its own belief-ledger claims file, `.squad/world/claims-<name>.md` (hard rule #13, granted the same way, once the record exists — asserting a belief is acting too). Registering any of these yourself in `file_scope` was the forgery hole v0.4.1 closed: a broad scope (`**`, `.squad/**`) would otherwise have matched them and auto-approved writes to another role's record, outbox, or claims file. So leave all three paths out of the `file_scope` you write to the roster entry — don't ask the user about them either; it's not a generation choice, it's how the hook derives the grant.
+**Do not register `.squad/` contract paths in `file_scope`.** Since v0.4.1's `.squad/` structural reservation, the `PermissionRequest` hook grants a role three of its `.squad/` contract paths structurally, derived from its own `agent_type`, checked *before* `file_scope` is ever consulted for a `.squad/` path: its own engagement record, `.squad/role-plan-<name>.md` (hard rule #11, always granted — it's the bootstrap); its own hand-off outbox, `.squad/role-comm-<name>--*` (`${CLAUDE_PLUGIN_ROOT}/templates/role-comm.md`, granted once the record exists); and its own belief-ledger claims file, `.squad/world/claims-<name>.md` (hard rule #13, granted the same way, once the record exists — asserting a belief is acting too). Registering any of these yourself in `file_scope` was the forgery hole v0.4.1 closed: a broad scope (`**`, `.squad/**`) would otherwise have matched them and auto-approved writes to another role's record, outbox, or claims file. So leave all three paths out of the `file_scope` you write to the roster entry — don't ask the user about them either; it's not a generation choice, it's how the hook derives the grant.
 
 A roster generated before v0.4.1 that still lists one or more of these is harmless: the reservation is checked first, so `file_scope` never gets consulted for a `.squad/` path regardless of what it contains. No migration is needed, and there's nothing to "clean up" in an existing roster's `file_scope` unless the user asks.
 

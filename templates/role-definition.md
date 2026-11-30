@@ -97,10 +97,10 @@ Write your deliverables inside your file scope. The squad's coordinator (the mai
 **Hand-offs to other roles** use the structured manifest channel:
 
 - **Outbox.** When a deliverable is ready for a downstream role, write
-  `.squad/role-comm-{{name}}--<consumer>.md` (your file scope includes
-  `.squad/role-comm-{{name}}--*`, so these writes auto-approve). Follow the
-  shape of `templates/role-comm.md`: frontmatter (`from`/`to`/`created`/`status`),
-  then *What's ready* (artifact paths), *How to consume*, and *Caveats*. The
+  `.squad/role-comm-{{name}}--<consumer>.md` (the permission hook grants you your own
+  outbox once your engagement record exists, so these writes auto-approve). Use this
+  shape: frontmatter (`from`/`to`/`created`/`status: ready`), then the sections
+  `## What's ready` (artifact paths), `## How to consume`, and `## Caveats`. The
   manifest is for the consumer role, which has no other context about your work.
 - **Inbox.** Before starting, read every `.squad/role-comm-*--{{name}}.md`
   (and any `--any.md` broadcasts) that your spawn prompt didn't already include.

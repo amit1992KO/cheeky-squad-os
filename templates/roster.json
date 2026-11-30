@@ -10,8 +10,7 @@
       "description": "Use when the squad needs the example artifact produced",
       "file_ownership": {
         "include": [
-          "path/the/role/owns/**",
-          ".squad/workspaces/example-role-delete-me/**"
+          "path/the/role/owns/**"
         ],
         "exclude": []
       },
