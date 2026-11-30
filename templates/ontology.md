@@ -4,7 +4,8 @@ Path: .squad/ontology.md
 
 Who writes it: the HUMAN, and only the human. The squad-ontology skill
   writes it from the main session, on the human's instruction and after
-  the human confirms the exact block. No role ever writes it:
+  the human confirms the exact block. squad-onboard writes the starting
+  vocabulary the human confirmed one line per block. No role ever writes it:
   hooks/permission-request.sh reserves every .squad/ path that is not a
   role's own derived file, so a role's Write, Edit or Bash write to this
   path defers to the human instead of being granted, whatever the role's

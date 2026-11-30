@@ -23,8 +23,13 @@ stay cheap to adopt and cheap to remove.
 **Markdown is the source of truth.** One `## Term:` block per term with `Label`,
 `Kind`, `Definition`, `Source` (required) and `Avoid`, `Relates`, `Status` (optional),
 plus `## Question:` blocks for competency questions. The same block-and-field shape as
-the belief ledger, parsed by a read-only Bash, awk and jq script (`ontology.sh`) with
-the same conventions as `world.sh`. The format is documented once, in
+the belief ledger, parsed by a read-only Bash, awk and jq script (`ontology.sh`) that
+shares `world.sh`'s conventions: it runs from the project root and writes no file, a
+block ends at the next heading of any level, an invalid block is reported with its
+reasons and kept out of every projection, the default output is JSON lines with the
+summary last, and a missing file prints nothing. `ontology.sh` also does three things
+`world.sh` does not: it skips blocks inside HTML comments and fenced code, turns control
+characters into spaces, and limits field length. The format is documented once, in
 `templates/ontology.md`.
 
 **SKOS Turtle is an export, never an input.** `ontology.sh --skos` emits
@@ -62,7 +67,7 @@ belief about it.
 - The SKOS export is lossy by design: kind, source, relation names, retired terms and
   questions do not survive it. Anyone who needs a formal ontology can start from the
   export, but the Markdown stays authoritative.
-- A second parser (`ontology.sh`) now lives beside `world.sh` with near-identical
-  conventions. Sharing code between them is possible later; today each is
+- A second parser (`ontology.sh`) now lives beside `world.sh` with the shared
+  conventions listed above. Sharing code between them is possible later; today each is
   self-contained, like every other skill script.
 - Exported snapshots do not carry the ontology yet. Tracked in `docs/ROADMAP.md`.
