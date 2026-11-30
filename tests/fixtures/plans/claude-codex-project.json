@@ -10,32 +10,32 @@
     {
       "executable": false,
       "path": ".agents/skills/acme-dportability-hdemo-role-evidence-hreader/SKILL.md",
-      "sha256": "4a1a9b1906aa945efa5c51d0ad11fb7ab92df2d6d6f02bc3e604583ed639e10f"
+      "sha256": "e872a09ebed1f77632e078fa19ea5c9781bcbfa92278b8ed2ed54c4d64bc81de"
     },
     {
       "executable": false,
       "path": ".agents/skills/acme-dportability-hdemo-role-report-hwriter/SKILL.md",
-      "sha256": "02025de25eab0149735f1433c5d8e0c3b3c8e87ad8bb2ae0b169e713f5f1c5e3"
+      "sha256": "274ed51454f98e4d33ddd5219dd4a75ad39b50ff1bff627750fcf8f7842cbde6"
     },
     {
       "executable": false,
       "path": ".claude/agents/acme-dportability-hdemo--evidence-reader.md",
-      "sha256": "79e2cd25753b70b8d7c3959ef4861b85506a20bbb58708b455e220e5f7d48717"
+      "sha256": "82fa603b7e996066250f3caac66b9b3d4d0c6934d07a41ae200c058f0b5d3b03"
     },
     {
       "executable": false,
       "path": ".claude/agents/acme-dportability-hdemo--report-writer.md",
-      "sha256": "c8d871e6f31d0eaa72eb1404a8feecee1be1c430a7653ecac0bf1545b78eca6d"
+      "sha256": "5bc029634973a5c68a68c46690e874c6c76fbc9adb2ab5ca5f4c3f19457c7009"
     },
     {
       "executable": false,
       "path": ".codex/agents/acme-dportability-hdemo--evidence-reader.toml",
-      "sha256": "7ef6936f0dbbf1be4f0d1387535aee7156d7e12c3008d6beeceb9cbd75c533fb"
+      "sha256": "e87b15b2b5ccd298cd8de47b845a1c331e32cbabae3824d7042dd656c5c7cf6c"
     },
     {
       "executable": false,
       "path": ".codex/agents/acme-dportability-hdemo--report-writer.toml",
-      "sha256": "14c028637ff3a35d61aa3168208111ef60f3f9ad12a841307969ef194dfc8f4c"
+      "sha256": "0589103fe66a91fe27d428691a8f6c6ddf7eaf2febc55b5bbdf5bd3a7e751756"
     },
     {
       "executable": false,
@@ -60,7 +60,7 @@
     {
       "executable": false,
       "path": ".squad/exports/acme-dportability-hdemo/export-receipt.json",
-      "sha256": "08fe900e7a46a25cf1634614587daa3755df8fddd0c21b9ec3d3492343d0fea0"
+      "sha256": "a4d0d7f703f150adedf8caf71e7e0e0298372cba1aea5904da51f3ec39476d42"
     },
     {
       "executable": false,

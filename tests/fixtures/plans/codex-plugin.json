@@ -39,7 +39,7 @@
     {
       "executable": false,
       "path": ".squad/export-receipt.json",
-      "sha256": "78d57905de21910003b28c720f8919e7a65041fba888600d3c393bc7f9f2137c"
+      "sha256": "096e121e2dd1176b754be714f3c100a10a3179c91f6d485e08ad52c284359804"
     },
     {
       "executable": false,
@@ -114,17 +114,17 @@
     {
       "executable": false,
       "path": "plugins/acme-dportability-hdemo/skills/acme-dportability-hdemo-role-evidence-hreader/SKILL.md",
-      "sha256": "929262615a6d41bcdad077dfab8c3e03db5000b4d7dd85ae9bf7ae52f84dd154"
+      "sha256": "24fc9a01f844fa34bcb4bc8570a95b378172a43ba658ede56e194416a0aae07a"
     },
     {
       "executable": false,
       "path": "plugins/acme-dportability-hdemo/skills/acme-dportability-hdemo-role-report-hwriter/SKILL.md",
-      "sha256": "335bd278cf66aeee84b5e69af24d58ed3feb28a7ba8bae921e16e66a45be6ab5"
+      "sha256": "cb63bcd7c04fdc9c63a18f3333bceedbe6595ae9e15f062b50714fd777e4e8f1"
     },
     {
       "executable": false,
       "path": "plugins/acme-dportability-hdemo/skills/acme-dportability-hdemo-squad-dispatch/SKILL.md",
-      "sha256": "0218a37a607ad12319d9029bbf0c3d1d117a4439db3292e8c11dfc9fa0252d27"
+      "sha256": "dba6599187ca2d6fecb6cfe88c2ffdb9d2057c5b953eee4055a72a08bb7e7158"
     },
     {
       "executable": false,
@@ -209,17 +209,17 @@
     {
       "executable": false,
       "path": "skills/acme-dportability-hdemo-role-evidence-hreader/SKILL.md",
-      "sha256": "929262615a6d41bcdad077dfab8c3e03db5000b4d7dd85ae9bf7ae52f84dd154"
+      "sha256": "24fc9a01f844fa34bcb4bc8570a95b378172a43ba658ede56e194416a0aae07a"
     },
     {
       "executable": false,
       "path": "skills/acme-dportability-hdemo-role-report-hwriter/SKILL.md",
-      "sha256": "335bd278cf66aeee84b5e69af24d58ed3feb28a7ba8bae921e16e66a45be6ab5"
+      "sha256": "cb63bcd7c04fdc9c63a18f3333bceedbe6595ae9e15f062b50714fd777e4e8f1"
     },
     {
       "executable": false,
       "path": "skills/acme-dportability-hdemo-squad-dispatch/SKILL.md",
-      "sha256": "0218a37a607ad12319d9029bbf0c3d1d117a4439db3292e8c11dfc9fa0252d27"
+      "sha256": "dba6599187ca2d6fecb6cfe88c2ffdb9d2057c5b953eee4055a72a08bb7e7158"
     }
   ]
 }

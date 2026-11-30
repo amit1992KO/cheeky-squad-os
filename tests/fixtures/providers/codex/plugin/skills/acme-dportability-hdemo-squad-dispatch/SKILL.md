@@ -1,6 +1,6 @@
 ---
 name: acme-dportability-hdemo-squad-dispatch
-description: "Dispatch the packaged Portability demo squad"
+description: "Dispatch the 2 packaged roles of the Portability demo squad (evidence-reader, report-writer). Canonical dual-provider fixture. Use when a task calls for the Portability demo squad."
 ---
 
 # Dispatch Portability demo

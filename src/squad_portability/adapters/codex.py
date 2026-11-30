@@ -31,8 +31,10 @@ from squad_portability.adapters.role_prompts import (
     developer_instructions,
     dispatch_skill,
     is_mutating,
+    role_description,
     role_prompt,
     role_skill,
+    squad_dispatch_description,
 )
 from squad_portability.contracts import (
     CodexOverride,
@@ -272,7 +274,7 @@ def _agent_toml(manifest: SquadManifest, role: Role) -> bytes:
     override = _codex_override(role)
     lines = [
         f"name = {json_string(codex_role_id(manifest, role))}",
-        f"description = {json_string(role.description)}",
+        f"description = {json_string(role_description(manifest, role))}",
         f"developer_instructions = {json_string(_developer_instructions(manifest, role))}",
     ]
     if override is not None and override.model is not None:
@@ -292,7 +294,13 @@ def _role_prompt(manifest: SquadManifest, role: Role) -> bytes:
 
 
 def _role_skill(manifest: SquadManifest, role: Role) -> bytes:
-    return role_skill(manifest, role, provider_role_skill_id(manifest.squad.id, role.id), _RUNTIME)
+    return role_skill(
+        manifest,
+        role,
+        provider_role_skill_id(manifest.squad.id, role.id),
+        _RUNTIME,
+        description=role_description(manifest, role),
+    )
 
 
 def _dispatch_skill(manifest: SquadManifest, roles: tuple[Role, ...]) -> bytes:
@@ -307,6 +315,7 @@ def _dispatch_skill(manifest: SquadManifest, roles: tuple[Role, ...]) -> bytes:
             "sequentially, never concurrently with another mutating role.",
         ),
         runtime=_RUNTIME,
+        description=squad_dispatch_description(manifest, roles),
     )
 
 

@@ -1,6 +1,6 @@
 ---
 name: "acme-dportability-hdemo--report-writer"
-description: "Write the verified final report"
+description: "Write the verified final report. Use when the Portability demo squad's work needs its report-writer role."
 tools: ["Read","Write","Edit","Bash"]
 model: "opus"
 effort: "high"

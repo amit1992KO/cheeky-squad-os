@@ -57,6 +57,53 @@ def skill_description(value: str) -> str:
     return bounded_text(value.replace("<", "[").replace(">", "]"), 1024)
 
 
+# Claude Code and Codex choose a subagent or skill by its description; both ask for
+# what it does and when to use it, with the key use case first so a shortened
+# listing still matches. Neither documents a per-field limit for an agent; Codex
+# shortens skill descriptions to fit a listing budget and the Agent Skills format
+# caps them at 1024 characters, so every generated description stays within that.
+DESCRIPTION_LIMIT = 1024
+
+
+def _sentence(value: str) -> str:
+    text = " ".join(value.split())
+    return text if text.endswith((".", "!", "?")) else f"{text}."
+
+
+def _same_text(left: str, right: str) -> bool:
+    return _sentence(left).casefold() == _sentence(right).casefold()
+
+
+def role_description(manifest: SquadManifest, role: Role) -> str:
+    """What ``role`` does, then when to use it, from roster fields alone.
+
+    The purpose comes first. An authored description that already says when to use
+    the role ("Use when ...") follows it verbatim; any other authored description is
+    appended to a when-clause naming the squad and role.
+    """
+
+    when = f"Use when the {manifest.squad.name} squad's work needs its {role.id} role"
+    if _same_text(role.description, role.purpose):
+        when = f"{when}."
+    elif role.description.lstrip().casefold().startswith("use "):
+        when = _sentence(role.description)
+    else:
+        when = f"{when}: {_sentence(role.description)}"
+    return bounded_text(f"{_sentence(role.purpose)} {when}", DESCRIPTION_LIMIT)
+
+
+def squad_dispatch_description(manifest: SquadManifest, roles: Sequence[Role]) -> str:
+    """What a squad's dispatch skill does, then when to use it."""
+
+    count = f"{len(roles)} packaged role{'' if len(roles) == 1 else 's'}"
+    ids = ", ".join(role.id for role in roles)
+    parts = [f"Dispatch the {count} of the {manifest.squad.name} squad ({ids})."]
+    if manifest.squad.description:
+        parts.append(_sentence(manifest.squad.description))
+    parts.append(f"Use when a task calls for the {manifest.squad.name} squad.")
+    return bounded_text(" ".join(parts), DESCRIPTION_LIMIT)
+
+
 def developer_instructions(manifest: SquadManifest, role: Role, runtime: RuntimeDialect) -> str:
     """The complete instructions one role runs under, as plain text."""
 
@@ -98,14 +145,23 @@ def role_prompt(manifest: SquadManifest, role: Role, runtime: RuntimeDialect) ->
 
 
 def role_skill(
-    manifest: SquadManifest, role: Role, skill_id: str, runtime: RuntimeDialect
+    manifest: SquadManifest,
+    role: Role,
+    skill_id: str,
+    runtime: RuntimeDialect,
+    *,
+    description: str | None = None,
 ) -> bytes:
-    """A ``SKILL.md`` that applies one role's instructions to the current task."""
+    """A ``SKILL.md`` that applies one role's instructions to the current task.
 
+    ``description`` replaces the role's authored description in the frontmatter.
+    """
+
+    text = role.description if description is None else description
     body = (
         "---\n"
         f"name: {skill_id}\n"
-        f"description: {json_string(skill_description(role.description))}\n"
+        f"description: {json_string(skill_description(text))}\n"
         "---\n\n"
         f"# {skill_id}\n\n"
         "Apply the following packaged role instructions to the current task.\n\n"
@@ -122,15 +178,19 @@ def dispatch_skill(
     skill_id: str,
     guidance: Sequence[str],
     runtime: RuntimeDialect,
+    description: str | None = None,
 ) -> bytes:
     """A ``SKILL.md`` that dispatches every role; ``guidance`` is its runtime-specific
-    paragraphs, printed before the vendored-context rules and the role sections."""
+    paragraphs, printed before the vendored-context rules and the role sections.
+    ``description`` replaces the default frontmatter description."""
 
+    text = (
+        f"Dispatch the packaged {manifest.squad.name} squad" if description is None else description
+    )
     sections = [
         "---",
         f"name: {skill_id}",
-        "description: "
-        + json_string(skill_description(f"Dispatch the packaged {manifest.squad.name} squad")),
+        "description: " + json_string(skill_description(text)),
         "---",
         "",
         f"# Dispatch {manifest.squad.name}",

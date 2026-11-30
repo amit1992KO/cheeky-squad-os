@@ -9,9 +9,21 @@ Each role TOML contains the required fields:
 
 ```toml
 name = "<generated-provider-role-id>"
-description = "Write the verified release report"
+description = "Write the verified release report. Use when the Release squad's work needs its report-writer role."
 developer_instructions = "...provider-neutral purpose and boundaries..."
 ```
+
+Codex picks a custom agent or a skill by its `description`, which it calls "guidance for
+when Codex should use this agent"; for skills it asks authors to "front-load the key use
+case and trigger words so a host can still match the skill if descriptions are
+shortened" ([Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents),
+[Build skills](https://learn.chatgpt.com/docs/build-skills)). Every generated
+description is built only from roster and manifest fields: the role's `purpose` first,
+then a "Use when" clause. An authored role `description` that already starts with "Use"
+becomes that clause verbatim; any other authored description is appended to a clause
+naming the squad and role. The squad dispatch skill names the role count, the role IDs,
+the squad description and when to use it. Each description is capped at 1024
+characters, the Agent Skills frontmatter limit.
 
 Optional model and reasoning settings are derived from the canonical reasoning profile
 or an explicit Codex override. Repo-local role skills are generated under

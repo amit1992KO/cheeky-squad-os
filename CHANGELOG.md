@@ -32,6 +32,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   command now quotes the root, as the plugins reference asks for shell-form hooks. A
   test runs every generated command through `/bin/sh` from a directory whose name
   contains a space, with the root substituted inline and from the environment.
+- **Generated agent and skill descriptions say what a role does, then when to use it.**
+  Claude Code and Codex choose a subagent or skill by its description, and the exporter
+  wrote a bare label. Claude and Codex agents, Codex role skills and the dispatch skill
+  now lead with the role's `purpose`, then a "Use when" clause built from roster and
+  manifest fields (an authored `description` starting with "Use" is kept verbatim),
+  capped at 1024 characters. Hermes Agent and OpenClaw output is unchanged.
 
 ### Added
 

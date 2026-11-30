@@ -19,6 +19,7 @@ from squad_portability.adapters.base import (
     runtime_path,
     validate_package_manifest,
 )
+from squad_portability.adapters.role_prompts import role_description
 from squad_portability.contracts import (
     Capability,
     ClaudeOverride,
@@ -208,7 +209,7 @@ def _render_agent(manifest: SquadManifest, role: Role) -> bytes:
     lines = [
         "---",
         f"name: {json_string(role_id)}",
-        f"description: {json_string(role.description)}",
+        f"description: {json_string(role_description(manifest, role))}",
         f"tools: {_yaml_list(tools)}",
         f"model: {json_string(model)}",
     ]

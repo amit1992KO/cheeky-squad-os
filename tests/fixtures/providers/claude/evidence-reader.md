@@ -1,6 +1,6 @@
 ---
 name: "acme-dportability-hdemo--evidence-reader"
-description: "Read source material and produce cited findings"
+description: "Read source material and produce cited findings. Use when the Portability demo squad's work needs its evidence-reader role."
 tools: ["Read","Glob","Grep"]
 model: "haiku"
 ---

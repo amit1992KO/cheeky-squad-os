@@ -34,7 +34,7 @@
     {
       "executable": false,
       "path": ".squad/export-receipt.json",
-      "sha256": "2ebf7548b90e4d71f30f6b39c886e51fdec117cd7c8be8614d2f1519f719a2b2"
+      "sha256": "ed87cb8b8edac638f152cdabcdd03b41b99908463a3f3daaf88de975e97f314d"
     },
     {
       "executable": false,
@@ -69,12 +69,12 @@
     {
       "executable": false,
       "path": "agents/acme-dportability-hdemo--evidence-reader.md",
-      "sha256": "5484707e17b04b37c3b88896ce31f620944fdb689050a19d22cda8d90a4ee510"
+      "sha256": "9e103a6fac3bfa5a5f4f9bfb81b34af90ea8cb795fe3624667f9f08e2a8833b9"
     },
     {
       "executable": false,
       "path": "agents/acme-dportability-hdemo--report-writer.md",
-      "sha256": "a5aba57a0ba277dea6a30455c6901833123851da6ec8424b9e09e49383c8f89e"
+      "sha256": "ec6e6dc1c6bf72db35fbb5a018adced1590cbbe9cf47ee4a897a0f5e93294bec"
     },
     {
       "executable": false,
