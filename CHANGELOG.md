@@ -26,12 +26,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 ### Changed (breaking)
 
 - **The product is now Squad OS.** The plugin and marketplace ID is `squad-os`, the
-  commands are `/squad-os:squad-*`, and the repository is `cheeky-amit/squad-os`. To
+  commands are `/squad-os:squad-*`, and the repository is `amit1992KO/squad-os`. To
   move an existing install:
 
   ```text
   /plugin uninstall cheeky-squad-os@cheeky-squad-os
-  /plugin marketplace add cheeky-amit/squad-os
+  /plugin marketplace add amit1992KO/squad-os
   /plugin install squad-os@squad-os
   ```
 
