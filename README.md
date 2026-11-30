@@ -16,6 +16,11 @@ packages the same roles for Claude Code, Codex, or both.*
 **[Export](#export-a-squad)** · **[Examples](#examples)** ·
 **[What is enforced](#what-is-enforced-and-what-is-not)** · **[Docs](#documentation)**
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/hero-dark.png">
+  <img src="docs/assets/hero-light.png" width="830" alt="A terminal where the goal &quot;Get Kettleworks' acquisition cost to $58 or under by mid-November&quot; is given to /squad-os:squad-onboard and a squad card comes back with Seats: 5/5, five named roles, each owning one deliverables folder.">
+</picture>
+
 </div>
 
 ---
