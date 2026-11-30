@@ -2,7 +2,7 @@
   "name": "squad-os",
   "displayName": "Squad OS",
   "description": "Ship the discipline, not the team. Generate and export bespoke, provider-neutral squads for Claude Code, Codex, Hermes Agent and OpenClaw.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": {
     "name": "cheeky-amit"
   },
