@@ -1,7 +1,7 @@
 {
   "name": "cheeky-squad-os",
   "description": "Structural metadata for provider-aware squad export compatibility.",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "author": {
     "name": "cheeky-amit"
   },
