@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
@@ -247,6 +248,50 @@ def test_non_owner_emits_no_claude_hooks(
     assert "hooks" not in plugin
     assert not any(path.startswith("hooks/") for path in artifacts)
     assert "registers no lifecycle hooks" in artifacts["README.md"].decode()
+
+
+@pytest.mark.parametrize("substitution", ["inline", "environment"])
+def test_generated_hook_commands_run_from_a_plugin_root_containing_a_space(
+    manifest: SquadManifest, roster: Roster, tmp_path: Path, substitution: str
+) -> None:
+    # Claude Code substitutes ${CLAUDE_PLUGIN_ROOT} inline in a hook command and
+    # also exports it to the hook process; either way the shell must see the
+    # plugin root as one word.
+    runtime = {
+        "LICENSE": b"MIT fixture license\n",
+        **{
+            f"hooks/{name}.sh": f"#!/bin/sh\necho ran-{name}\n".encode()
+            for name in ("session-start", "user-prompt-submit", "permission-request")
+        },
+    }
+    plugin_root = tmp_path / "Application Support" / "squad plugin"
+    for path, content in compile_claude_plugin(manifest, roster, runtime).items():
+        target = plugin_root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
+        if path.endswith(".sh"):
+            target.chmod(0o755)
+    hooks = json.loads((plugin_root / ".claude-plugin/plugin.json").read_text())["hooks"]
+    commands = [
+        hook["command"]
+        for entries in hooks.values()
+        for entry in entries
+        for hook in entry["hooks"]
+    ]
+    assert len(commands) == 3
+
+    for command in commands:
+        if substitution == "inline":
+            command = command.replace("${CLAUDE_PLUGIN_ROOT}", str(plugin_root))
+        result = subprocess.run(
+            ["/bin/sh", "-c", command],
+            env={"PATH": os.environ["PATH"], "CLAUDE_PLUGIN_ROOT": str(plugin_root)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0, (command, result.stderr)
+        assert result.stdout.startswith("ran-")
 
 
 def test_claude_owner_requires_complete_runtime_hooks(

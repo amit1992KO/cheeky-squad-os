@@ -9,7 +9,7 @@
     {
       "executable": false,
       "path": ".claude-plugin/plugin.json",
-      "sha256": "f867ce70a78631feb77b2146a58d6271c5619edc39732ae3bb8a814eb2cfa216"
+      "sha256": "f9e97c53ea2e466b176eababb7e7b0bd15ed42051a33d226ddc0f415e37adc49"
     },
     {
       "executable": false,
@@ -34,7 +34,7 @@
     {
       "executable": false,
       "path": ".squad/export-receipt.json",
-      "sha256": "a0788879e70f91dbc175636ee073b85567c6a045fd93e752f6910acd0733212f"
+      "sha256": "2ebf7548b90e4d71f30f6b39c886e51fdec117cd7c8be8614d2f1519f719a2b2"
     },
     {
       "executable": false,

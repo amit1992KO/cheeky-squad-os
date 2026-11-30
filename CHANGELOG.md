@@ -26,6 +26,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   generated package declares neither, so its `runtime/hooks/*.sh` copies could never
   run. They now ship only in a Claude package that registers them. Re-exporting an older
   Codex package deletes the unmodified copies as receipt-owned files.
+- **Generated Claude hook commands survive a plugin path with a space.** The
+  generated plugin manifest wrote `${CLAUDE_PLUGIN_ROOT}/hooks/...` unquoted, so the
+  shell split an install path such as `Application Support` into two words. Each
+  command now quotes the root, as the plugins reference asks for shell-form hooks. A
+  test runs every generated command through `/bin/sh` from a directory whose name
+  contains a space, with the root substituted inline and from the environment.
 
 ### Added
 

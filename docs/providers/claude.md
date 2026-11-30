@@ -36,9 +36,12 @@ A plugin export contains `.claude-plugin/plugin.json` (the documented manifest l
 [plugins reference](https://code.claude.com/docs/en/plugins-reference)), namespaced
 agents, canonical contracts, activation instructions, license, receipt, and vendored
 runtime files. When `runtime_owner` is `claude`, the generated manifest registers the
-vendored lifecycle hooks. When Claude is not the runtime owner, the generated Claude
-manifest registers no shared hooks. When Codex is selected too, the package root also
-holds Codex's portable `plugin.json`. Claude Code documents no use for a root
+vendored lifecycle hooks, each as a shell-form command that quotes the plugin root
+(`"${CLAUDE_PLUGIN_ROOT}"/hooks/session-start.sh`), so an install path containing a
+space stays one word. The plugins reference asks shell-form hooks to "wrap the variable
+in double quotes so a path with spaces stays one word". When Claude is not the runtime
+owner, the generated Claude manifest registers no shared hooks. When Codex is selected
+too, the package root also holds Codex's portable `plugin.json`. Claude Code documents no use for a root
 `plugin.json`, and `claude plugin validate` passes the package with it present.
 
 Inspect the generated plan and package before activation. To try a generated package for

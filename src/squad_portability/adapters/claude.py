@@ -304,7 +304,10 @@ def compile_claude_agents(manifest: SquadManifest, roster: Roster | object) -> d
 
 
 def _hook_manifest() -> dict[str, JsonValue]:
-    root = "${CLAUDE_PLUGIN_ROOT}"
+    # A shell-form hook command must quote the substituted plugin root so an install
+    # path containing a space stays one word (plugins reference, "Quoting and path
+    # separators").
+    root = '"${CLAUDE_PLUGIN_ROOT}"'
     return {
         "SessionStart": [
             {
