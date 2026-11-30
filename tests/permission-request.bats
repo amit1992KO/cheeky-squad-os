@@ -1102,3 +1102,17 @@ JSON
     [ -z "$output" ] || { echo "auto-approved: $p"; return 1; }
   done
 }
+
+# Hermes Agent loads skills from <repo>/.hermes/skills and reads .hermes.md and
+# .cursorrules as project context; OpenClaw keeps agents, skills and workspaces
+# under .openclaw. A role whose scope happens to cover one of these could rewrite
+# what another agent is told, so they never auto-approve.
+@test "control: Hermes Agent and OpenClaw files defer" {
+  for p in .hermes/skills/acme-squad-lead/SKILL.md .hermes.md pkg/.hermes/config.yaml \
+           .openclaw/openclaw.json .openclaw/workspace-acme--writer/AGENTS.md \
+           .cursorrules pkg/.cursorrules; do
+    run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || { echo "auto-approved: $p"; return 1; }
+  done
+}

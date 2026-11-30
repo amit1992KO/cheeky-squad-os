@@ -17,6 +17,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   Formats come from `docs/research/2026-11-hermes-openclaw-formats.md`; no export has
   been loaded by a real Hermes or OpenClaw runtime yet. See `docs/providers/hermes.md`
   and `docs/providers/openclaw.md`.
+- **The permission hook never auto-approves Hermes Agent or OpenClaw control files.**
+  `.hermes/`, `.openclaw/`, `.hermes.md` and `.cursorrules` join the agent-control
+  list: a role whose file scope happens to cover one still gets a normal prompt, the
+  same as for `.claude/` and `.codex/`.
 - **`runtime_owner: "none"`.** Only Claude and Codex can own the shared lifecycle
   runtime. A manifest naming `hermes` or `openclaw` as owner is rejected with a reason,
   and a manifest that selects only those two names `none`. The Claude hooks now accept a

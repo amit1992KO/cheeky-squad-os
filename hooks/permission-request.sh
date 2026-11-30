@@ -518,10 +518,11 @@ rel_is_agent_control() {
       # CI
       .github|.gitlab-ci.yml|.circleci) return 0 ;;
       # agent harnesses and editors that run tasks or load rules
-      .claude|.codex|.agents|.gemini|.cursor|.vscode) return 0 ;;
+      .claude|.codex|.agents|.gemini|.cursor|.vscode|.hermes|.openclaw) return 0 ;;
       .claude-plugin|.codex-plugin|.mcp.json) return 0 ;;
       # instruction files
       claude.md|claude.local.md|agents.md|agents.override.md|gemini.md) return 0 ;;
+      .hermes.md|.cursorrules) return 0 ;;
     esac
   done
   return 1
