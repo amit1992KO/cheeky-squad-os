@@ -16,7 +16,9 @@ from squad_portability.errors import ContractError
 from squad_portability.json_io import JsonValue, sorted_unique
 from squad_portability.namespace import SQUAD_ID_MAX_LENGTH
 
-_ROLE_ID_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
+ROLE_ID = r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?"
+"""The shape of a role ID, unanchored, for composing into larger patterns."""
+_ROLE_ID_PATTERN = re.compile(f"^{ROLE_ID}$")
 _SQUAD_ID_PATTERN = re.compile(
     r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?)*$"
 )

@@ -55,4 +55,9 @@ status: {{status}}
 
 <!-- Known gaps, partial data, low-confidence sections, anything the consumer
      must not assume is complete. An empty caveats section means "consume
-     without reservation" — only leave it empty if that is true. -->
+     without reservation" — only leave it empty if that is true.
+
+     Vocabulary (hard rule #17): a term you needed that the squad vocabulary
+     lacks, or a definition you think is wrong, goes here as one line —
+     `vocabulary: <term or word> — <missing | wrong: why>`. Never redefine
+     the term in your own work; the human owns .squad/ontology.md. -->

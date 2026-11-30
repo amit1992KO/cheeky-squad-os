@@ -131,6 +131,11 @@ Application uses a staging transaction and rolls back installed/replaced files i
 operation fails. A plan is authorization for one exact state, not permission to “make
 the export work” after the state changes.
 
+`squad-export orca-dispatch` uses the same plan, confirm, apply cycle for a different
+output: a dispatch plan that runs each active role as an Orca worker in its own
+worktree. It is not a provider or a destination; it writes only `.squad/dispatch/orca/`
+in a project Git root and never invokes `orca`. See [orca.md](orca.md).
+
 ## Destination policy
 
 ### Session

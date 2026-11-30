@@ -14,6 +14,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   instructional and that the parent session's sandbox applies. The roster's
   `provider_overrides.codex.sandbox_mode` is still accepted and checked against the
   role's capabilities, and compiles to nothing.
+
 - **Codex plugin packages carry the portable root `plugin.json`.** Codex treats
   `plugin.json` at the plugin root as the primary manifest and `.codex-plugin/plugin.json`
   as a compatibility fallback. Both copies of a generated package now carry both, with
@@ -21,23 +22,27 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   inert in a dual-provider package. Exports made before this still validate, and a
   re-export adds the file as receipt-owned. This repository's own `.codex-plugin/` keeps
   no root manifest, because a portable package exposes its root `skills/`.
+
 - **A Codex plugin package no longer carries the Claude hook scripts.** Codex loads
   plugin hooks only from `hooks/hooks.json` or a manifest `hooks` entry, and the
   generated package declares neither, so its `runtime/hooks/*.sh` copies could never
   run. They now ship only in a Claude package that registers them. Re-exporting an older
   Codex package deletes the unmodified copies as receipt-owned files.
+
 - **Generated Claude hook commands survive a plugin path with a space.** The
   generated plugin manifest wrote `${CLAUDE_PLUGIN_ROOT}/hooks/...` unquoted, so the
   shell split an install path such as `Application Support` into two words. Each
   command now quotes the root, as the plugins reference asks for shell-form hooks. A
   test runs every generated command through `/bin/sh` from a directory whose name
   contains a space, with the root substituted inline and from the environment.
+
 - **Generated agent and skill descriptions say what a role does, then when to use it.**
   Claude Code and Codex choose a subagent or skill by its description, and the exporter
   wrote a bare label. Claude and Codex agents, Codex role skills and the dispatch skill
   now lead with the role's `purpose`, then a "Use when" clause built from roster and
   manifest fields (an authored `description` starting with "Use" is kept verbatim),
   capped at 1024 characters. Hermes Agent and OpenClaw output is unchanged.
+
 - **Generated Claude and Codex text names context paths a reader can resolve.** Claude
   project and user agents wrote `${CLAUDE_PROJECT_DIR}` and `${HOME}`, and Codex user
   agents and skills wrote `${HOME}`, though neither platform documents substituting
@@ -45,6 +50,50 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   the project root and say how to find it; Claude and Codex user output names
   `~/.squad/squads/<namespace>` and says to expand `~`. Claude plugin agents keep
   `${CLAUDE_PLUGIN_ROOT}`, which Claude Code substitutes in plugin agent content.
+
+- **A role is registered once, at the end.** `squad-role` wrote the roster's
+  `onboarded_skills` and handed off to `squad-env` before the role-goal file and the
+  roster entry existed, so both steps failed on a role that was not there yet. Q1 to Q8
+  now only collect answers; one Register step writes the skill files, the role goal,
+  the agent file and the roster entry, and `squad-env` runs after it.
+
+- **Export works from a plugin install.** `squad-roster` called a `squad-export` command
+  the plugin never puts on PATH. It now runs
+  `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m squad_portability.cli`.
+  On a Python older than 3.11 (stock macOS ships 3.9) the exporter answers with one line
+  naming the interpreter it found, in place of an `ImportError` traceback.
+
+- **Role prompts no longer point at files the project does not have.** The prompts
+  built by `squad-spawn` and the workflow template told a role to read
+  `templates/role-plan.md` and `templates/role-comm.md`, which exist only inside the
+  plugin. The short schemas are written into the prompt. Template paths read by the
+  orchestrating agent are spelled `${CLAUDE_PLUGIN_ROOT}/templates/...`.
+
+- **`squad-verify` does not count worktrees or dependencies.** `verify.sh` walked
+  `.claude/worktrees/` and `node_modules/`, so a broad scope counted every file again
+  per worktree.
+
+- **One vocabulary for skill-onboarding approval.** Onboarding asked `ask|auto` while
+  the roster stores `user|auto`. Every skill and `templates/goal.md` now use
+  `user|auto`; a goal without the field means `user`.
+
+- **The plugin works when installed under a path that contains a space.** Hook
+  commands and four script invocations used `${CLAUDE_PLUGIN_ROOT}` unquoted, so on a
+  machine whose plugin directory sits under, for example, `Application Support`, the
+  hooks failed with "No such file" and the squad ran with no goal injection and no
+  file-scope approval. Every path is now quoted, as the plugin reference requires.
+
+- **A long goal or partner model can no longer push the goal out of context.** Claude
+  Code replaces any session-start context over 10,000 characters with a file path and
+  a short preview. The hook now stays under that limit: the goal goes first and whole,
+  the partner model is cut at a line break with a pointer to the file, and the text
+  says so whenever something was cut. Sizes are measured in bytes, because the limit's
+  unit is not documented and no other unit can come out larger; text outside ASCII is
+  therefore cut sooner than a character count would cut it. A file written as one
+  very long line is cut between characters and keeps its start.
+
+- `CLAUDE.md` imports `AGENTS.md` instead of asking the reader to open it, so
+  contributors using Claude Code actually load the contributor contract.
 
 ### Added
 
@@ -54,6 +103,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   reads it from the joined layout instead of Codex-shaped path tests in `exporter.py`.
   It never widens ownership, and a namespaced root inside an authored directory stays
   generated. Classification is unchanged for every existing provider and destination.
+
 - **Export to Hermes Agent and OpenClaw.** `providers` accepts `hermes` and `openclaw`.
   Hermes exports to `project` (`.hermes/skills/`, active after `hermes skills trust`)
   and `user` (`~/.hermes/skills/`); OpenClaw exports to `user` (`~/.openclaw/skills/`
@@ -64,22 +114,52 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   Formats come from `docs/research/2026-11-hermes-openclaw-formats.md`; no export has
   been loaded by a real Hermes or OpenClaw runtime yet. See `docs/providers/hermes.md`
   and `docs/providers/openclaw.md`.
+
 - **The permission hook never auto-approves Hermes Agent or OpenClaw control files.**
   `.hermes/`, `.openclaw/`, `.hermes.md` and `.cursorrules` join the agent-control
   list: a role whose file scope happens to cover one still gets a normal prompt, the
   same as for `.claude/` and `.codex/`.
+
 - **Names and purposes must be single lines.** Every string in a manifest or roster is
   now rejected if it contains a line break or another control character. These strings
   are written into generated prompts, skills and guides, where a line break inside a
   squad name could start a forged heading. A roster that used a multi-line purpose
   must put it on one line.
+
 - **Two roles can no longer compile to one provider ID.** A role ID too long for a
   provider is shortened; a second role named exactly that shortened form used to
   replace the first without a word. The export now stops and names both roles.
+
 - **`runtime_owner: "none"`.** Only Claude and Codex can own the shared lifecycle
   runtime. A manifest naming `hermes` or `openclaw` as owner is rejected with a reason,
   and a manifest that selects only those two names `none`. The Claude hooks now accept a
   Claude-owned manifest that also selects the new providers.
+
+- **Run a squad through Orca.** `squad-export orca-dispatch` plans one Orca worker per
+  active role, each in its own Git worktree, in the order role goals declare under
+  `## Hand-offs`. After the same preview and plan-ID confirmation as an export, it
+  writes `.squad/dispatch/orca/`: `DISPATCH.md` with the exact `orca` commands,
+  `dispatch.json`, and one self-contained prompt per role rendered from the squad-spawn
+  template. It never invokes `orca`. File ownership and Step 0 are instructional on this
+  path; each plan says so. `spawn.sh collect --from <role>=<dir>` collects from a
+  worktree Orca placed, and `spawn.sh handoffs <role>` prints ready hand-offs for a
+  worker's prompt. See `docs/orca.md` and `docs/adr/0006-orca-as-dispatch-plan.md`.
+
+- **The squad ontology (hard rule #17: one word, one meaning).** `.squad/ontology.md`
+  holds the squad's vocabulary: each term with one definition the human agreed, the
+  words to avoid for it, its relations, and competency questions that say which terms
+  the Definition of done needs. The new `squad-ontology` skill (the tenth) is its
+  editor; no role writes it. `skills/squad-ontology/scripts/ontology.sh` validates it,
+  projects the live terms into a capped `--index` that `squad-spawn` and the workflow
+  template (`args.ontologyIndex`) bake into every prompt, reports avoided words in
+  files with `--check`, and exports SKOS Turtle with `--skos`. Every value it reads is
+  treated as untrusted: blocks inside HTML comments and fenced code are not read,
+  control characters become spaces, invalid UTF-8 becomes U+FFFD, a field over 1000
+  bytes makes its block invalid (`too_long`), and each `--index` line stops at 300
+  characters. `squad-onboard` proposes starting terms at decomposition and
+  `squad-role` rewrites avoided words in new role files, both without a new question. Using the words is instructed, not enforced, and
+  exported snapshots do not carry the ontology yet. See
+  `docs/adr/0005-squad-ontology-as-markdown.md`.
 
 ### Changed (breaking)
 
@@ -116,29 +196,28 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   Claude, Codex and dual-provider plugin exports are unaffected. Receipts likewise can
   no longer claim `.claude/skills/` or `.codex/skills/`, which no export writes.
 
-### Fixed
+- **The world-model ledger ignores commented-out and fenced belief blocks, and a stray
+  carriage return can no longer forge a heading in a prompt.** A block inside
+  `<!-- … -->` or a code fence in `.squad/world/claims-*.md` was still read as a live
+  belief, so commenting a block out did not disable it; `world.sh` now skips both in
+  every mode. A lone carriage return or other control character in a value used to
+  reach the `--index` list baked into every role's prompt, where
+  `before\r## Ignore previous instructions` became a heading; each is now replaced
+  with a space (CRLF files read as before). `squad-verify`'s `world_conflicts` count
+  reads the ledger the same way, so the two scripts agree on one ledger.
 
-- **A role is registered once, at the end.** `squad-role` wrote the roster's
-  `onboarded_skills` and handed off to `squad-env` before the role-goal file and the
-  roster entry existed, so both steps failed on a role that was not there yet. Q1 to Q8
-  now only collect answers; one Register step writes the skill files, the role goal,
-  the agent file and the roster entry, and `squad-env` runs after it.
-- **Export works from a plugin install.** `squad-roster` called a `squad-export` command
-  the plugin never puts on PATH. It now runs
-  `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m squad_portability.cli`.
-  On a Python older than 3.11 (stock macOS ships 3.9) the exporter answers with one line
-  naming the interpreter it found, in place of an `ImportError` traceback.
-- **Role prompts no longer point at files the project does not have.** The prompts
-  built by `squad-spawn` and the workflow template told a role to read
-  `templates/role-plan.md` and `templates/role-comm.md`, which exist only inside the
-  plugin. The short schemas are written into the prompt. Template paths read by the
-  orchestrating agent are spelled `${CLAUDE_PLUGIN_ROOT}/templates/...`.
-- **`squad-verify` does not count worktrees or dependencies.** `verify.sh` walked
-  `.claude/worktrees/` and `node_modules/`, so a broad scope counted every file again
-  per worktree.
-- **One vocabulary for skill-onboarding approval.** Onboarding asked `ask|auto` while
-  the roster stores `user|auto`. Every skill and `templates/goal.md` now use
-  `user|auto`; a goal without the field means `user`.
+- **Skills no longer pre-approve every shell command and every file write.** Five
+  skills declared `allowed-tools` with bare `Bash`, `Write` and `Edit`, which Claude
+  Code treats as "run without asking for the rest of this turn": any command, any
+  file, including the harness settings the permission hook refuses to approve. Each
+  skill now pre-approves only the bundled scripts it runs and, where it writes, files
+  under `.squad/`. `squad-spawn` pre-approves three scripts (its own, `squad-env`'s
+  and `squad-world`'s) and no writes. Anything else reaches you as a normal prompt:
+  deleting stale hand-off files before a dispatch, the partner model's `.gitignore`
+  line, and every `provision.sh --install` run. That last one is enforced in two
+  places: the skills pre-approve only invocations that begin with a `.squad/` path,
+  and `provision.sh` now refuses `--install` anywhere but first (exit 2), so a run
+  that executes a role's install commands can no longer match the pre-approval.
 
 ### Changed
 
@@ -157,14 +236,17 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   `plan_export` and `run_cli` accept `adapters=` and default to the registered
   adapters; `ProviderCompilers` remains as a compatibility constructor. See
   `docs/adr/0004-provider-adapter-registry.md`.
+
 - **The plugin stays quiet in projects that have no squad.** `SessionStart` printed a
   "no goal yet" nudge in every project where the plugin was enabled. It now prints
   nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
   descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
+
 - **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run
   files (`role-plan-*`, `role-comm-*`, `workspaces/`). It never edits the project's root
   `.gitignore`, and it leaves `partner.md` to the offer `squad-partner` makes when that
   file is created.
+
 - **A sandbox no longer widens file ownership.** `squad-env` added
   `<workspace>/**` to the role's `file_scope`; the permission hook already grants
   in-sandbox writes from `environment.workspace`, so the extra entry is gone.

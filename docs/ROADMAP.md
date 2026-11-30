@@ -10,8 +10,8 @@ evidence.
 | Pillar | Status | Evidence |
 | --- | --- | --- |
 | Bespoke role authoring | Shipped | Goal-derived roles; zero default role files |
-| Goal and role supervision | Shipped | Goal, role goals, engagement records, belief ledger, verification artifact |
-| Claude lifecycle runtime | Shipped | Three hooks, nine skills, cadence-specific dispatch |
+| Goal and role supervision | Shipped | Goal, role goals, engagement records, belief ledger, squad vocabulary, verification artifact |
+| Claude lifecycle runtime | Shipped | Three hooks, ten skills, cadence-specific dispatch |
 | Provider-neutral contract | Shipped in 1.1.0 | Manifest/roster schema v2, frozen dataclasses, pure legacy migration |
 | Claude and Codex compilation | Shipped in 1.1.0 | Provider goldens for read-only and mutating roles |
 | Scoped export | Shipped in 1.1.0 | Session/project/user/plugin plan-confirm-apply flow |
@@ -34,12 +34,14 @@ evidence.
    exposes an official, testable per-role blocking mechanism. Until then ownership stays
    instructional and mutating roles stay sequential.
 6. **More runtimes.** Hermes Agent (project, user) and OpenClaw (user) exports are
-   implemented as skill bundles and await a smoke test in each real CLI. Still open: a
-   Hermes `pre_tool_call` shell hook and an OpenClaw `before_tool_call` plugin that port
-   the file-scope gate, which would make either a valid runtime owner, and an Orca
-   dispatch plan that starts each role as a worker in its own worktree. Each lands behind
-   the same rule as Codex: a capability is labelled mechanical only where the runtime has
-   a tested blocking mechanism.
+   implemented as skill bundles and await a smoke test in each real CLI. The Orca
+   dispatch plan shipped (`squad-export orca-dispatch`, [orca.md](orca.md)). Still open:
+   a Hermes `pre_tool_call` shell hook and an OpenClaw `before_tool_call` plugin that
+   port the file-scope gate, which would make either a valid runtime owner, and a
+   mechanical file-ownership gate for Orca's top-level worker sessions, which the
+   PermissionRequest hook does not recognize as roles today. Each lands behind the same
+   rule as Codex: a capability is labelled mechanical only where the runtime has a
+   tested blocking mechanism.
 7. **Windows support.** Replace or isolate Bash-dependent shared runtime pieces before
    claiming Windows compatibility.
 8. **Remote roster transport.** Consider explicit encrypted/signed transport after local
@@ -52,6 +54,11 @@ evidence.
    `.squad/skills/**`, are not copied into the snapshot — an exported squad's
    onboarded-skill references point at paths the export doesn't carry. Vendor the
    payload bytes alongside the manifest so an exported squad is truly self-contained.
+10. **Carry the squad vocabulary into exports.** Exported snapshots do not carry
+   `.squad/ontology.md` and bake no vocabulary section, so a Claude Code or Codex
+   snapshot loses hard rule #17's definitions and avoided words. Bake the `--index`
+   projection into generated role instructions, and label it instructional on every
+   provider, since no runtime blocks a word.
 
 ## Non-goals
 

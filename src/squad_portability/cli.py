@@ -8,7 +8,7 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from squad_portability.contracts import Destination, Roster, SquadManifest
+from squad_portability.contracts import Destination, Provider, Roster, SquadManifest
 from squad_portability.exporter import (
     AdapterRegistry,
     ExportError,
@@ -21,6 +21,12 @@ from squad_portability.exporter import (
 )
 from squad_portability.json_io import pretty_json
 from squad_portability.migration import load_roster
+from squad_portability.orca import (
+    DISPATCH_DIR,
+    ORCA_AGENTS,
+    apply_orca_dispatch,
+    plan_orca_dispatch,
+)
 from squad_portability.runtime import collect_runtime_files
 
 
@@ -64,6 +70,19 @@ def _parser() -> argparse.ArgumentParser:
     uninstall.add_argument("--plan-file", type=Path)
     uninstall.add_argument("--confirm-plan-id")
     uninstall.add_argument("--confirm-global-write", action="store_true")
+
+    orca = subparsers.add_parser(
+        "orca-dispatch",
+        help="plan an Orca dispatch: one worker per active role, each in its own worktree",
+    )
+    orca.add_argument("--manifest", type=Path, required=True)
+    orca.add_argument("--roster", type=Path, required=True)
+    orca.add_argument("--target", type=Path, required=True)
+    orca.add_argument("--agent", choices=[item.value for item in ORCA_AGENTS])
+    orca.add_argument("--runtime-root", type=Path)
+    orca.add_argument("--source-root", type=Path)
+    orca.add_argument("--plan-file", type=Path)
+    orca.add_argument("--confirm-plan-id")
     return parser
 
 
@@ -93,6 +112,62 @@ def _source_root(explicit: Path | None, roster_path: Path) -> Path | None:
     if resolved.parent.name == ".squad":
         return resolved.parent.parent
     return None
+
+
+def _orca_dispatch(args: argparse.Namespace) -> int:
+    """Preview an Orca dispatch plan, or apply it with the reviewed plan's ID.
+
+    Mirrors ``uninstall``: without ``--confirm-plan-id`` it writes nothing but the
+    optional ``--plan-file``; with it, the plan is recomputed and must match the saved
+    preview byte for byte. It never runs ``orca``.
+    """
+
+    manifest, roster = _load_inputs(args.manifest, args.roster)
+    runtime_root = (
+        Path(__file__).resolve().parents[2]
+        if args.runtime_root is None
+        else args.runtime_root.resolve(strict=False)
+    )
+    prepared = plan_orca_dispatch(
+        manifest=manifest,
+        roster=roster,
+        target_root=args.target,
+        runtime_root=runtime_root,
+        agent=None if args.agent is None else Provider(args.agent),
+        source_root=args.source_root,
+    )
+    # Hand-off lines that order nothing travel with the preview, so a person sees them
+    # before confirming. They derive from the same inputs the plan ID binds.
+    warnings = [item.to_dict() for item in prepared.warnings]
+    plan_dict = {**prepared.plan.to_dict(), "warnings": warnings}
+    for item in warnings:
+        line = f": {item['line']}" if item["line"] else ""
+        sys.stderr.write(
+            f"warning: role {item['role']} ({item['role_goal']}): {item['problem']}{line}\n"
+        )
+    if args.confirm_plan_id is None:
+        if args.plan_file is not None:
+            args.plan_file.write_text(pretty_json(plan_dict), encoding="utf-8")
+        sys.stdout.write(pretty_json(plan_dict))
+        return 0
+    if args.plan_file is None:
+        raise ExportError("orca-dispatch apply requires --plan-file from a reviewed preview")
+    saved_plan = json.loads(args.plan_file.read_text(encoding="utf-8"))
+    if saved_plan != plan_dict:
+        raise ExportError("saved Orca dispatch preview does not match the current plan")
+    result = apply_orca_dispatch(prepared, confirmed_plan_id=args.confirm_plan_id)
+    sys.stdout.write(
+        pretty_json(
+            {
+                "plan_id": result.plan_id,
+                "written": list(result.written),
+                "deleted": list(result.deleted),
+                "warnings": warnings,
+                "next": f"read {DISPATCH_DIR}/DISPATCH.md, then run its commands",
+            }
+        )
+    )
+    return 0
 
 
 def run_cli(
@@ -147,6 +222,9 @@ def run_cli(
                     )
                 )
             return 0
+
+        if args.verb == "orca-dispatch":
+            return _orca_dispatch(args)
 
         destination = Destination(args.destination)
         if args.verb == "validate":

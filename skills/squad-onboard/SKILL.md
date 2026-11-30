@@ -207,7 +207,7 @@ Every R1-compliant compression available has already been taken: Gate 1 rides th
 
 Break the goal into **parallel workstreams** — units of work that can be done independently by different roles. Each should be independent, self-contained, and named with a verb.
 
-**If Step 3 was skipped:** decompose from what you already know, exactly as before — list them, ask *"Does this decomposition cover the goal? Any to merge, split, or drop?"*, done. No citations, no delta line — a squad that skips research is indistinguishable from one running a version of this plugin that never shipped it.
+**If Step 3 was skipped:** decompose from what you already know, exactly as before — list them (with the starting vocabulary below in the same message), ask *"Does this decomposition cover the goal? Any to merge, split, or drop?"*, done. No citations, no delta line — a squad that skips research is indistinguishable from one running a version of this plugin that never shipped it.
 
 **If Step 3 was accepted:** you are grounding this decomposition, not decorating it. Citations alone are not enough — a model can decompose from priors and paste belief keys on afterward. Do the actual rewrite, in this order, against the decomposition you would otherwise have proposed from priors alone:
 
@@ -224,6 +224,17 @@ Print the delta line, always, in the same message as the (possibly rewritten) li
 If research changed nothing, say that too — it's real information, not a null result to bury: *"Research changed nothing — this decomposition matches what I'd have proposed from priors."*
 
 Then ask the same question Step 4 always asked: *"Does this decomposition cover the goal? Any to merge, split, or drop?"* — the same question, in the same place, whether research ran or not. What Gate 2 saved is the *extra* question, not this one: the findings' approval flows straight into the rewrite instead of stopping to ask permission to decompose. Gate 2's own reply is still its own beat — it has to be, because the rewrite rules above run against approved findings and cannot be printed before the human has ruled on them.
+
+### Starting vocabulary — same message, no new beat (hard rule #17)
+
+In the same message as the decomposition, above the question, propose the squad's starting vocabulary. It rides the decomposition's confirmation; it never gets its own question.
+
+1. Run `bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-ontology/scripts/ontology.sh"` (the default mode, not `--index`: the index stops at 40 terms, so a key past the cap would look missing). The vocabulary belongs to the project and may already exist from an earlier squad: its `term` lines with `"status":"live"` are the keys that already exist. Propose only terms whose key is not among them, and never revise an existing term here (that is `squad-ontology`'s **revise**, on the human's request).
+2. Propose **3 to 8 terms**, taken from the confirmed outcome and the Definition-of-done signals: the nouns a role could read two ways (a metric's formula and window, what counts as one event, which system is the authority). Each definition restates what the goal already says, made precise; where the goal leaves the meaning open, say so in the definition rather than deciding it. Add avoided words only for synonyms that actually appear in the goal or this conversation.
+3. Propose **1 to 3 competency questions**: questions the Definition of done needs answered, each with the term keys it needs.
+4. Print them compactly, one line per block, under *"Proposed vocabulary (I'll write it to `.squad/ontology.md`, committed with the project; edit any line, or say skip vocabulary):"*. A term line is `<key> — <Label> (<kind>): <definition> [avoid: …] [relates: …]`; a question line is `? <key> — <asks> [needs: …]`. Every proposed term carries `Source: goal`. Each line maps one-to-one to a block in `${CLAUDE_PLUGIN_ROOT}/templates/ontology.md`'s format, so what the human confirms is exactly what gets written.
+5. **On the decomposition's confirmation**, write the confirmed lines. Each line the human confirmed is the confirmation for its block, so ask nothing more: this is the one exception to `squad-ontology`'s exact-block confirm rule, and that skill states it. Edits the human made in their reply apply first. Write each line as a block in the template's format (append the blocks; create the file with `# Squad vocabulary` and a blank line first if it is absent), then run `ontology.sh` in the default mode and fix any `invalid` line with the human.
+6. **On skip**, or when the human strikes every line, write nothing: no file, no heading, and every later prompt is byte-identical to a squad that never had this step.
 
 ## Step 5 — Propose roles
 

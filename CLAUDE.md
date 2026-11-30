@@ -1,6 +1,11 @@
+@AGENTS.md
+
 # Claude Code notes
 
-Read [AGENTS.md](AGENTS.md) for the complete contributor contract.
+The line above imports [AGENTS.md](AGENTS.md), the complete contributor contract.
+Claude Code reads `CLAUDE.md` and not `AGENTS.md`, so the import is what loads it.
+This file is for contributors working in this repository; a `CLAUDE.md` at a plugin
+root is not loaded for people who install the plugin.
 
 This repository is the Claude lifecycle plugin and the provider-neutral squad exporter.
 Keep cadence separate from destination, keep provider syntax inside adapters, preview

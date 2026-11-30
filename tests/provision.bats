@@ -383,3 +383,19 @@ JSON
   [ "$status" -eq 1 ]
   [[ "$output" == *"jq is required"* ]]
 }
+
+# The skills pre-approve only invocations that start with a .squad/ path, so a
+# dry pass runs unprompted and --install (which executes role-declared commands)
+# still asks. That holds only while --install cannot follow the paths.
+@test "--install after the paths is refused and installs nothing" {
+  run "$PROVISION" .squad/roster.json .squad/goal.md --install
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"--install must be the first argument"* ]]
+  [ ! -f .squad/workspaces/puller/localtool-marker ]
+}
+
+@test "--install before the paths still installs" {
+  run "$PROVISION" --install .squad/roster.json .squad/goal.md
+  [ "$status" -eq 0 ]
+  [ -f .squad/workspaces/puller/localtool-marker ]
+}

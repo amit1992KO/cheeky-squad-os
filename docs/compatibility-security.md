@@ -28,12 +28,19 @@ control surfaces.
 | File-scope auto-approval gate | Supported only by the active Claude lifecycle runtime; out-of-scope requests and agent-control files (harness, git, and CI configuration) defer to the human | Supported only when Claude is runtime owner; out-of-scope requests and agent-control files defer to the human | Unsupported | Unsupported |
 | Shared lifecycle hooks | Runtime-owner only | Runtime-owner only | Unsupported as an equivalent file-scope auto-approval gate | Unsupported; the package registers no hooks and ships no hook scripts |
 | Standalone vendored package | Supported | Supported | Supported through plugin skills/prompts | Supported |
+| Squad vocabulary (hard rule #17) | Unsupported: snapshots carry no `.squad/ontology.md` and bake no vocabulary section | Unsupported, same | Unsupported, same | Unsupported, same |
 | Receipt-based removal | Mechanically enforced by exporter; every receipt is untrusted input and may claim only paths an export of its squad to that destination can produce | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
 
 The important negative claim is explicit: Codex v1 has no registered file-scope
 auto-approval hook. `file_ownership` coordinates roles and is included in developer instructions, but
 it is not a mechanical boundary. Mutating Codex roles run sequentially to avoid races;
 that policy is prompt-baked and tested, not represented as a nonexistent scope hook.
+
+The squad vocabulary exists only in the source Claude lifecycle plugin today. There,
+`ontology.sh` mechanically validates terms and keeps invalid ones out of the baked
+index, the `PermissionRequest` hook mechanically limits automatic approval of a role's
+write to `.squad/ontology.md` (it defers to the human), and using the defined words is
+**instructional**: no runtime blocks a role from writing an avoided word.
 
 ### Hermes Agent and OpenClaw
 
@@ -52,7 +59,23 @@ destination. Their formats were established from source, not from a running CLI;
 | File-scope auto-approval gate | Unsupported | Unsupported |
 | Shared lifecycle hooks | Unsupported; never a valid `runtime_owner` | Unsupported; never a valid `runtime_owner` |
 | Shared configuration files | Never written; project skills load after the human runs `hermes skills trust` | Never written; the `openclaw.json` snippet is printed for the human |
+| Squad vocabulary (hard rule #17) | Unsupported: snapshots carry no `.squad/ontology.md` and bake no vocabulary section | Unsupported, same |
 | Receipt-based removal | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
+
+## Orca dispatch path
+
+`squad-export orca-dispatch` plans one Orca worker per active role
+([orca.md](orca.md)). An Orca worker is a top-level Claude Code or Codex session, not a
+subagent, so the rows above for Claude do not carry over:
+
+| Boundary | Label on the Orca path |
+| --- | --- |
+| Worktree isolation | Mechanically enforced by Orca and Git: one worktree and branch per worker. Separates working copies; does not restrict writes |
+| File ownership | Instructional. The PermissionRequest hook recognizes a role only by subagent `agent_type`, so it defers every worker write to the normal permission flow. A Codex `workspace-write` sandbox bounds writes to the worktree, not the role |
+| Plan before act (Step 0) | Instructional; the hook's plan gate never sees an Orca worker |
+| Five-seat cap | Mechanically enforced when the plan is generated; workers started by hand are not counted |
+| Stage order and sequential Codex mutation | Instructional; the plan orders stages, the person running it starts them |
+| Plan writes | Mechanically enforced: plan-ID confirmation, a project Git root, only `.squad/dispatch/orca/`, hash-checked replacement and deletion against a ledger that may claim only the paths the planner generates; the planner never invokes `orca` |
 
 ## Destination boundary matrix
 
