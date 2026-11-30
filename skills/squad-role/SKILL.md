@@ -116,7 +116,7 @@ Most roles benefit from a sandbox — a private workspace dir with scaffolded fo
 
 *"Should this role get a provisioned sandbox (a private `.squad/workspaces/<name>/` it works inside, with the reference material and tools it needs prepared up front)? Yes for most working roles; no for a trivial one-shot."*
 
-Record the answer; nothing is written yet. If **yes**, the role's workspace is `.squad/workspaces/<name>/`: substitute the canonical "Your workspace (sandbox)" section for `{{workspace_block}}` with that path, and Register step 6 hands the registered role to `/squad-os:squad-env`, which derives and writes the `environment` block and provisions the sandbox. The hook grants the role's in-sandbox writes from `environment.workspace`, so `file_scope` stays as Q3 set it.
+Record the answer; nothing is written yet. If **yes**, the role's workspace is `.squad/workspaces/<name>/`: substitute the canonical "Your workspace (sandbox)" section for `{{workspace_block}}` with that path, and Register step 7 hands the registered role to `/squad-os:squad-env`, which derives and writes the `environment` block and provisions the sandbox. The hook grants the role's in-sandbox writes from `environment.workspace`, so `file_scope` stays as Q3 set it.
 
 If **no**, omit `{{workspace_block}}` entirely and leave the `environment` field off the roster entry.
 
@@ -219,7 +219,7 @@ onboard it, and improve it; always keep attribution.*
    - The proposed fix, for `squad-env`'s existing contain/propose channel
      (`global_needs`) — the same mechanism that already proposes a missing system CLI
      or MCP server; do not invent a second channel (see `squad-env`'s "How this
-     composes with the rest of the squad"). Register step 6 passes it to `squad-env`
+     composes with the rest of the squad"). Register step 7 passes it to `squad-env`
      when the role has a sandbox; without one, the printed line and the role-goal
      bullet are the proposal.
 
@@ -246,7 +246,7 @@ still produces a Claude agent. Before registration, map them into roster v2:
 - Q5 model/effort → neutral reasoning profile/effort plus a Claude model override when
   the choice is provider-specific.
 - Q7 sandbox → no field at registration. `squad-env` writes the canonical `environment`
-  after registration (Register step 6).
+  after registration (Register step 7).
 - Q8 skill picks → `onboarded_skills` entries (`name`, `kind`: `knowledge` |
   `execution`, `source_url` — omitted for an original skill, `local_path`, `purpose`,
   `approval_mode`, optional `approved_at`).
@@ -502,7 +502,18 @@ all of this role's files here, in this order:
    including `## Declared capability gaps` when Q8's execution-gap check fired.
 4. **Role definition.** Write the composed system prompt to `.claude/agents/<name>.md`,
    with the YAML frontmatter from `${CLAUDE_PLUGIN_ROOT}/templates/role-definition.md`.
-5. **Roster entry.** Call into `squad-roster` to add the canonical role: `id`,
+5. **Vocabulary check (hard rule #17; skip silently when there is no ontology).** Run
+   `bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-ontology/scripts/ontology.sh" --check
+   .squad/role-goal-<name>.md .claude/agents/<name>.md`. For each `drift` line, rewrite
+   that avoided word in that file to the term's Label (look it up in the default-mode
+   output), keeping the sentence's grammar. A drift line inside a verbatim quote of
+   `.squad/goal.md` stays as the human wrote it; list it in Confirm as left as is.
+   Re-run until every remaining drift line is one of those. Then
+   read the purpose and hand-offs once more: if they depend on a noun the vocabulary
+   does not define and a reader could take two ways, draft one term line for it in the
+   `squad-onboard` compact form, for the Confirm block. Never write
+   `.squad/ontology.md` here.
+6. **Roster entry.** Call into `squad-roster` to add the canonical role: `id`,
    `purpose`, `description`, `file_ownership`, `capabilities`, `reasoning`,
    `active: true`, `goal_ref`, the created timestamp, `onboarded_skills` (Q8, omitted
    when none), and the exact Claude choices under `provider_overrides.claude`. A v2
@@ -510,9 +521,9 @@ all of this role's files here, in this order:
    step 2 and regenerates `roster.md`. If it refuses, delete the files steps 2–4 created
    in this run, report the refusal, and stop: a role exists only once its roster entry
    does.
-6. **Environment (Q7 yes only).** Invoke `/squad-os:squad-env` for this role,
+7. **Environment (Q7 yes only).** Invoke `/squad-os:squad-env` for this role,
    passing any capability-gap fix from Q8 step 5. Its preflight needs the registered
-   role and its role-goal file, which steps 3 and 5 just wrote. It writes the
+   role and its role-goal file, which steps 3 and 6 just wrote. It writes the
    `environment` block through `squad-roster` and provisions the sandbox.
 
 Register is done when the roster lists the role with its `onboarded_skills`, the
@@ -544,12 +555,16 @@ Role `<name>` generated.
   Declared capability gaps: <n> (or "none")
     - <gap 1>
     [...]
+  Vocabulary: <n> avoided words rewritten (or omit this line when there is no ontology)
+    - <avoided word> → <Label>, in <file>
+    [...]
+    Proposed term: <key> — <Label> (<kind>): <definition>   (say "add term" to write it)
   Agent file: .claude/agents/<name>.md
   Role goal: .squad/role-goal-<name>.md
   Registered in: .squad/roster.json
 ```
 
-The stop conditions are never asked for — they're derived (previous section) and shown here so the user sees them without a new question in the flow. `Onboarded skills` reflects whatever Q8 produced — `0` if the role skipped Q8 or nothing was approved. `Declared capability gaps` reflects the execution-gap check — `none` unless this role operates a platform and closed Q8 without an execution skill for it.
+The stop conditions are never asked for — they're derived (previous section) and shown here so the user sees them without a new question in the flow. `Onboarded skills` reflects whatever Q8 produced — `0` if the role skipped Q8 or nothing was approved. `Vocabulary` reports Register step 5: each rewrite it made, and at most one proposed term per undefined noun. A proposed term is written only if the human says so, through `squad-ontology`'s **add** with its usual exact-block confirmation; ignoring it writes nothing. `Declared capability gaps` reflects the execution-gap check — `none` unless this role operates a platform and closed Q8 without an execution skill for it.
 
 **Then print the updated squad card** — both parts, text card and mermaid squad map, same canonical shape as `squad-onboard`'s "Narration — the squad card" section (see there for the exact node/edge shape and label-escaping rules; do not restate or redefine the shape here, just render it from the current roster). Covers the whole squad — every active role, not just the one just generated — each role's text-card row and map-node label carrying its own `skills onboarded: <n>` / `skills: <n>` count. This runs every time, whether this is the squad's first role or its fifth.
 

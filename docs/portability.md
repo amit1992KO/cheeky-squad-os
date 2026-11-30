@@ -21,9 +21,11 @@ flowchart LR
   CHECK --> REMOVE["receipt-based uninstall"]
 ```
 
-Adapters render bytes. Destination policy decides where those bytes may go. This keeps
-Claude Markdown/TOML/plugin syntax out of the neutral role contract and keeps path,
-confirmation, collision, receipt, and rollback logic out of provider adapters.
+Adapters render bytes and declare where under a target each provider's files sit and
+which paths they may own. The engine picks the target and decides whether the bytes
+may go there. This keeps Claude Markdown/TOML/plugin syntax out of the neutral role
+contract and keeps target, confirmation, collision, receipt, and rollback logic out of
+provider adapters.
 
 ## Manifest v2
 
@@ -201,10 +203,23 @@ receipt. An unowned collision or modified owned file stops the plan so the creat
 decide what to preserve.
 
 A receipt is read back from the target, so it is treated as untrusted input
-(mechanically enforced by the exporter). For `project` and `user` it may claim only
-paths namespaced for its own squad: the snapshot directory, its namespaced agent
-files, and its own role and dispatch skills. A receipt that lists anything else, such
-as source code or a shell profile, is rejected before any plan is built.
+(mechanically enforced by the exporter). It may claim only paths an export of its own
+squad to that destination can produce, as declared by the engine and the provider
+adapters. For `project` and `user` that is the snapshot directory, its namespaced agent
+files, and its own role and dispatch skills. For `plugin` it is the package: the
+snapshot's own files under `.squad/`, activation instructions, license, `shared/`, and
+each provider's manifest, namespaced agents, role prompts and skills, and vendored
+runtime directories. A receipt that lists anything else, such as source code, a shell
+profile, a squad's live `.squad/goal.md`, or the owner's own notes in the plugin
+directory, is rejected before any plan is built.
+
+The vendored runtime directories are the limit of that check. `shared/`, `runtime/`,
+and in a Claude package `commands/`, `hooks/`, `scripts/`, `skills/` and `templates/`
+are owned as whole directories, because the caller chooses which runtime files a
+package vendors. A hand-edited receipt can therefore still claim a file added inside
+one of them. Two things stand between that and a deletion: the file's hash must match
+the receipt, and every delete is listed in the preview you confirm by plan ID. Keep a
+plugin target a dedicated directory; do not point it at a project root.
 
 Preview the exact receipt-authorized delete/write set first:
 

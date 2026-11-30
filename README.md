@@ -105,7 +105,7 @@ flowchart LR
   EXPORT --> CODEX["Codex snapshot"]
 ```
 
-Nine skills and three hooks. Five ideas carry most of the weight:
+Ten skills and three hooks. Five ideas carry most of the weight:
 
 1. **One goal, written down.** Every role reads the same `.squad/goal.md`, and
    every prompt you send carries a reminder of it.
@@ -117,6 +117,11 @@ Nine skills and three hooks. Five ideas carry most of the weight:
    write is approved.
 5. **Done means evidence.** `squad-verify` grades each done-signal against what is on
    disk and records the verdict in one file.
+
+The squad can also share one vocabulary. You agree what its key words mean in
+`.squad/ontology.md` (proposed at onboarding, edited with `squad-ontology`), and every
+role's prompt carries those definitions and the words to avoid. A role that needs a
+missing term reports it to you instead of redefining it.
 
 Roles can also start with researched skills instead of a blank page: `squad-role`
 looks for open-source skills that teach the role its domain and how to operate its

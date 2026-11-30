@@ -2,7 +2,10 @@
 name: squad-env
 description: Use when the user wants each role to have its working environment set up before the squad runs — phrases like "set up the workspaces", "provision the environments", "build each role's sandbox", "prepare the squad to run", "what does each role need", or any "get ready to dispatch" signal after roles are generated. Derives a per-role environment (sandbox dir, env file, reference material, tool readiness) from the goal + role goal + domain, then materializes it via scripts/provision.sh. Runs everything it can CONTAIN inside each role's sandbox autonomously, and PROPOSES the few things it cannot contain (system packages, MCP servers, network fetches, global flags) for the user to approve. Also invoked by squad-spawn before dispatch.
 license: MIT
-allowed-tools: [Read, Write, Edit, Bash]
+allowed-tools:
+  - Read
+  - Edit(.squad/**)
+  - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh" .squad/*)'
 ---
 
 # squad-env
@@ -64,8 +67,8 @@ Write the derived block into the role's `roster.json` entry **via `squad-roster`
 
 Run the provisioner **without `--install`** to materialize the contained, deterministic parts (dirs, `env`, local context) and to verify tool readiness:
 
-```
-${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh .squad/roster.json .squad/goal.md
+```bash
+bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh" .squad/roster.json .squad/goal.md
 ```
 
 It emits one JSON line per role plus a final `{"summary": …}` line. Parse them. The summary carries:
@@ -91,10 +94,10 @@ Needs your decision (cannot be contained):
 ```
 
 Then:
-- **Local plan** — print every command verbatim and explain that changing its working directory does not mechanically confine it. Run the provisioner once more **with `--install`** only after the user explicitly approves that exact batch. One approval may cover the batch, but silence or a prior generic approval does not.
+- **Local plan** — print every command verbatim and explain that changing its working directory does not mechanically confine it. Run the provisioner once more **with `--install`** only after the user explicitly approves that exact batch. One approval may cover the batch, but silence or a prior generic approval does not. This run also shows Claude Code's own permission prompt, by design: the skill pre-approves only invocations that begin with a `.squad/` path, and `--install` is accepted only as the first argument, so no install run is ever pre-approved.
 
-  ```
-  ${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh --install .squad/roster.json .squad/goal.md
+  ```bash
+  bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh" --install .squad/roster.json .squad/goal.md
   ```
 
 - **Global needs** — never run these. Print the exact command for each (`brew install jq`, "enable MCP server X in settings", `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`, etc.) and ask the user to handle them. If a need is a Claude Code setting (like the Agent Teams flag), you may offer to write it **with explicit consent in the same turn** (same rule `squad-spawn` uses for `settings.json`) — otherwise just surface it.
