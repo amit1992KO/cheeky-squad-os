@@ -480,3 +480,88 @@ render_workflow_prompt() {
   [[ "$output" == *"## How to consume"* ]] || false
   [[ "$output" == *"## Caveats"* ]] || false
 }
+
+# --- collect --from (Orca and other explicitly named worktrees) ---------------
+#
+# An Orca worker runs in a worktree Orca names and places, not under
+# .claude/worktrees/<role>/. `--from <role>=<dir>` points collect at it. On that
+# path the next stage starts in a fresh worktree and reads its hand-offs from
+# the root, so the role's own outbox comes back too.
+
+@test "collect --from: copies record, claims and the role's own outbox from a named worktree" {
+  WT="$(mktemp -d)"
+  mkdir -p "$WT/.squad/world"
+  printf 'record\n' > "$WT/.squad/role-plan-alpha.md"
+  printf 'claims\n' > "$WT/.squad/world/claims-alpha.md"
+  printf -- '---\nstatus: ready\n---\nfor beta\n' > "$WT/.squad/role-comm-alpha--beta.md"
+  printf 'not alpha outbox\n' > "$WT/.squad/role-comm-beta--alpha.md"
+  printf 'not a contract artifact\n' > "$WT/.squad/notes.md"
+
+  run "$SPAWN" collect .squad/roster.json --from "alpha=$WT"
+  [ "$status" -eq 0 ]
+  [ "$(cat .squad/role-plan-alpha.md)" = "record" ]
+  [ "$(cat .squad/world/claims-alpha.md)" = "claims" ]
+  grep -q "for beta" .squad/role-comm-alpha--beta.md
+  [ ! -f .squad/role-comm-beta--alpha.md ]
+  [ ! -f .squad/notes.md ]
+  [[ "$output" == *'"artifact":".squad/role-comm-alpha--beta.md","status":"copied"'* ]]
+  [[ "$output" == *'"collected":3'* ]]
+  # beta was not named and has no .claude worktree: nothing for it.
+  [[ "$output" == *'"role":"beta","artifact":".squad/role-plan-beta.md","status":"skipped-no-worktree"'* ]]
+  rm -rf "$WT"
+}
+
+@test "collect --from: a path with spaces and shell characters is taken literally" {
+  WT="$(mktemp -d)/it's a \$(touch PWNED) dir"
+  mkdir -p "$WT/.squad"
+  printf 'record\n' > "$WT/.squad/role-plan-alpha.md"
+
+  run "$SPAWN" collect .squad/roster.json --from "alpha=$WT"
+  [ "$status" -eq 0 ]
+  [ "$(cat .squad/role-plan-alpha.md)" = "record" ]
+  [ ! -e PWNED ]
+}
+
+@test "collect --from: refuses a role that is not active in the roster" {
+  WT="$(mktemp -d)"
+  run "$SPAWN" collect .squad/roster.json --from "gamma=$WT"
+  [ "$status" -ne 0 ]
+  [[ "$output" == *"gamma"* ]]
+  run "$SPAWN" collect .squad/roster.json --from "alpha=$WT/missing"
+  [ "$status" -ne 0 ]
+  rm -rf "$WT"
+}
+
+# --- handoffs ------------------------------------------------------------------
+#
+# `spawn.sh handoffs <role>` prints every ready hand-off manifest addressed to
+# the role (or to `any`) for an Orca start command to append to the worker's
+# spec: the prompt-baking channel (hard rule #4), at start time.
+
+@test "handoffs: prints ready manifests addressed to the role or to any, nothing else" {
+  printf -- '---\nfrom: alpha\nto: beta\nstatus: ready\n---\nREADY-FOR-BETA\n' > .squad/role-comm-alpha--beta.md
+  printf -- '---\nfrom: gamma\nto: any\nstatus: ready\n---\nREADY-FOR-ANY\n' > .squad/role-comm-gamma--any.md
+  printf -- '---\nfrom: alpha\nto: beta\nstatus: superseded\n---\nOLD\n' > .squad/role-comm-gamma--beta.md
+  printf -- '---\nfrom: beta\nto: alpha\nstatus: ready\n---\nFOR-ALPHA\n' > .squad/role-comm-beta--alpha.md
+
+  run "$SPAWN" handoffs beta
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"# Incoming hand-off manifests"* ]]
+  [[ "$output" == *"READY-FOR-BETA"* ]]
+  [[ "$output" == *"READY-FOR-ANY"* ]]
+  [[ "$output" != *"OLD"* ]]
+  [[ "$output" != *"FOR-ALPHA"* ]]
+}
+
+@test "handoffs: says so plainly when no ready manifest exists" {
+  run "$SPAWN" handoffs beta
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"No ready hand-off manifest addressed to beta"* ]]
+}
+
+@test "handoffs: refuses a role name that is not a plain identifier" {
+  run "$SPAWN" handoffs '../x'
+  [ "$status" -ne 0 ]
+  run "$SPAWN" handoffs 'a*'
+  [ "$status" -ne 0 ]
+}

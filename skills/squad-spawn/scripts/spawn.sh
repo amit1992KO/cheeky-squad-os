@@ -9,12 +9,61 @@
 #                                 can be pointed at an isolated copy of the
 #                                 repo. Launches no teammate, bakes no prompt.
 #
-#   spawn.sh collect [roster]    Collects each active role's engagement
+#   spawn.sh collect [roster] [--from <role>=<worktree>]...
+#                                 Collects each active role's engagement
 #                                 record out of its worktree and into the
 #                                 project root's .squad/. See "collect" below.
 #
+#   spawn.sh handoffs <role>     Prints every ready hand-off manifest addressed
+#                                 to <role> (or to `any`), for an Orca start
+#                                 command to append to that worker's spec. See
+#                                 "handoffs" below.
+#
 # Invoked by the squad-spawn skill via Bash. NOT invoked directly by users.
 #
+# --- handoffs ------------------------------------------------------------------
+#
+# A consumer role's Orca worker starts in a fresh worktree, where the gitignored
+# hand-off manifests from earlier stages do not exist. The dispatch plan's start
+# command pipes the planned spec plus this output into `orca orchestration
+# worker-start --spec-file -`, so the manifests ride the prompt-baking channel
+# (hard rule #4) exactly as squad-spawn's sequential chains bake them.
+#
+# Reads .squad/role-comm-*--<role>.md and .squad/role-comm-*--any.md at the
+# project root (CWD), after `collect --from` has brought them back, and prints
+# each one whose frontmatter says `status: ready`, in full. Prints a plain
+# "none found" line instead of silently omitting the section.
+#
+# Inputs: $1 — the consumer role's identifier (lowercase letters, digits, "-").
+
+frontmatter_status() {
+  awk 'NR == 1 && $0 != "---" { exit } NR > 1 && $0 == "---" { exit }
+       NR > 1 && /^status:/ { sub(/^status:[[:space:]]*/, ""); sub(/[[:space:]]+$/, ""); print; exit }' "$1"
+}
+
+cmd_handoffs() {
+  local role="${1:-}"
+  case "$role" in
+    ""|*[!a-z0-9-]*|-*)
+      err "handoffs needs a role identifier (lowercase letters, digits, -): '$role'"
+      exit 1
+      ;;
+  esac
+
+  printf '\n# Incoming hand-off manifests (appended at dispatch)\n'
+  local manifest found=0
+  for manifest in .squad/role-comm-*--"$role".md .squad/role-comm-*--any.md; do
+    [ -f "$manifest" ] || continue
+    [ "$(frontmatter_status "$manifest")" = "ready" ] || continue
+    printf '\n## %s\n\n' "${manifest#.squad/}"
+    cat "$manifest"
+    found=1
+  done
+  if [ "$found" -eq 0 ]; then
+    printf '\nNo ready hand-off manifest addressed to %s was found in .squad/ when this worker started.\n' "$role"
+  fi
+}
+
 # --- spawn (default) ----------------------------------------------------------
 #
 # Inputs:
@@ -64,9 +113,19 @@
 # Inputs:
 #   $1 — path to .squad/roster.json (default: .squad/roster.json relative to
 #        CWD). CWD is assumed to be the project root, same as spawn's default.
+#   --from <role>=<dir> (repeatable) — read <role>'s artifacts from <dir>, an
+#        existing worktree anywhere on disk, instead of .claude/worktrees/<role>.
+#        This is the Orca dispatch path (docs/orca.md): Orca names and places
+#        each worker's worktree itself. <role> must be active in the roster.
+#        A role named this way ALSO returns its own hand-off outbox,
+#        .squad/role-comm-<role>--*.md: on that path the next stage starts in a
+#        fresh worktree and reads its hand-offs from the root. Still the role's
+#        own files only — the same three surfaces permission-request.sh grants a
+#        role under .squad/ — never a directory copy.
 #
 # Outputs (stdout, one JSON object per line — one PER ARTIFACT per role, so
-# two lines per role with a worktree):
+# two lines per role with a worktree, plus one per outbox manifest for a
+# --from role):
 #   {"role": "<name>", "artifact": ".squad/role-plan-<name>.md", "status": "copied|skipped-no-worktree|skipped-not-newer|error"}
 #   {"role": "<name>", "artifact": ".squad/world/claims-<name>.md", "status": "copied|skipped-no-worktree|skipped-not-newer|error"}
 #   {"summary": {"collected": N, "skipped": M, "errors": K}}
@@ -82,8 +141,8 @@ err() { echo "spawn.sh: $*" >&2; }
 
 # --- collect -------------------------------------------------------------
 
-# collect_artifact <role> <filename>
-# Copies .claude/worktrees/<role>/.squad/<filename> to .squad/<filename> at
+# collect_artifact <role> <filename> <worktree-dir>
+# Copies <worktree-dir>/.squad/<filename> to .squad/<filename> at
 # the project root if the worktree's copy is newer than the root's (or the
 # root has none yet). Prints one JSON status line and updates the running
 # COLLECTED/SKIPPED/COLLECT_ERRORS counters. <filename> may itself contain a
@@ -93,8 +152,7 @@ err() { echo "spawn.sh: $*" >&2; }
 # Two artifacts are collected today, independently: the engagement record
 # and the belief-ledger claims file — see the extension-seam note above.
 collect_artifact() {
-  local role="$1" filename="$2"
-  local wt_dir="$WORKTREE_BASE/$role"
+  local role="$1" filename="$2" wt_dir="$3"
   local src="$wt_dir/.squad/$filename"
   local dst=".squad/$filename"
 
@@ -123,7 +181,31 @@ collect_artifact() {
 }
 
 cmd_collect() {
-  local roster="${1:-.squad/roster.json}"
+  local roster=".squad/roster.json"
+  # Newline-separated "<role>=<dir>" pairs from --from; bash 3.2 has no
+  # associative arrays.
+  local sources=""
+  if [ $# -gt 0 ] && [ "${1#--}" = "$1" ]; then
+    roster="$1"
+    shift
+  fi
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --from)
+        if [ $# -lt 2 ]; then
+          err "--from needs <role>=<worktree>"
+          exit 1
+        fi
+        sources="$sources$2
+"
+        shift 2
+        ;;
+      *)
+        err "unknown collect argument: $1"
+        exit 1
+        ;;
+    esac
+  done
 
   if [ ! -f "$roster" ]; then
     err "no roster at $roster — run /squad-os:squad-role"
@@ -146,11 +228,42 @@ cmd_collect() {
   local roles
   roles=$(jq -r '.roles[] | select(.active == true) | (.id // .name)' "$roster")
 
+  # Validate every --from before copying anything.
+  local pair from_role from_dir
+  while IFS= read -r pair; do
+    [ -z "$pair" ] && continue
+    from_role="${pair%%=*}"
+    from_dir="${pair#*=}"
+    if [ "$from_role" = "$pair" ] || ! printf '%s\n' "$roles" | grep -Fxq -- "$from_role"; then
+      err "--from names no active role in $roster: $from_role"
+      exit 1
+    fi
+    if [ ! -d "$from_dir" ]; then
+      err "--from worktree for '$from_role' is not a directory: $from_dir"
+      exit 1
+    fi
+  done <<< "$sources"
+
+  local wt_dir named manifest
   if [ -n "$roles" ]; then
     while IFS= read -r role; do
       [ -z "$role" ] && continue
-      collect_artifact "$role" "role-plan-$role.md"
-      collect_artifact "$role" "world/claims-$role.md"
+      wt_dir="$WORKTREE_BASE/$role"
+      named=0
+      while IFS= read -r pair; do
+        if [ -n "$pair" ] && [ "${pair%%=*}" = "$role" ]; then
+          wt_dir="${pair#*=}"
+          named=1
+        fi
+      done <<< "$sources"
+      collect_artifact "$role" "role-plan-$role.md" "$wt_dir"
+      collect_artifact "$role" "world/claims-$role.md" "$wt_dir"
+      if [ "$named" -eq 1 ]; then
+        for manifest in "$wt_dir/.squad/role-comm-$role--"*.md; do
+          [ -f "$manifest" ] || continue
+          collect_artifact "$role" "${manifest##*/}" "$wt_dir"
+        done
+      fi
     done <<< "$roles"
   fi
 
@@ -297,6 +410,10 @@ case "$SUBCOMMAND" in
   collect)
     shift
     cmd_collect "$@"
+    ;;
+  handoffs)
+    shift
+    cmd_handoffs "$@"
     ;;
   *)
     cmd_spawn "$@"
