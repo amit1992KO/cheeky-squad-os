@@ -222,10 +222,19 @@ A receipt is read back from the target, so it is treated as untrusted input
 squad to that destination can produce, as declared by the engine and the provider
 adapters. For `project` and `user` that is the snapshot directory, its namespaced agent
 files, and its own role and dispatch skills. For `plugin` it is the package: the
-snapshot, activation instructions, license, `shared/`, and each provider's manifest,
-namespaced agents, role prompts and skills, and vendored runtime directories. A receipt
-that lists anything else, such as source code, a shell profile, or the owner's own
-notes in the plugin directory, is rejected before any plan is built.
+snapshot's own files under `.squad/`, activation instructions, license, `shared/`, and
+each provider's manifest, namespaced agents, role prompts and skills, and vendored
+runtime directories. A receipt that lists anything else, such as source code, a shell
+profile, a squad's live `.squad/goal.md`, or the owner's own notes in the plugin
+directory, is rejected before any plan is built.
+
+The vendored runtime directories are the limit of that check. `shared/`, `runtime/`,
+and in a Claude package `commands/`, `hooks/`, `scripts/`, `skills/` and `templates/`
+are owned as whole directories, because the caller chooses which runtime files a
+package vendors. A hand-edited receipt can therefore still claim a file added inside
+one of them. Two things stand between that and a deletion: the file's hash must match
+the receipt, and every delete is listed in the preview you confirm by plan ID. Keep a
+plugin target a dedicated directory; do not point it at a project root.
 
 Preview the exact receipt-authorized delete/write set first:
 

@@ -27,7 +27,12 @@ Three choices a reader might question:
   providers.** A receipt is validated before the manifest it vouches for is trusted, and
   a re-export that drops a provider must still delete that provider's old files. The
   union stays confined to paths namespaced for this squad (project, user) or to the
-  package layout (plugin), so it never admits a file no export could have written.
+  package layout (plugin). It is not exact in two places. A project or user receipt may
+  name the squad's dispatch skill, which only plugin packages ship. And a plugin's
+  vendored runtime directories are owned whole, because the caller chooses which
+  runtime files to vendor and uninstall has no copy of that list; inside them a
+  receipt can claim a file the export never wrote. `tests/python/test_exporter.py`
+  pins the dropped-provider case.
 - **Adapters place their output relative to the target.** "Adapters never choose a
   filesystem destination" still holds: the engine alone chooses and validates the
   target root. Where `.claude/agents/` or `plugins/<namespace>/` sits is provider
@@ -42,7 +47,13 @@ Three choices a reader might question:
 ## Consequences
 
 - Adding a provider touches the contract enums and schema, one adapter module, one
-  registry entry, its tests and its provider guide. `exporter.py` does not change.
+  registry entry, its tests and its provider guide. `exporter.py` does not change,
+  with one known exception: `_validate_text` still names the Codex package's skill
+  paths, so a provider that vendors skills somewhere else needs an edit there.
+- `validate_installed_export` and `plan_uninstall_export` take the same `adapters=`
+  registry as `plan_export`. An export made with a custom registry must be validated
+  and uninstalled with it; the built-in registry refuses a receipt whose paths it does
+  not know.
 - A layout must list exactly what the adapter's `compile` can produce. A broader layout
   lets a receipt claim files the squad never wrote; a narrower one makes the export
   reject its own output.
