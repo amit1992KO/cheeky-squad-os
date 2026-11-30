@@ -1,13 +1,13 @@
 <div align="center">
 
-# cheeky-squad-os
+# Squad OS
 
 ### Ship the discipline, not the team.
 
 *Give it a goal. It builds the team that goal needs, holds that team to evidence, and
 packages the same roles for Claude Code, Codex, or both.*
 
-[![CI](https://github.com/cheeky-amit/cheeky-squad-os/actions/workflows/ci.yml/badge.svg)](https://github.com/cheeky-amit/cheeky-squad-os/actions/workflows/ci.yml)
+[![CI](https://github.com/cheeky-amit/squad-os/actions/workflows/ci.yml/badge.svg)](https://github.com/cheeky-amit/squad-os/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](CHANGELOG.md)
 [![Providers](https://img.shields.io/badge/providers-Claude_Code_%2B_Codex-6f42c1.svg)](docs/compatibility-security.md)
@@ -20,7 +20,7 @@ packages the same roles for Claude Code, Codex, or both.*
 
 ---
 
-Most agent frameworks ship a fixed cast: a planner, a coder, a reviewer. cheeky-squad-os
+Most agent frameworks ship a fixed cast: a planner, a coder, a reviewer. Squad OS
 ships **no roles at all**. You state a measurable goal, and it derives the roles that
 goal needs: three for an email audit, five for a marketing agency, different ones every
 time. What it does ship is the contract those roles work under.
@@ -69,20 +69,20 @@ repo. The client is fictional.
 In Claude Code:
 
 ```text
-/plugin marketplace add cheeky-amit/cheeky-squad-os
-/plugin install cheeky-squad-os@cheeky-squad-os
+/plugin marketplace add cheeky-amit/squad-os
+/plugin install squad-os@squad-os
 ```
 
 Start a fresh session, then:
 
 | Step | Command | What you get |
 | --- | --- | --- |
-| 1 | `/cheeky-squad-os:squad-onboard` | A measurable goal in `.squad/goal.md`, a cadence, and the roles it needs, confirmed one at a time |
-| 2 | `/cheeky-squad-os:squad-spawn` | The roles dispatched, each inside its own file scope |
-| 3 | `/cheeky-squad-os:squad-verify` | `.squad/verification.md`: each done-signal checked against evidence |
+| 1 | `/squad-os:squad-onboard` | A measurable goal in `.squad/goal.md`, a cadence, and the roles it needs, confirmed one at a time |
+| 2 | `/squad-os:squad-spawn` | The roles dispatched, each inside its own file scope |
+| 3 | `/squad-os:squad-verify` | `.squad/verification.md`: each done-signal checked against evidence |
 
-Add a role later with `/cheeky-squad-os:squad-role`; list, deactivate or export roles
-with `/cheeky-squad-os:squad-roster`.
+Add a role later with `/squad-os:squad-role`; list, deactivate or export roles
+with `/squad-os:squad-roster`.
 
 Requirements: Claude Code, Git, Bash and `jq`, on macOS or Linux. Windows is not
 supported while the shared runtime depends on Bash.
@@ -127,7 +127,7 @@ dispatched. [ARCHITECTURE.md](ARCHITECTURE.md) has the full design and
 A squad you authored once can be compiled into a self-contained snapshot for Claude
 Code, Codex, or both. The snapshot works without this plugin installed.
 
-Inside Claude Code, ask `/cheeky-squad-os:squad-roster` to export and it runs these
+Inside Claude Code, ask `/squad-os:squad-roster` to export and it runs these
 steps for you. From a terminal:
 
 ```bash
@@ -145,9 +145,9 @@ squad-export plan \
   "plan_id": "8a7b2cffcd46e384…",
   "deletes": [],
   "writes": [
-    { "path": ".claude/agents/cheeky-dportability-hdemo--evidence-reader.md", "size": 2276 },
-    { "path": ".codex/agents/cheeky-dportability-hdemo--evidence-reader.toml", "size": 1374 },
-    { "path": ".agents/skills/cheeky-dportability-hdemo-role-evidence-hreader/SKILL.md", "size": 1408 }
+    { "path": ".claude/agents/acme-dportability-hdemo--evidence-reader.md", "size": 2276 },
+    { "path": ".codex/agents/acme-dportability-hdemo--evidence-reader.toml", "size": 1374 },
+    { "path": ".agents/skills/acme-dportability-hdemo-role-evidence-hreader/SKILL.md", "size": 1408 }
   ]
 }
 ```

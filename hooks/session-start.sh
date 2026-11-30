@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# session-start.sh — cheeky-squad-os SessionStart hook
+# session-start.sh — Squad OS SessionStart hook
 #
 # Fires on every Claude Code session start (startup/resume/clear/compact).
 # Per agent-teams doc, each teammate's Claude session also fires this hook.
@@ -225,9 +225,9 @@ escalation_notice() {
   local n="$1"
   [ "$n" -gt 0 ] || return 0
   if [ "$n" -eq 1 ]; then
-    printf '[cheeky-squad-os: 1 open escalation is waiting on your ruling — see .squad/verification.md]'
+    printf '[squad-os: 1 open escalation is waiting on your ruling — see .squad/verification.md]'
   else
-    printf '[cheeky-squad-os: %d open escalations are waiting on your ruling — see .squad/verification.md]' "$n"
+    printf '[squad-os: %d open escalations are waiting on your ruling — see .squad/verification.md]' "$n"
   fi
 }
 
@@ -248,7 +248,7 @@ emit_context() {
       '{hookSpecificOutput: {hookEventName: "SessionStart", additionalContext: $ctx}}' \
       2>/dev/null || true
   else
-    local base='cheeky-squad-os: jq not installed on this system — full goal injection disabled. Install jq (brew install jq / apt-get install jq) to enable. The squad goal file is at .squad/goal.md if present.'
+    local base='squad-os: jq not installed on this system — full goal injection disabled. Install jq (brew install jq / apt-get install jq) to enable. The squad goal file is at .squad/goal.md if present.'
     if [ -n "$notice" ]; then
       base="$base $notice"
     fi
@@ -258,10 +258,10 @@ emit_context() {
 
 if [ -f "$GOAL" ]; then
   CONTENT=$(cat "$GOAL" 2>/dev/null || printf '%s' '<failed to read .squad/goal.md>')
-  PREAMBLE='[cheeky-squad-os squad goal in scope — every action must serve this outcome]'
+  PREAMBLE='[squad-os squad goal in scope — every action must serve this outcome]'
   CTX="$PREAMBLE"$'\n\n'"$CONTENT"
 else
-  CTX='no squad goal set — run /cheeky-squad-os:squad-onboard to set one'
+  CTX='no squad goal set — run /squad-os:squad-onboard to set one'
 fi
 
 # --- Partner model (hard rule #12) ---------------------------------------------
@@ -277,7 +277,7 @@ fi
 if [ -s "$PARTNER" ]; then
   PARTNER_CONTENT=$(cat "$PARTNER" 2>/dev/null || printf '%s' '')
   if [ -n "$PARTNER_CONTENT" ]; then
-    PARTNER_PREAMBLE='[cheeky-squad-os partner model in scope — .squad/partner.md, hard rule #12: told, not inferred]'
+    PARTNER_PREAMBLE='[squad-os partner model in scope — .squad/partner.md, hard rule #12: told, not inferred]'
     CTX="$CTX"$'\n\n'"$PARTNER_PREAMBLE"$'\n\n'"$PARTNER_CONTENT"
   fi
 fi

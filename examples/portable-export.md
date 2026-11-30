@@ -17,7 +17,7 @@ The manifest keeps cadence and destination separate:
 {
   "schema_version": 2,
   "squad": {
-    "id": "cheeky-portability-demo",
+    "id": "acme-portability-demo",
     "name": "Portability demo",
     "description": "Read evidence and write a final report"
   },
@@ -84,7 +84,7 @@ runtime-owner hook when active.
 squad-export validate \
   --target "$PWD" \
   --destination project \
-  --squad-id cheeky-portability-demo
+  --squad-id acme-portability-demo
 ```
 
 Validation hashes receipt-owned files, parses JSON/TOML, checks provider artifacts, and
@@ -102,8 +102,8 @@ To remove the unmodified snapshot, preview and save the exact removal plan:
 squad-export uninstall \
   --target "$PWD" \
   --destination project \
-  --squad-id cheeky-portability-demo \
-  --plan-file /tmp/cheeky-portability-uninstall.json
+  --squad-id acme-portability-demo \
+  --plan-file /tmp/acme-portability-uninstall.json
 ```
 
 Then review that file and apply only its exact plan ID:
@@ -112,8 +112,8 @@ Then review that file and apply only its exact plan ID:
 squad-export uninstall \
   --target "$PWD" \
   --destination project \
-  --squad-id cheeky-portability-demo \
-  --plan-file /tmp/cheeky-portability-uninstall.json \
+  --squad-id acme-portability-demo \
+  --plan-file /tmp/acme-portability-uninstall.json \
   --confirm-plan-id '<reviewed plan_id>'
 ```
 

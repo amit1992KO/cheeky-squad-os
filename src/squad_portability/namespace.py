@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from hashlib import sha256
 
-from cheeky_squad_portability.errors import ContractError
+from squad_portability.errors import ContractError
 
 SQUAD_ID_MAX_LENGTH = 63
 ROLE_ID_MAX_LENGTH = 64

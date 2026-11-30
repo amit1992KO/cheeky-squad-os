@@ -2,17 +2,17 @@
   "interface": {
     "displayName": "Portability demo portable squad"
   },
-  "name": "cheeky-dportability-hdemo",
+  "name": "acme-dportability-hdemo",
   "plugins": [
     {
       "category": "Productivity",
-      "name": "cheeky-dportability-hdemo",
+      "name": "acme-dportability-hdemo",
       "policy": {
         "authentication": "ON_INSTALL",
         "installation": "AVAILABLE"
       },
       "source": {
-        "path": "./plugins/cheeky-dportability-hdemo",
+        "path": "./plugins/acme-dportability-hdemo",
         "source": "local"
       }
     }

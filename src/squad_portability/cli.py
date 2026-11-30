@@ -8,8 +8,8 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from cheeky_squad_portability.contracts import Destination, Roster, SquadManifest
-from cheeky_squad_portability.exporter import (
+from squad_portability.contracts import Destination, Roster, SquadManifest
+from squad_portability.exporter import (
     ExportError,
     ProviderCompilers,
     apply_export,
@@ -18,20 +18,20 @@ from cheeky_squad_portability.exporter import (
     plan_uninstall_export,
     validate_installed_export,
 )
-from cheeky_squad_portability.json_io import pretty_json
-from cheeky_squad_portability.migration import load_roster
-from cheeky_squad_portability.runtime import collect_runtime_files
+from squad_portability.json_io import pretty_json
+from squad_portability.migration import load_roster
+from squad_portability.runtime import collect_runtime_files
 
 
 def _default_compilers() -> ProviderCompilers:
     """Load provider adapters lazily so contract-only use remains importable."""
 
     try:
-        from cheeky_squad_portability.adapters.claude import (
+        from squad_portability.adapters.claude import (
             compile_claude_agents,
             compile_claude_plugin,
         )
-        from cheeky_squad_portability.adapters.codex import (
+        from squad_portability.adapters.codex import (
             compile_codex_agents,
             compile_codex_plugin,
             compile_codex_skills,

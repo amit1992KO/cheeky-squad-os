@@ -9,7 +9,7 @@ import pytest
 from jsonschema.validators import validator_for
 from referencing import Registry, Resource
 
-from cheeky_squad_portability import (
+from squad_portability import (
     MAX_ACTIVE_ROLES,
     ContractError,
     Destination,

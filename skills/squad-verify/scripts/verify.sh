@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# verify.sh — Definition-of-done evidence scaffold for cheeky-squad-os.
+# verify.sh — Definition-of-done evidence scaffold for squad-os.
 #
 # READ-ONLY. Gathers the mechanical half of verification so the squad-verify
 # skill can judge each Definition-of-done signal with evidence in hand:
@@ -127,12 +127,12 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 
 if [ ! -f "$GOAL" ]; then
-  err "no squad goal at $GOAL — run /cheeky-squad-os:squad-onboard"
+  err "no squad goal at $GOAL — run /squad-os:squad-onboard"
   exit 1
 fi
 
 if [ ! -f "$ROSTER" ]; then
-  err "no roster at $ROSTER — run /cheeky-squad-os:squad-role"
+  err "no roster at $ROSTER — run /squad-os:squad-role"
   exit 1
 fi
 

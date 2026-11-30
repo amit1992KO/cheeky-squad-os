@@ -109,7 +109,7 @@ previewed v2 conversion. Never mix v2 keys into a schema-less legacy object.
 ### List
 
 1. Read and canonicalize `.squad/roster.json`. If absent, say: *"No roster. Run
-   `/cheeky-squad-os:squad-onboard` to start a squad."*
+   `/squad-os:squad-onboard` to start a squad."*
 2. Print role ID, purpose, reasoning profile, active state, and first ownership path.
 3. Print execution cadence and schema source (`v2` or `legacy, migrated in memory`).
 
@@ -188,7 +188,7 @@ session, or generate a plugin:
    provider selection (Claude and Codex by default), and one selected runtime owner.
    Cadence comes from the goal and is not reinterpreted as destination.
 3. Draft `.squad/manifest.json` schema v2 and show it before any write.
-4. Run `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m cheeky_squad_portability.cli plan`
+4. Run `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m squad_portability.cli plan`
    with explicit manifest, roster, target, and plan-file paths. The plugin puts no
    `squad-export` command on PATH; every exporter verb (`plan`, `apply`, `validate`,
    `uninstall`) runs through this same module invocation. It needs Python 3.11 or
@@ -201,7 +201,7 @@ session, or generate a plugin:
    if anything changed, stop and plan again.
 7. For `user`, require a second explicit global-write confirmation in addition to the
    plan ID. Never default to user scope.
-8. Run `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m cheeky_squad_portability.cli validate`
+8. Run `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m squad_portability.cli validate`
    after a filesystem apply and report checked artifacts.
 
 ### Destination rules

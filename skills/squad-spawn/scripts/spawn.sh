@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# spawn.sh — Multi-use mode dispatch helper for cheeky-squad-os.
+# spawn.sh — Multi-use mode dispatch helper for squad-os.
 #
 # Two subcommands:
 #
@@ -126,7 +126,7 @@ cmd_collect() {
   local roster="${1:-.squad/roster.json}"
 
   if [ ! -f "$roster" ]; then
-    err "no roster at $roster — run /cheeky-squad-os:squad-role"
+    err "no roster at $roster — run /squad-os:squad-role"
     exit 1
   fi
 
@@ -171,12 +171,12 @@ cmd_spawn() {
   # --- Preflight ---------------------------------------------------------------
 
   if [ ! -f "$GOAL" ]; then
-    err "no squad goal at $GOAL — run /cheeky-squad-os:squad-onboard"
+    err "no squad goal at $GOAL — run /squad-os:squad-onboard"
     exit 1
   fi
 
   if [ ! -f "$ROSTER" ]; then
-    err "no roster at $ROSTER — run /cheeky-squad-os:squad-role"
+    err "no roster at $ROSTER — run /squad-os:squad-role"
     exit 1
   fi
 

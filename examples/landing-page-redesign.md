@@ -1,4 +1,4 @@
-# Worked example: homepage redesign with cheeky-squad-os
+# Worked example: homepage redesign with Squad OS
 
 > This example follows the established Claude authoring lifecycle and uses its legacy
 > roster vocabulary. Version 1.1 accepts it through deterministic in-memory migration;
@@ -13,7 +13,7 @@ Acme B2B's current homepage converts at 2.8%. Marketing and product have one spr
 ## 2. Onboarding
 
 ```
-User: /cheeky-squad-os:squad-onboard
+User: /squad-os:squad-onboard
 
 squad-onboard: Do you have a goal?
 
@@ -89,7 +89,7 @@ Four invocations of `squad-role`. Two shown in full; two as frontmatter only.
 ### Role 1: `brand-voice-editor` (full transcript)
 
 ```
-User: /cheeky-squad-os:squad-role
+User: /squad-os:squad-role
 
 squad-role: Which role from the roster stubs? (or "new")
 
@@ -164,7 +164,7 @@ And `.squad/role-goal-brand-voice-editor.md` — the role's slice of the squad g
 ### Role 3: `frontend-builder` (full transcript)
 
 ```
-User: /cheeky-squad-os:squad-role
+User: /squad-os:squad-role
 
 squad-role: Which role?
 
@@ -331,7 +331,7 @@ The four `file_scope` arrays are disjoint by construction — no path matches tw
 ## 6. Spawn (Multi-use path)
 
 ```
-User: /cheeky-squad-os:squad-spawn
+User: /squad-os:squad-spawn
 
 squad-spawn: Reading .squad/goal.md ... mode = multi-use.
              Checking env ... CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS is unset.
@@ -352,13 +352,13 @@ squad-spawn: Reading .squad/goal.md ... mode = multi-use.
 User: yes.
 
 squad-spawn: Written. Restart Claude Code for the env var to take effect,
-             then re-run /cheeky-squad-os:squad-spawn.
+             then re-run /squad-os:squad-spawn.
 ```
 
 The user quits and reopens Claude Code. The SessionStart hook injects `.squad/goal.md` into the new lead session automatically. The user re-runs spawn.
 
 ```
-User: /cheeky-squad-os:squad-spawn
+User: /squad-os:squad-spawn
 
 squad-spawn: CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1 — good.
              Reading roster ... 4 active roles.

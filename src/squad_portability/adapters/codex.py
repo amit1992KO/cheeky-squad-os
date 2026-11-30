@@ -11,7 +11,7 @@ import json
 from collections.abc import Mapping
 from pathlib import PurePosixPath
 
-from cheeky_squad_portability.contracts import (
+from squad_portability.contracts import (
     Capability,
     CodexOverride,
     Destination,
@@ -22,16 +22,16 @@ from cheeky_squad_portability.contracts import (
     Roster,
     SquadManifest,
 )
-from cheeky_squad_portability.errors import ContractError
-from cheeky_squad_portability.json_io import pretty_json
-from cheeky_squad_portability.migration import load_roster
-from cheeky_squad_portability.namespace import (
+from squad_portability.errors import ContractError
+from squad_portability.json_io import pretty_json
+from squad_portability.migration import load_roster
+from squad_portability.namespace import (
     provider_dispatch_skill_id,
     provider_namespace,
     provider_role_id,
     provider_role_skill_id,
 )
-from cheeky_squad_portability.runtime import is_private_runtime_path
+from squad_portability.runtime import is_private_runtime_path
 
 _MUTATING_CAPABILITIES = frozenset(
     {
@@ -99,7 +99,7 @@ def compile_codex_plugin(
     )
     description = _bounded_text(source_description, 512)
     plugin_manifest = {
-        "author": {"name": "cheeky-squad-os export"},
+        "author": {"name": "squad-os export"},
         "description": description,
         "interface": {
             "capabilities": ["Interactive", "Read", *(["Write"] if mutating else [])],
@@ -107,7 +107,7 @@ def compile_codex_plugin(
             "defaultPrompt": [
                 _bounded_text(f"Dispatch the packaged {manifest.squad.name} squad", 128)
             ],
-            "developerName": "cheeky-squad-os",
+            "developerName": "squad-os",
             "displayName": _bounded_text(manifest.squad.name, 64),
             "longDescription": _bounded_text(source_description, 1024),
             "shortDescription": _bounded_text(description, 96),

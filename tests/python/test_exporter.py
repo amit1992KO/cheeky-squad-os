@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-from cheeky_squad_portability.cli import run_cli
-from cheeky_squad_portability.contracts import Destination, Provider, Roster, SquadManifest
-from cheeky_squad_portability.exporter import (
+from squad_portability.cli import run_cli
+from squad_portability.contracts import Destination, Provider, Roster, SquadManifest
+from squad_portability.exporter import (
     ExportError,
     ProviderCompilers,
     apply_export,
@@ -21,8 +21,8 @@ from cheeky_squad_portability.exporter import (
     validate_installed_export,
     validate_prepared_export,
 )
-from cheeky_squad_portability.migration import load_roster
-from cheeky_squad_portability.receipt import ExportReceipt, ReceiptFile
+from squad_portability.migration import load_roster
+from squad_portability.receipt import ExportReceipt, ReceiptFile
 
 ROOT = Path(__file__).parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "portable"
@@ -166,9 +166,9 @@ def test_project_plan_is_deterministic_confirmed_and_validated(
     assert first == second
     assert first.plan.plan_id == second.plan.plan_id
     assert {item.path for item in first.plan.writes} >= {
-        ".squad/exports/cheeky-dportability-hdemo/manifest.json",
-        ".squad/exports/cheeky-dportability-hdemo/roster.json",
-        ".squad/exports/cheeky-dportability-hdemo/export-receipt.json",
+        ".squad/exports/acme-dportability-hdemo/manifest.json",
+        ".squad/exports/acme-dportability-hdemo/roster.json",
+        ".squad/exports/acme-dportability-hdemo/export-receipt.json",
     }
     assert not (target / ".squad").exists()
     with pytest.raises(ExportError, match="plan ID"):
@@ -301,7 +301,7 @@ def test_plugin_is_self_contained_and_generation_stops_before_installation(
     assert b"does not require the squad generator" in (target / "ACTIVATION.md").read_bytes()
     activation = (target / "ACTIVATION.md").read_text()
     assert 'codex plugin marketplace add "$(pwd -P)"' in activation
-    assert "codex plugin add cheeky-dportability-hdemo@cheeky-dportability-hdemo" in activation
+    assert "codex plugin add acme-dportability-hdemo@acme-dportability-hdemo" in activation
     validate_installed_export(
         target_root=target,
         destination=Destination.PLUGIN,
@@ -355,7 +355,7 @@ def test_export_rejects_unowned_collision_and_symlink_escape(
         target_root=target,
     )
 
-    collision = target / ".claude/agents/cheeky-dportability-hdemo--evidence-reader.md"
+    collision = target / ".claude/agents/acme-dportability-hdemo--evidence-reader.md"
     collision.parent.mkdir(parents=True)
     collision.write_text("user-owned", encoding="utf-8")
 
@@ -576,7 +576,7 @@ def test_uninstall_preserves_modified_files_and_keeps_reduced_receipt(
         uninstall,
         confirmed_plan_id=uninstall.plan.plan_id,
     )
-    receipt_path = target / ".squad/exports/cheeky-dportability-hdemo/export-receipt.json"
+    receipt_path = target / ".squad/exports/acme-dportability-hdemo/export-receipt.json"
     reduced = ExportReceipt.from_bytes(receipt_path.read_bytes())
 
     assert result.preserved_modified == (modified,)
@@ -822,7 +822,7 @@ def test_cli_plan_and_apply_compare_saved_preview(
     assert run_cli(["plan", *common], compilers=compilers) == 0
     plan_id = json.loads(plan_path.read_text(encoding="utf-8"))["plan_id"]
     assert run_cli(["apply", *common, "--confirm-plan-id", plan_id], compilers=compilers) == 0
-    assert (target / ".squad/exports/cheeky-dportability-hdemo/export-receipt.json").exists()
+    assert (target / ".squad/exports/acme-dportability-hdemo/export-receipt.json").exists()
     assert "plan_id" in capsys.readouterr().out
 
 
@@ -857,7 +857,7 @@ def test_cli_infers_source_root_for_canonical_squad_context(
     plan_id = json.loads(plan_path.read_text(encoding="utf-8"))["plan_id"]
     assert run_cli(["apply", *common, "--confirm-plan-id", plan_id], compilers=compilers) == 0
 
-    context_root = target / ".squad/exports/cheeky-dportability-hdemo/context"
+    context_root = target / ".squad/exports/acme-dportability-hdemo/context"
     assert (context_root / "squad-goal.md").read_text(encoding="utf-8") == (
         "# Canonical squad goal\n"
     )
@@ -898,4 +898,4 @@ def test_cli_uninstall_requires_saved_exact_preview(
     assert run_cli(["uninstall", *common, "--confirm-plan-id", "wrong-plan"]) == 2
     assert "plan ID" in capsys.readouterr().err
     assert run_cli(["uninstall", *common, "--confirm-plan-id", saved["plan_id"]]) == 0
-    assert not (target / ".squad/exports/cheeky-dportability-hdemo/export-receipt.json").exists()
+    assert not (target / ".squad/exports/acme-dportability-hdemo/export-receipt.json").exists()

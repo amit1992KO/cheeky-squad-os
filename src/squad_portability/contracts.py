@@ -11,9 +11,9 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from cheeky_squad_portability.errors import ContractError
-from cheeky_squad_portability.json_io import JsonValue, sorted_unique
-from cheeky_squad_portability.namespace import SQUAD_ID_MAX_LENGTH
+from squad_portability.errors import ContractError
+from squad_portability.json_io import JsonValue, sorted_unique
+from squad_portability.namespace import SQUAD_ID_MAX_LENGTH
 
 _ROLE_ID_PATTERN = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$")
 _SQUAD_ID_PATTERN = re.compile(

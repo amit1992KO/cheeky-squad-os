@@ -3,9 +3,9 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "cheeky-squad-portability"
+name = "squad-os-portability"
 version = "1.2.0"
-description = "Provider-neutral portability contracts for cheeky-squad-os"
+description = "Provider-neutral portability contracts for squad-os"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
@@ -13,7 +13,7 @@ authors = [{ name = "cheeky-amit" }]
 dependencies = []
 
 [project.scripts]
-squad-export = "cheeky_squad_portability.cli:main"
+squad-export = "squad_portability.cli:main"
 
 [project.optional-dependencies]
 dev = [
@@ -23,7 +23,7 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/cheeky_squad_portability"]
+packages = ["src/squad_portability"]
 
 [tool.pytest.ini_options]
 addopts = "-ra"

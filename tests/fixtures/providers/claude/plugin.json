@@ -1,6 +1,6 @@
 {
   "author": {
-    "name": "cheeky-squad-os export"
+    "name": "squad-os export"
   },
   "description": "Canonical dual-provider fixture",
   "displayName": "Portability demo",
@@ -46,6 +46,6 @@
     "claude-code-plugin"
   ],
   "license": "MIT",
-  "name": "cheeky-dportability-hdemo",
+  "name": "acme-dportability-hdemo",
   "version": "1.2.0"
 }

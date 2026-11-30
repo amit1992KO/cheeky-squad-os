@@ -6,7 +6,7 @@ license: MIT
 
 # squad-goal
 
-You manage `.squad/goal.md` — the squad's binding north-star outcome. Every other skill in cheeky-squad-os reads this file; the `SessionStart` hook injects its contents into every session's context.
+You manage `.squad/goal.md` — the squad's binding north-star outcome. Every other skill in Squad OS reads this file; the `SessionStart` hook injects its contents into every session's context.
 
 Run the operation the user asked for. Operations are: **read**, **write**, **replace**, **show diff**, **park**, **switch**, **list squads**, **refuse**.
 
@@ -71,7 +71,7 @@ If the user asks "what's our goal", "show the goal", or similar:
 
 1. Read `.squad/goal.md`.
 2. If it exists: print the full contents, then the mode, created date, and target deadline on a single summary line.
-3. If it doesn't exist: print *"No squad goal set. Run `/cheeky-squad-os:squad-onboard` to set one."* and stop.
+3. If it doesn't exist: print *"No squad goal set. Run `/squad-os:squad-onboard` to set one."* and stop.
 
 ### Write (first time)
 
@@ -84,7 +84,7 @@ This path is normally invoked by `squad-onboard` at its **Step 3**, with a pre-c
    relative to `.squad/`:
 
    ```gitignore
-   # Managed by cheeky-squad-os: per-run and private squad files.
+   # Managed by squad-os: per-run and private squad files.
    /partner.md
    /role-plan-*
    /role-comm-*
@@ -114,7 +114,7 @@ If `.squad/goal.md` already exists and the user wants to change it:
 1. Read the existing goal.
 2. Show it side-by-side with the proposed new goal.
 3. Ask: *"This replaces the current goal. Existing roles in `.squad/roster.json` were generated against the old goal — they may no longer fit. Replace anyway? (If the old initiative isn't finished, I can **park** the current squad instead and start this as a new one — nothing is lost.)"*
-4. If yes: write the new goal. Then check `.squad/roster.json` — if any roles exist, print a warning: *"Roster has [N] roles. Run `/cheeky-squad-os:squad-roster` to review them against the new goal; some may need replacing."*
+4. If yes: write the new goal. Then check `.squad/roster.json` — if any roles exist, print a warning: *"Roster has [N] roles. Run `/squad-os:squad-roster` to review them against the new goal; some may need replacing."*
 5. If no: leave the file unchanged.
 
 ### Show diff

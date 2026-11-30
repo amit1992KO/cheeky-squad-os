@@ -6,9 +6,9 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
-from cheeky_squad_portability.contracts import SquadManifest
-from cheeky_squad_portability.errors import ContractError
-from cheeky_squad_portability.json_io import JsonValue, canonical_json_bytes, sha256_bytes
+from squad_portability.contracts import SquadManifest
+from squad_portability.errors import ContractError
+from squad_portability.json_io import JsonValue, canonical_json_bytes, sha256_bytes
 
 
 def _relative_path(value: str, label: str) -> str:

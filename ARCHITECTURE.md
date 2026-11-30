@@ -1,10 +1,10 @@
-# cheeky-squad-os — Architecture
+# Squad OS — Architecture
 
 ## The pill
 
 Goal-driven work in Claude Code and Codex — engineering, operational, agentic business infrastructure, knowledge work — goes better when you treat an AI session like a team with roles, responsibilities, communication, and supervision.
 
-cheeky-squad-os ships the discipline, not the team. Your goal generates the team. Every squad is bespoke to the goal that spawned it.
+Squad OS ships the discipline, not the team. Your goal generates the team. Every squad is bespoke to the goal that spawned it.
 
 This means the plugin contains **zero opinionated role files**. No `frontend-dev`. No `backend-dev`. No defaults. The role generator builds what each goal needs. A Klaviyo lifecycle audit needs different roles than a homepage redesign needs different roles than a weekly competitive intel loop. The framework is domain-neutral.
 
@@ -794,7 +794,7 @@ Hooks provide **mechanical enforcement** — markdown rules in skills are aspira
 
 **Behavior:**
 - If `.squad/goal.md` exists: read it, return it in `hookSpecificOutput.additionalContext` so the goal is injected into the session's working context automatically.
-- If `.squad/goal.md` does not exist: return a one-line notice — *"no squad goal set — run /cheeky-squad-os:squad-onboard"* — also via `additionalContext`.
+- If `.squad/goal.md` does not exist: return a one-line notice — *"no squad goal set — run /squad-os:squad-onboard"* — also via `additionalContext`.
 - Always exit 0 (never block session start).
 
 **Goal injection has two distinct mechanisms** (hard rule #4):
@@ -1034,7 +1034,7 @@ The plugin never writes to `settings.json` without explicit user consent in the 
 
 ## Dynamic Workflows — where they fit (and where they don't)
 
-A [dynamic Workflow](https://code.claude.com/docs/en/workflows) is a JavaScript script the Claude Code runtime executes to orchestrate subagents at scale (deterministic fan-out, branching, loops; intermediate results held in script variables). cheeky-squad-os integrates it as an **optional dispatch backend for One-time mode** — surfaced by the `/cheeky-squad-os:squad-workflow` command and the canonical script `templates/squad-dispatch.workflow.js`.
+A [dynamic Workflow](https://code.claude.com/docs/en/workflows) is a JavaScript script the Claude Code runtime executes to orchestrate subagents at scale (deterministic fan-out, branching, loops; intermediate results held in script variables). Squad OS integrates it as an **optional dispatch backend for One-time mode** — surfaced by the `/squad-os:squad-workflow` command and the canonical script `templates/squad-dispatch.workflow.js`.
 
 ### Where it fits: One-time only
 
@@ -1058,14 +1058,14 @@ A 2–3 role squad does **not** need this; the direct-`Agent` path stays the def
 
 ### The constraints that shaped the integration (all verified against the docs)
 
-1. **A skill cannot launch a workflow.** Triggers are: the literal keyword `workflow` in a user prompt, `/effort ultracode`, a bundled command, or a saved `/<name>` command — and each run needs user approval. So `squad-spawn` cannot silently escalate into a workflow; it *points the user* at `/cheeky-squad-os:squad-workflow`, which is the user-triggered entry.
+1. **A skill cannot launch a workflow.** Triggers are: the literal keyword `workflow` in a user prompt, `/effort ultracode`, a bundled command, or a saved `/<name>` command — and each run needs user approval. So `squad-spawn` cannot silently escalate into a workflow; it *points the user* at `/squad-os:squad-workflow`, which is the user-triggered entry.
 2. **Workflow subagents run in `acceptEdits`.** They always run in that mode and inherit the session's tool allowlist, whatever the session's own mode is — so their file edits are auto-approved and a role's writes are **not gated by its `file_scope`** on this path. Whether the `PermissionRequest` hook never fires for a workflow subagent, or fires and is simply overridden by `acceptEdits`, is **not established** — assume neither; what is certain is the effect, so do not rely on the file-scope auto-approval gate here. That removes the plugin's visible per-role approval boundary on this path. Compensating design: the dispatch workflow fans out **read/analyze** roles that write only inside their own `file_scope` by instruction. Roles that mutate shared code stay on the `PermissionRequest`-eligible `squad-spawn` path, or run as their own write-stage workflow with a sign-off gate between stages.
-3. **No filesystem access in the script.** A workflow script can't read `.squad/`. So `/cheeky-squad-os:squad-workflow` bakes the goal text, each role's role-goal, `file_scope`, and task into the workflow's `args` (this *is* hard rule #4); the spawned agents, being real subagents, additionally re-read the files.
+3. **No filesystem access in the script.** A workflow script can't read `.squad/`. So `/squad-os:squad-workflow` bakes the goal text, each role's role-goal, `file_scope`, and task into the workflow's `args` (this *is* hard rule #4); the spawned agents, being real subagents, additionally re-read the files.
 4. **Availability.** Requires Claude Code v2.1.154+; available on all paid plans, with Anthropic API access, and on Amazon Bedrock, Google Cloud's Agent Platform, and Microsoft Foundry (on Pro, enable from the Dynamic workflows row in `/config`); org-disablable. The command detects unavailability and **falls back** to the direct-`Agent` One-time path.
 
 ### How a dispatch runs
 
-`/cheeky-squad-os:squad-workflow` preflights (goal + roster + mode=one-time), gates on availability and squad size, briefs the user on the `acceptEdits` posture, assembles `args` from the live roster, then authors/runs a script shaped like `templates/squad-dispatch.workflow.js`: one `agent()` per active role with `agentType` set to the role name (so `.claude/agents/<name>.md` loads) and a structured-output schema, then a synthesis phase. With `--save`, the concrete script is written to `.claude/workflows/squad-dispatch.js` (committed, rerunnable — regenerate when the roster changes).
+`/squad-os:squad-workflow` preflights (goal + roster + mode=one-time), gates on availability and squad size, briefs the user on the `acceptEdits` posture, assembles `args` from the live roster, then authors/runs a script shaped like `templates/squad-dispatch.workflow.js`: one `agent()` per active role with `agentType` set to the role name (so `.claude/agents/<name>.md` loads) and a structured-output schema, then a synthesis phase. With `--save`, the concrete script is written to `.claude/workflows/squad-dispatch.js` (committed, rerunnable — regenerate when the roster changes).
 
 ## Cross-tool portability
 
@@ -1082,7 +1082,7 @@ A user running these skills under a different agent runner gets the discipline (
 
 | Failure | Behavior |
 | --- | --- |
-| `squad-spawn` invoked with no `.squad/goal.md` | Refuse, point user at `/cheeky-squad-os:squad-onboard` |
+| `squad-spawn` invoked with no `.squad/goal.md` | Refuse, point user at `/squad-os:squad-onboard` |
 | `squad-spawn` invoked with empty `.squad/roster.json` | Refuse, point user at `squad-role` |
 | Agent Teams env unset in multi-use mode | Offer to enable; fall back to sequential subagents on decline |
 | `PermissionRequest` hook errors | Exit 0 with no decision — user prompted, never silently allowed |

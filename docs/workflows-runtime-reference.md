@@ -87,7 +87,7 @@ export const WorkflowTrigger = z.enum([
 > **A skill cannot launch a workflow programmatically.** There is no
 > skill→workflow call; the four triggers above are the only entry points, and
 > each non-bypassed run is user-approved (§2.2). (This is exactly why this repo's
-> `squad-spawn` *points the user at* `/cheeky-squad-os:squad-workflow` instead of
+> `squad-spawn` *points the user at* `/squad-os:squad-workflow` instead of
 > invoking a workflow itself.)
 
 ### 2.2 Approval matrix — keyed by your session's permission mode

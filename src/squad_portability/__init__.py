@@ -1,4 +1,4 @@
-"""Provider-neutral contracts for portable cheeky-squad-os exports."""
+"""Provider-neutral contracts for portable Squad OS exports."""
 
 import sys
 
@@ -7,12 +7,12 @@ import sys
 # gets one line instead of an ImportError traceback from deep in the package.
 if sys.version_info < (3, 11):  # noqa: UP036
     raise SystemExit(
-        "cheeky-squad-os export needs Python 3.11 or newer; this is Python "
+        "squad-os export needs Python 3.11 or newer; this is Python "
         f"{sys.version_info[0]}.{sys.version_info[1]} ({sys.executable}). "
         "Install a newer Python and run the same command with it."
     )
 
-from cheeky_squad_portability.contracts import (
+from squad_portability.contracts import (
     MAX_ACTIVE_ROLES,
     Capability,
     ClaudeOverride,
@@ -34,8 +34,8 @@ from cheeky_squad_portability.contracts import (
     SquadIdentity,
     SquadManifest,
 )
-from cheeky_squad_portability.errors import ContractError
-from cheeky_squad_portability.exporter import (
+from squad_portability.errors import ContractError
+from squad_portability.exporter import (
     ApplyResult,
     ExportError,
     PreparedExport,
@@ -51,14 +51,14 @@ from cheeky_squad_portability.exporter import (
     validate_installed_export,
     validate_prepared_export,
 )
-from cheeky_squad_portability.migration import load_roster, migrate_legacy_roster
-from cheeky_squad_portability.namespace import (
+from squad_portability.migration import load_roster, migrate_legacy_roster
+from squad_portability.namespace import (
     provider_dispatch_skill_id,
     provider_namespace,
     provider_role_id,
     provider_role_skill_id,
 )
-from cheeky_squad_portability.plan import (
+from squad_portability.plan import (
     DeleteOperation,
     ExportPlan,
     WriteOperation,

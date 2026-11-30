@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# provision.sh — Role-environment provisioner for cheeky-squad-os.
+# provision.sh — Role-environment provisioner for squad-os.
 #
 # Materializes one sandbox per ACTIVE role that declares an `environment` block
 # in .squad/roster.json. A sandbox is a filesystem-and-PATH boundary, NOT a
@@ -52,12 +52,12 @@ err() { echo "provision.sh: $*" >&2; }
 # --- Preflight ---------------------------------------------------------------
 
 if [ ! -f "$GOAL" ]; then
-  err "no squad goal at $GOAL — run /cheeky-squad-os:squad-onboard"
+  err "no squad goal at $GOAL — run /squad-os:squad-onboard"
   exit 1
 fi
 
 if [ ! -f "$ROSTER" ]; then
-  err "no roster at $ROSTER — run /cheeky-squad-os:squad-role"
+  err "no roster at $ROSTER — run /squad-os:squad-role"
   exit 1
 fi
 
@@ -211,7 +211,7 @@ while IFS= read -r ROLE_JSON; do
     continue
   else
     {
-      echo "# cheeky-squad-os role environment for '$NAME' — SOURCE, do not run."
+      echo "# Squad OS role environment for '$NAME' — SOURCE, do not run."
       echo "# Usage: set -a; . \"$WS/env\"; set +a; <your command>"
       echo "PATH=\"$WS_ABS/bin:\$PATH\""
       printf '%s\n' "$VARIABLE_LINES"

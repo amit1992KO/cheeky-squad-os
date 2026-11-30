@@ -9,13 +9,13 @@ from pathlib import Path
 
 import pytest
 
-from cheeky_squad_portability.adapters.codex import (
+from squad_portability.adapters.codex import (
     codex_role_id,
     compile_codex_agents,
     compile_codex_plugin,
     compile_codex_skills,
 )
-from cheeky_squad_portability.contracts import (
+from squad_portability.contracts import (
     CodexOverride,
     Destination,
     ExecutionMode,
@@ -26,8 +26,8 @@ from cheeky_squad_portability.contracts import (
     Roster,
     SquadManifest,
 )
-from cheeky_squad_portability.errors import ContractError
-from cheeky_squad_portability.namespace import (
+from squad_portability.errors import ContractError
+from squad_portability.namespace import (
     provider_dispatch_skill_id,
     provider_namespace,
     provider_role_skill_id,
@@ -36,7 +36,7 @@ from cheeky_squad_portability.namespace import (
 ROOT = Path(__file__).parents[2]
 PORTABLE_FIXTURES = ROOT / "tests" / "fixtures" / "portable"
 CODEX_FIXTURES = ROOT / "tests" / "fixtures" / "providers" / "codex"
-NAMESPACE = "cheeky-dportability-hdemo"
+NAMESPACE = "acme-dportability-hdemo"
 READER_ID = f"{NAMESPACE}--evidence-reader"
 WRITER_ID = f"{NAMESPACE}--report-writer"
 READER_SKILL_ID = f"{NAMESPACE}-role-evidence-hreader"
@@ -235,7 +235,7 @@ def test_plugin_matches_goldens_and_uses_sequential_prompt_dispatch() -> None:
     assert "Run every mutating role sequentially" in dispatch
     assert "report-writer (mutating, sequential)" in dispatch
     assert "Required vendored context" in dispatch
-    assert ".squad/exports/cheeky-dportability-hdemo/context/index.json" in dispatch
+    assert ".squad/exports/acme-dportability-hdemo/context/index.json" in dispatch
     assert "stop before dispatch" in dispatch
     assert "Never substitute live `.squad/goal.md`" in dispatch
 

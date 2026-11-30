@@ -5,7 +5,7 @@ argument-hint: "[--force] [--save] [--chain]"
 
 # squad-workflow
 
-Run a dynamic **workflow** that dispatches the current cheeky-squad-os squad: one
+Run a dynamic **workflow** that dispatches the current Squad OS squad: one
 agent per active role, fanned out deterministically, each returning a structured
 result, then synthesized into one report.
 
@@ -21,11 +21,11 @@ e.g. a write-stage run after a read-stage run) instead of clearing them.
 ## Your task
 
 1. **Preflight (refuse if not ready).**
-   - Read `.squad/goal.md`. If absent → stop: *"No squad goal. Run `/cheeky-squad-os:squad-onboard` first."*
-   - Read `.squad/roster.json`. If absent or no `active: true` roles → stop: *"No active roles. Run `/cheeky-squad-os:squad-role`."*
-   - Confirm the goal's `mode` is **one-time**. Workflows map to One-time only. If `multi-use` → point at `/cheeky-squad-os:squad-spawn` (Agent Teams; workflows forbid the mid-run messaging Multi-use needs). If `evergreen` → point at the scheduling options in `squad-spawn` (a workflow is not a scheduler).
+   - Read `.squad/goal.md`. If absent → stop: *"No squad goal. Run `/squad-os:squad-onboard` first."*
+   - Read `.squad/roster.json`. If absent or no `active: true` roles → stop: *"No active roles. Run `/squad-os:squad-role`."*
+   - Confirm the goal's `mode` is **one-time**. Workflows map to One-time only. If `multi-use` → point at `/squad-os:squad-spawn` (Agent Teams; workflows forbid the mid-run messaging Multi-use needs). If `evergreen` → point at the scheduling options in `squad-spawn` (a workflow is not a scheduler).
 
-2. **Availability gate.** Dynamic Workflows need Claude Code v2.1.154+ and are available on all paid plans, with Anthropic API access, and on Amazon Bedrock, Google Cloud's Agent Platform, and Microsoft Foundry (on Pro, turned on from the Dynamic workflows row in `/config`); they can also be org-disabled (`disableWorkflows` / `CLAUDE_CODE_DISABLE_WORKFLOWS`). If you cannot run a workflow in this environment, **fall back gracefully**: tell the user, and run the standard One-time dispatch from `/cheeky-squad-os:squad-spawn` (direct `Agent` calls) instead. Do not hard-fail.
+2. **Availability gate.** Dynamic Workflows need Claude Code v2.1.154+ and are available on all paid plans, with Anthropic API access, and on Amazon Bedrock, Google Cloud's Agent Platform, and Microsoft Foundry (on Pro, turned on from the Dynamic workflows row in `/config`); they can also be org-disabled (`disableWorkflows` / `CLAUDE_CODE_DISABLE_WORKFLOWS`). If you cannot run a workflow in this environment, **fall back gracefully**: tell the user, and run the standard One-time dispatch from `/squad-os:squad-spawn` (direct `Agent` calls) instead. Do not hard-fail.
 
 3. **Size check.** If the squad has ≤3 active roles and `--force` was not passed, say the direct-`Agent` path in `squad-spawn` is simpler and recommend it — a workflow earns its overhead at 4+ roles or when adversarial cross-checking adds value. Proceed only if the user wants it anyway.
 
@@ -47,10 +47,10 @@ e.g. a write-stage run after a read-stage run) instead of clearing them.
 
 8. **(Optional) persist.** If `--save` was passed, write the concrete script to `.claude/workflows/squad-dispatch.js` so it is committed and rerunnable (regenerate it whenever the roster changes — a saved script reflects the roster at generation time, not run time).
 
-9. **Synthesize.** From the workflow's returned digest, read each role's artifacts from its `file_scope` and compose a user-facing report: what each role produced, where the artifacts live, what's `done` / `partial` / `blocked`, and the collected `follow_ups`. Surface any blocked role prominently — the digest's `status: "blocked"` is a fast signal, but it is synthesis, not the verdict (hard rule #10). Then hand off to `/cheeky-squad-os:squad-verify` to check the goal's Definition of done and write `.squad/verification.md`; a `met` verdict additionally requires `escalations_open == 0` (hard rule #14), so a blocked role's paired engagement record — not its structured result — is what actually gates it.
+9. **Synthesize.** From the workflow's returned digest, read each role's artifacts from its `file_scope` and compose a user-facing report: what each role produced, where the artifacts live, what's `done` / `partial` / `blocked`, and the collected `follow_ups`. Surface any blocked role prominently — the digest's `status: "blocked"` is a fast signal, but it is synthesis, not the verdict (hard rule #10). Then hand off to `/squad-os:squad-verify` to check the goal's Definition of done and write `.squad/verification.md`; a `met` verdict additionally requires `escalations_open == 0` (hard rule #14), so a blocked role's paired engagement record — not its structured result — is what actually gates it.
 
 ## Notes
 
-- This command does **not** replace `/cheeky-squad-os:squad-spawn`. It is an optional, opt-in dispatch backend for One-time squads. `squad-spawn` remains the default and the only path for Multi-use and Evergreen.
+- This command does **not** replace `/squad-os:squad-spawn`. It is an optional, opt-in dispatch backend for One-time squads. `squad-spawn` remains the default and the only path for Multi-use and Evergreen.
 - Resume is **in-session only** — if Claude Code exits mid-run, the next session starts the workflow fresh.
 - The Workflow runtime contract this command relies on (script linting, `agent()`/`args` semantics, resume) is documented in [`docs/workflows-runtime-reference.md`](../docs/workflows-runtime-reference.md).

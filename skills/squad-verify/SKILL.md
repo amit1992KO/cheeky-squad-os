@@ -42,10 +42,10 @@ Three principles bind every step:
 
 ## Preflight — refuse if not ready
 
-1. Read `.squad/goal.md`. If absent: refuse with *"No squad goal set. Run `/cheeky-squad-os:squad-onboard` first."* and stop.
-2. Read `.squad/roster.json`. If absent or `roles` is empty: refuse with *"Roster is empty. Run `/cheeky-squad-os:squad-role` to generate at least one role."* and stop.
+1. Read `.squad/goal.md`. If absent: refuse with *"No squad goal set. Run `/squad-os:squad-onboard` first."* and stop.
+2. Read `.squad/roster.json`. If absent or `roles` is empty: refuse with *"Roster is empty. Run `/squad-os:squad-role` to generate at least one role."* and stop.
 3. Note the goal's `mode` from frontmatter (recorded in the verdict; Evergreen squads verify the latest iteration).
-4. **Note uncollected worktree records — do not collect them yourself.** A role dispatched under `isolation: worktree` (hard rule #7) wrote its engagement record inside its worktree, where the project root — and so Step 2 below — cannot see it. Collecting is `squad-spawn`'s job (its synthesis runs `spawn.sh collect`), not yours: principle 3 above means you write `.squad/verification.md` and nothing else, and `collect` writes files. If any active role sets `isolation: worktree` and `.squad/role-plan-<name>.md` is absent at the root, say so in that role's `## Process` row — *"record not collected; run `/cheeky-squad-os:squad-spawn` synthesis (or `spawn.sh collect`) and re-verify"* — and judge it as "no record available", never as "the role declined to declare". The same caveat applies to `.squad/world/claims-<name>.md` (hard rule #13) for the same worktree roles — `spawn.sh collect` copies it back the same way it copies the engagement record; an uncollected claims file simply means `world_conflicts` (Step 1) is computed against a partial ledger this run, not that the role never wrote one. Note it if you know a worktree role's claims weren't collected; don't treat a low or zero count as proof nothing was asserted.
+4. **Note uncollected worktree records — do not collect them yourself.** A role dispatched under `isolation: worktree` (hard rule #7) wrote its engagement record inside its worktree, where the project root — and so Step 2 below — cannot see it. Collecting is `squad-spawn`'s job (its synthesis runs `spawn.sh collect`), not yours: principle 3 above means you write `.squad/verification.md` and nothing else, and `collect` writes files. If any active role sets `isolation: worktree` and `.squad/role-plan-<name>.md` is absent at the root, say so in that role's `## Process` row — *"record not collected; run `/squad-os:squad-spawn` synthesis (or `spawn.sh collect`) and re-verify"* — and judge it as "no record available", never as "the role declined to declare". The same caveat applies to `.squad/world/claims-<name>.md` (hard rule #13) for the same worktree roles — `spawn.sh collect` copies it back the same way it copies the engagement record; an uncollected claims file simply means `world_conflicts` (Step 1) is computed against a partial ledger this run, not that the role never wrote one. Note it if you know a worktree role's claims weren't collected; don't treat a low or zero count as proof nothing was asserted.
 
 ## Step 1 — Run the evidence scaffold
 
@@ -138,7 +138,7 @@ From the per-role lines, build the deliverables table: role, scope, `files_found
 
 **`world_conflicts` gates nothing.** Unlike `escalations_open`, an open belief conflict (hard rule #13) never blocks `met` — a squad can have every signal `PASS` and a disputed shared belief at the same time, and the verdict is still `met`. This is deliberate: #13 is a shared domain representation, not a declared bound. Its only effect on the verdict computation is Step 7's routing sentence — never the table above.
 
-Zero parseable signals (the script reported `"signals": 0`) → verdict `unmet`, with one explanatory row: *"goal has no parseable Definition of done — run `/cheeky-squad-os:squad-goal` to add observable signals"*. Never invent signals to judge.
+Zero parseable signals (the script reported `"signals": 0`) → verdict `unmet`, with one explanatory row: *"goal has no parseable Definition of done — run `/squad-os:squad-goal` to add observable signals"*. Never invent signals to judge.
 
 ## Step 5.5 — The attestation protocol (hard rule #15)
 
@@ -188,8 +188,8 @@ Print to the user in the **same order** Step 6 wrote to disk: FAIL signals, then
 - `met`, `world_conflicts == 0` or absent → *"Goal met — verification recorded in `.squad/verification.md`. Safe to declare done."*
 - `met`, `world_conflicts > 0` → *"All signals pass, but N shared beliefs are disputed — resolve via `squad-world`, then re-verify."* This **replaces** the plain `met` sentence above in this case — the verdict is still `met` and still safe to act on (hard rule #13 never gates it), but a disputed belief must never be silently dropped from the report just because nothing failed.
 - `partial`, escalations open → include: *"[N] escalation(s) open — [roles]. Attest to them now (I'll ask you what you checked), or leave them for later and re-verify when you have an answer."* If `world_conflicts > 0` too, append one clause naming the count rather than a second full instruction: *"— and N shared beliefs are still disputed; resolve those via `squad-world` when convenient."*
-- `partial`, no escalations open → name the failing/unchecked signals and the roles whose scopes serve them: *"Re-dispatch [roles] via `/cheeky-squad-os:squad-spawn`, or resolve the NEEDS-HUMAN items, then re-verify."* Fold in an open `world_conflicts` count the same way as above if nonzero.
-- `unmet` → *"No signal passed — re-check the dispatch happened and the roles wrote into their scopes, then re-dispatch via `/cheeky-squad-os:squad-spawn`."*
+- `partial`, no escalations open → name the failing/unchecked signals and the roles whose scopes serve them: *"Re-dispatch [roles] via `/squad-os:squad-spawn`, or resolve the NEEDS-HUMAN items, then re-verify."* Fold in an open `world_conflicts` count the same way as above if nonzero.
+- `unmet` → *"No signal passed — re-check the dispatch happened and the roles wrote into their scopes, then re-dispatch via `/squad-os:squad-spawn`."*
 
 ## Refusals
 

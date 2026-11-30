@@ -1,4 +1,4 @@
-# Contributing to cheeky-squad-os
+# Contributing to Squad OS
 
 Contributions must preserve one shared squad contract while keeping provider syntax,
 discovery, permissions, and activation honest.
@@ -7,7 +7,7 @@ discovery, permissions, and activation honest.
 
 ```text
 schemas/                         manifest, roster, role, and export-plan JSON Schemas
-src/cheeky_squad_portability/   frozen contracts, migration, plans, receipts, exporter
+src/squad_portability/   frozen contracts, migration, plans, receipts, exporter
 src/.../adapters/               pure Claude and Codex byte compilers
 .claude-plugin/                 source Claude lifecycle plugin manifest
 .codex-plugin/                  source Codex plugin manifest

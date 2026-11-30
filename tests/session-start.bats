@@ -111,7 +111,7 @@ Ship the thing.'
   run_hook
   [ "$status" -eq 0 ]
   out="$(ctx)"
-  [[ "$out" == *"[cheeky-squad-os squad goal in scope — every action must serve this outcome]"* ]]
+  [[ "$out" == *"[squad-os squad goal in scope — every action must serve this outcome]"* ]]
   [[ "$out" == *"Ship the thing."* ]]
 }
 
@@ -119,7 +119,7 @@ Ship the thing.'
   mkdir -p "$PROJECT_DIR/.squad"
   run_hook
   [ "$status" -eq 0 ]
-  [ "$(ctx)" = "no squad goal set — run /cheeky-squad-os:squad-onboard to set one" ]
+  [ "$(ctx)" = "no squad goal set — run /squad-os:squad-onboard to set one" ]
 }
 
 # --- portable runtime-owner arbitration ---------------------------------------
@@ -239,10 +239,10 @@ Ship the thing.'
   [ "$status" -eq 0 ]
   out="$(ctx)"
   [[ "$out" == *"Goal body."* ]]
-  [[ "$out" == *"[cheeky-squad-os: 1 open escalation is waiting on your ruling — see .squad/verification.md]"* ]]
+  [[ "$out" == *"[squad-os: 1 open escalation is waiting on your ruling — see .squad/verification.md]"* ]]
   # goal text precedes the notice
   goal_pos=$(printf '%s' "$out" | grep -bo "Goal body." | head -1 | cut -d: -f1)
-  notice_pos=$(printf '%s' "$out" | grep -bo "cheeky-squad-os: 1 open escalation" | head -1 | cut -d: -f1)
+  notice_pos=$(printf '%s' "$out" | grep -bo "squad-os: 1 open escalation" | head -1 | cut -d: -f1)
   [ "$goal_pos" -lt "$notice_pos" ]
 }
 
@@ -265,7 +265,7 @@ Ship the thing.'
   run_hook
   [ "$status" -eq 0 ]
   out="$(ctx)"
-  [[ "$out" == *"[cheeky-squad-os: 2 open escalations are waiting on your ruling — see .squad/verification.md]"* ]]
+  [[ "$out" == *"[squad-os: 2 open escalations are waiting on your ruling — see .squad/verification.md]"* ]]
 }
 
 @test "escalation resolved via flow-style resolved_escalations: [a, b] is also recognized" {
@@ -299,7 +299,7 @@ Ship the thing.'
   run_hook
   [ "$status" -eq 0 ]
   out="$(ctx)"
-  [[ "$out" == *"[cheeky-squad-os: 1 open escalation is waiting on your ruling — see .squad/verification.md]"* ]]
+  [[ "$out" == *"[squad-os: 1 open escalation is waiting on your ruling — see .squad/verification.md]"* ]]
 }
 
 @test "exit 0 on every path, including a role-plan file that is unreadable" {
@@ -347,7 +347,7 @@ Always ask first: anything customer-facing.'
   [ "$status" -eq 0 ]
   out="$(ctx)"
   [[ "$out" == *"Goal body."* ]]
-  [[ "$out" == *"[cheeky-squad-os partner model in scope — .squad/partner.md, hard rule #12: told, not inferred]"* ]]
+  [[ "$out" == *"[squad-os partner model in scope — .squad/partner.md, hard rule #12: told, not inferred]"* ]]
   [[ "$out" == *"Always ask first: anything customer-facing."* ]]
   goal_pos=$(printf '%s' "$out" | grep -bo "Goal body." | head -1 | cut -d: -f1)
   partner_pos=$(printf '%s' "$out" | grep -bo "Always ask first: anything customer-facing." | head -1 | cut -d: -f1)

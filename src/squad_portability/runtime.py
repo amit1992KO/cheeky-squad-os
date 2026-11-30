@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pathlib import Path, PurePosixPath
 
-from cheeky_squad_portability.errors import ContractError
+from squad_portability.errors import ContractError
 
 _RUNTIME_DIRECTORIES = ("commands", "hooks", "skills", "templates")
 _PRIVATE_PARTS = {

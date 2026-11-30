@@ -1,9 +1,9 @@
 // =============================================================================
-// squad-dispatch.workflow.js — cheeky-squad-os One-time dispatch as a Workflow
+// squad-dispatch.workflow.js — Squad OS One-time dispatch as a Workflow
 // =============================================================================
 //
 // This is the canonical SHAPE of a dynamic-Workflow dispatch for a One-time
-// squad. `/cheeky-squad-os:squad-workflow` (and squad-spawn's optional Workflow
+// squad. `/squad-os:squad-workflow` (and squad-spawn's optional Workflow
 // path) author a concrete copy of this script from the LIVE roster and run it.
 //
 // WHY a workflow (vs the default "send N Agent calls and hand-synthesize"):
@@ -77,7 +77,7 @@
 export const meta = {
 	name: "squad-dispatch",
 	description:
-		"Dispatch a One-time cheeky-squad-os squad: fan out one agent per active role (read/analyze, scoped writes), then synthesize.",
+		"Dispatch a One-time Squad OS squad: fan out one agent per active role (read/analyze, scoped writes), then synthesize.",
 	phases: [{ title: "Dispatch" }, { title: "Synthesize" }],
 };
 
@@ -136,7 +136,7 @@ const ROLE_RESULT_SCHEMA = {
 // parent->worker channel. Bake it into the prompt; also tell the agent to
 // re-read the files (belt and suspenders, since it has Read).
 function spawnPrompt(role) {
-	return `You are the ${role.name} role on a cheeky-squad-os squad, dispatched inside a dynamic workflow.
+	return `You are the ${role.name} role on a Squad OS squad, dispatched inside a dynamic workflow.
 
 # Squad goal (binding north-star)
 ${goal}

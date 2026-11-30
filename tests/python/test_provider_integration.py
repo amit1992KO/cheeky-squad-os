@@ -4,15 +4,15 @@ import json
 import tomllib
 from pathlib import Path
 
-from cheeky_squad_portability.adapters import (
+from squad_portability.adapters import (
     compile_claude_agents,
     compile_claude_plugin,
     compile_codex_agents,
     compile_codex_plugin,
 )
-from cheeky_squad_portability.contracts import Roster, SquadManifest
-from cheeky_squad_portability.namespace import provider_namespace
-from cheeky_squad_portability.runtime import collect_runtime_files
+from squad_portability.contracts import Roster, SquadManifest
+from squad_portability.namespace import provider_namespace
+from squad_portability.runtime import collect_runtime_files
 
 ROOT = Path(__file__).parents[2]
 PORTABLE = ROOT / "tests" / "fixtures" / "portable"

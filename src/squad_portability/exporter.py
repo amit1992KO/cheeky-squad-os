@@ -15,20 +15,20 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from cheeky_squad_portability.contracts import (
+from squad_portability.contracts import (
     Destination,
     Provider,
     Roster,
     SquadManifest,
 )
-from cheeky_squad_portability.json_io import canonical_json_bytes, pretty_json, sha256_bytes
-from cheeky_squad_portability.migration import load_roster
-from cheeky_squad_portability.namespace import (
+from squad_portability.json_io import canonical_json_bytes, pretty_json, sha256_bytes
+from squad_portability.migration import load_roster
+from squad_portability.namespace import (
     provider_namespace,
     provider_role_id,
 )
-from cheeky_squad_portability.plan import ExportPlan, build_export_plan
-from cheeky_squad_portability.receipt import (
+from squad_portability.plan import ExportPlan, build_export_plan
+from squad_portability.receipt import (
     ExportReceipt,
     ReceiptError,
     ReceiptFile,
@@ -42,7 +42,7 @@ FaultHook = Callable[[str, str], None]
 _PLACEHOLDERS = (
     re.compile(r"\{\{[^{}]+\}\}"),
     re.compile(r"@@[A-Z0-9_]+@@"),
-    re.compile(r"__CHEEKY_[A-Z0-9_]+__"),
+    re.compile(r"__SQUAD_[A-Z0-9_]+__"),
     re.compile(r"TODO:\s*replace", re.IGNORECASE),
 )
 _TEXT_SUFFIXES = {
@@ -642,9 +642,7 @@ def _validate_text(path: str, content: bytes, *, plugin: bool, namespace: str) -
     )
     if not authored_template and any(pattern.search(text) for pattern in _PLACEHOLDERS):
         raise ExportError(f"unresolved placeholder in generated artifact: {path}")
-    imports_generator = (
-        "import cheeky_squad_portability" in text or "from cheeky_squad_portability" in text
-    )
+    imports_generator = "import squad_portability" in text or "from squad_portability" in text
     if plugin and PurePosixPath(path).suffix.lower() in {".py", ".sh"} and imports_generator:
         raise ExportError(f"plugin runtime depends on the generator package: {path}")
     try:

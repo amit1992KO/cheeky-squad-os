@@ -1,6 +1,6 @@
 # Compatibility and security
 
-cheeky-squad-os treats Claude Code and Codex as first-class outputs without pretending
+Squad OS treats Claude Code and Codex as first-class outputs without pretending
 their runtimes have identical control surfaces.
 
 ## Enforcement labels

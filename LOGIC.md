@@ -1,4 +1,4 @@
-# cheeky-squad-os — Logic, Schemas & Flow
+# Squad OS — Logic, Schemas & Flow
 
 A visual companion to [`ARCHITECTURE.md`](ARCHITECTURE.md). This document shows
 **what the plugin does, as diagrams**: the component map, the end-to-end
@@ -95,7 +95,7 @@ project, and how those pieces talk. Portable compilation is shown separately abo
 
 ```mermaid
 flowchart TB
-    subgraph PLUGIN["📦 cheeky-squad-os (ships)"]
+    subgraph PLUGIN["📦 Squad OS (ships)"]
         direction TB
         subgraph SKILLS["skills/ (9)"]
             ONB["squad-onboard<br/><i>entry point</i>"]

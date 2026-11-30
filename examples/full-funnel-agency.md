@@ -1,6 +1,6 @@
 # Worked example — a full-funnel marketing agency squad (Multi-use)
 
-A walkthrough of using **cheeky-squad-os** to build a five-seat marketing agency for a
+A walkthrough of using **Squad OS** to build a five-seat marketing agency for a
 direct-to-consumer brand. This is the flagship example for two behaviors that landed
 together: the **5-seat cap** (hard rule #16) and **skill onboarding** (`squad-role`'s Q8).
 
@@ -55,15 +55,15 @@ real or a reporting artifact — the ad platforms and the store disagree by a ma
 large enough to make every meeting an argument about numbers.
 
 Dana runs the agency engagement. Three weeks in, she has a channel plan, a creative
-backlog, and no way to hold them together. She installs `cheeky-squad-os` in the client
+backlog, and no way to hold them together. She installs `squad-os` in the client
 working directory (`/Users/dana/work/kettleworks`) and opens Claude Code.
 
 ---
 
-## 2. Onboarding (`/cheeky-squad-os:squad-onboard`)
+## 2. Onboarding (`/squad-os:squad-onboard`)
 
 ```text
-User: /cheeky-squad-os:squad-onboard
+User: /squad-os:squad-onboard
 
 squad-onboard: Do you have a goal?
 
@@ -298,7 +298,7 @@ scope-boundary sections, which explicitly disclaim each other's checkpoints.
 
 ---
 
-## 5. Role generation (`/cheeky-squad-os:squad-role`, one seat at a time)
+## 5. Role generation (`/squad-os:squad-role`, one seat at a time)
 
 Five invocations. **Q8 is shown in full for two of them** — `performance-media-buyer`
 (section 5.2) and `lifecycle-organic-marketer` (section 5.5) — and summarized for the
@@ -335,7 +335,7 @@ looks identical to a thorough one that found nothing, and the execution-gap chec
 ### 5.2 `performance-media-buyer` — Q8 in full
 
 ```text
-User: /cheeky-squad-os:squad-role
+User: /squad-os:squad-role
 
 squad-role: Preflight: goal found, roster has 1 active role. Under
 the 5-seat cap, proceeding.
@@ -642,7 +642,7 @@ keeps an audit from becoming the incident. Three skills, all auto-approved, reco
 ### 5.5 `lifecycle-organic-marketer` — Q8 in full
 
 ```text
-User: /cheeky-squad-os:squad-role
+User: /squad-os:squad-role
 
 squad-role: Preflight: goal found, roster has 4 active roles. One seat
 left under the cap.
@@ -931,14 +931,14 @@ command is in [`full-funnel-agency/README.md`](full-funnel-agency/README.md).
 
 ---
 
-## 7. Spawn (`/cheeky-squad-os:squad-spawn`, Multi-use path)
+## 7. Spawn (`/squad-os:squad-spawn`, Multi-use path)
 
 Multi-use dispatches the five roles as Agent Teams teammates — shared task list, direct
 messaging, one Claude session each. What matters for this example is one section of the
 spawn prompt. Here is the `creative-strategist`'s, excerpted:
 
 ```text
-You are the creative-strategist role on a cheeky-squad-os squad.
+You are the creative-strategist role on a Squad OS squad.
 
 # Squad goal (binding north-star)
 <full contents of .squad/goal.md — pasted verbatim, including the
