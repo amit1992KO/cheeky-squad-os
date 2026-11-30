@@ -26,8 +26,9 @@ The export path is a compiler followed by a guarded filesystem transaction:
 ```mermaid
 flowchart LR
   INPUT["manifest v2 + roster v2<br/>or legacy roster"] --> CONTRACT["neutral contracts<br/>pure migration"]
-  CONTRACT --> CLAUDE["Claude adapter"]
-  CONTRACT --> CODEX["Codex adapter"]
+  CONTRACT --> REGISTRY["adapter registry"]
+  REGISTRY --> CLAUDE["Claude adapter"]
+  REGISTRY --> CODEX["Codex adapter"]
   CLAUDE --> PLAN["content-addressed plan"]
   CODEX --> PLAN
   PLAN --> APPLY["confirmed atomic apply"]
@@ -41,8 +42,15 @@ flowchart LR
 | Layer | Owns | Must not own |
 | --- | --- | --- |
 | Neutral contracts | squad identity, cadence, destination, role purpose/description, ownership, capabilities, reasoning, environment shape | Claude Markdown, Codex TOML, filesystem targets |
-| Provider adapters | native role IDs, provider fields, model/tool/sandbox mapping, standalone package layout | destination selection, confirmation, writes |
-| Export engine | path boundaries, complete plans, target state, receipts, rollback, validation, uninstall | role authoring or provider syntax |
+| Provider adapters | native role IDs, provider fields, model/tool/sandbox mapping, where their output sits under a target (`.claude/agents/`, `.codex/agents/`, `.agents/skills/`, plugin package layout), the paths they may own, provider artifact validation, activation notes | destination or target-root selection, confirmation, writes |
+| Adapter registry | which adapter compiles each provider; fails closed on a provider with no adapter or a destination its adapter does not support | provider syntax, target state |
+| Export engine | path boundaries, complete plans, target state, receipts and the ownership rule derived from adapter layouts, rollback, validation, uninstall | role authoring, provider syntax, or branching on a provider's identity |
+
+Every adapter satisfies one `ProviderAdapter` Protocol (`adapters/base.py`) and has one
+entry in `adapters/registry.py`, so a new provider is one adapter module plus one
+registry entry and no engine edit. A receipt may claim a path only when the engine's
+own layout or a registered adapter's declared layout owns it, for every destination.
+See [ADR 0004](docs/adr/0004-provider-adapter-registry.md).
 
 This division promotes the central audit conclusion into an invariant: one shared
 contract, provider-owned syntax. A portability bug should not be fixed by leaking a
@@ -845,6 +853,7 @@ Hooks provide **mechanical enforcement** — markdown rules in skills are aspira
 
 **Behavior:**
 - If `.squad/goal.md` exists: read it, return it in `hookSpecificOutput.additionalContext` so the goal is injected into the session's working context automatically.
+- The hook keeps what it injects under 9,500 bytes, because Claude Code replaces any session-start context over 10,000 characters with a file path and a 2,000-character preview. It measures bytes because the limit's unit is not documented and no other unit can come out larger. The goal goes first and whole; the partner model takes what is left and is cut at a line break, or is named and left out, with a line saying which file to read. A goal that is itself too long is cut the same way and tells the reader to open `.squad/goal.md` before acting. A file written as one line too long to fit is cut between characters, so its start is still injected.
 - If `.squad/goal.md` does not exist: return a one-line notice — *"no squad goal set — run /squad-os:squad-onboard"* — also via `additionalContext`.
 - Always exit 0 (never block session start).
 

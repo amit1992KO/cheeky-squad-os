@@ -28,7 +28,7 @@ their runtimes have identical control surfaces.
 | Shared lifecycle hooks | Runtime-owner only | Runtime-owner only | Unsupported as an equivalent file-scope auto-approval gate | Unsupported as an equivalent file-scope auto-approval gate |
 | Standalone vendored package | Supported | Supported | Supported through plugin skills/prompts | Supported |
 | Squad vocabulary (hard rule #17) | Unsupported: snapshots carry no `.squad/ontology.md` and bake no vocabulary section | Unsupported, same | Unsupported, same | Unsupported, same |
-| Receipt-based removal | Mechanically enforced by exporter; a project or user receipt is untrusted input and may claim only paths namespaced for its squad | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
+| Receipt-based removal | Mechanically enforced by exporter; every receipt is untrusted input and may claim only paths an export of its squad to that destination can produce | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
 
 The important negative claim is explicit: Codex v1 has no registered file-scope
 auto-approval hook. `file_ownership` coordinates roles and is included in developer instructions, but

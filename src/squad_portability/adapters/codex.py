@@ -1,16 +1,30 @@
 """Deterministic Codex compiler for portable squad snapshots.
 
-The adapter only renders bytes. Destination-specific code decides whether those
-bytes belong under a project's ``.codex``/``.agents`` directories or the
-equivalent user directories.
+The compile functions only render provider-relative bytes. ``CodexAdapter`` mounts
+them under ``.codex/agents/`` and ``.agents/skills/`` of the selected project or
+home, and declares every path a Codex export may own.
 """
 
 from __future__ import annotations
 
 import json
+import tomllib
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from squad_portability.adapters.base import (
+    AgentCompiler,
+    PluginCompiler,
+    active_roles,
+    agent_prefix,
+    canonical_roster,
+    json_string,
+    mount_into,
+    require_compiler,
+    runtime_path,
+    validate_package_manifest,
+)
 from squad_portability.contracts import (
     Capability,
     CodexOverride,
@@ -22,9 +36,9 @@ from squad_portability.contracts import (
     Roster,
     SquadManifest,
 )
-from squad_portability.errors import ContractError
+from squad_portability.errors import ContractError, ExportError
 from squad_portability.json_io import pretty_json
-from squad_portability.migration import load_roster
+from squad_portability.layout import ArtifactLayout, OwnedRoot, snapshot_prefix
 from squad_portability.namespace import (
     provider_dispatch_skill_id,
     provider_namespace,
@@ -41,6 +55,8 @@ _MUTATING_CAPABILITIES = frozenset(
         Capability.SHELL_EXECUTE.value,
     }
 )
+_MARKETPLACE = ".agents/plugins/marketplace.json"
+_PACKAGE_MANIFEST = ".codex-plugin/plugin.json"
 _PROFILE_EFFORT = {
     ReasoningProfile.FAST: ReasoningEffort.LOW,
     ReasoningProfile.BALANCED: ReasoningEffort.MEDIUM,
@@ -61,7 +77,7 @@ def compile_codex_agents(manifest: SquadManifest, roster: Roster | object) -> di
     canonical = _canonical_roster(manifest, roster)
     return {
         f"agents/{codex_role_id(manifest, role)}.toml": _agent_toml(manifest, role)
-        for role in _active_roles(canonical)
+        for role in active_roles(canonical)
     }
 
 
@@ -73,7 +89,7 @@ def compile_codex_skills(manifest: SquadManifest, roster: Roster | object) -> di
         f"skills/{provider_role_skill_id(manifest.squad.id, role.id)}/SKILL.md": (
             _role_skill(manifest, role)
         )
-        for role in _active_roles(canonical)
+        for role in active_roles(canonical)
     }
 
 
@@ -91,7 +107,7 @@ def compile_codex_plugin(
     """
 
     canonical = _canonical_roster(manifest, roster)
-    roles = _active_roles(canonical)
+    roles = active_roles(canonical)
     plugin_name = provider_namespace(manifest.squad.id)
     mutating = any(_is_mutating(role) for role in roles)
     source_description = manifest.squad.description or (
@@ -139,7 +155,7 @@ def compile_codex_plugin(
     if "LICENSE" not in runtime_files:
         raise ContractError("a self-contained Codex plugin requires LICENSE in runtime_files")
     plugin_files: dict[str, bytes] = {
-        ".codex-plugin/plugin.json": pretty_json(plugin_manifest).encode("utf-8"),
+        _PACKAGE_MANIFEST: pretty_json(plugin_manifest).encode("utf-8"),
         "LICENSE": runtime_files["LICENSE"],
         f"skills/{provider_dispatch_skill_id(manifest.squad.id)}/SKILL.md": (
             _dispatch_skill(manifest, roles)
@@ -153,7 +169,7 @@ def compile_codex_plugin(
         }
     )
     for path, content in sorted(runtime_files.items()):
-        _validate_runtime_path(path)
+        runtime_path(path)
         if is_private_runtime_path(PurePosixPath(path)):
             raise ContractError(f"runtime file path {path!r} is private or live state")
         if not isinstance(content, bytes):
@@ -162,11 +178,11 @@ def compile_codex_plugin(
             continue
         plugin_files[f"runtime/{path}"] = content
     output: dict[str, bytes] = {
-        ".agents/plugins/marketplace.json": pretty_json(marketplace).encode("utf-8"),
+        _MARKETPLACE: pretty_json(marketplace).encode("utf-8"),
         **plugin_files,
     }
     output.update(
-        {f"plugins/{plugin_name}/{path}": content for path, content in plugin_files.items()}
+        {f"{_package_root(plugin_name)}{path}": content for path, content in plugin_files.items()}
     )
     return dict(sorted(output.items()))
 
@@ -174,14 +190,7 @@ def compile_codex_plugin(
 def _canonical_roster(manifest: SquadManifest, roster: Roster | object) -> Roster:
     if Provider.CODEX not in manifest.providers:
         raise ContractError("manifest.providers must select codex for Codex compilation")
-    canonical = roster if isinstance(roster, Roster) else load_roster(roster)
-    if manifest.execution_mode is not canonical.execution_mode:
-        raise ContractError("manifest and roster execution modes must match")
-    return canonical
-
-
-def _active_roles(roster: Roster) -> tuple[Role, ...]:
-    return tuple(sorted((role for role in roster.roles if role.active), key=lambda role: role.id))
+    return canonical_roster(manifest, roster)
 
 
 def _is_mutating(role: Role) -> bool:
@@ -220,21 +229,17 @@ def _reasoning_effort(role: Role) -> ReasoningEffort:
 def _agent_toml(manifest: SquadManifest, role: Role) -> bytes:
     override = _codex_override(role)
     lines = [
-        f"name = {_toml_string(codex_role_id(manifest, role))}",
-        f"description = {_toml_string(role.description)}",
-        f"developer_instructions = {_toml_string(_developer_instructions(manifest, role))}",
+        f"name = {json_string(codex_role_id(manifest, role))}",
+        f"description = {json_string(role.description)}",
+        f"developer_instructions = {json_string(_developer_instructions(manifest, role))}",
     ]
     if override is not None and override.model is not None:
-        lines.append(f"model = {_toml_string(override.model)}")
+        lines.append(f"model = {json_string(override.model)}")
     effort = _reasoning_effort(role)
     if effort is not ReasoningEffort.INHERIT:
-        lines.append(f"model_reasoning_effort = {_toml_string(effort.value)}")
-    lines.append(f"sandbox_mode = {_toml_string(_sandbox_mode(role))}")
+        lines.append(f"model_reasoning_effort = {json_string(effort.value)}")
+    lines.append(f"sandbox_mode = {json_string(_sandbox_mode(role))}")
     return ("\n".join(lines) + "\n").encode("utf-8")
-
-
-def _toml_string(value: str) -> str:
-    return json.dumps(value, ensure_ascii=False)
 
 
 def _developer_instructions(manifest: SquadManifest, role: Role) -> str:
@@ -312,7 +317,7 @@ def _role_skill(manifest: SquadManifest, role: Role) -> bytes:
     body = (
         "---\n"
         f"name: {role_id}\n"
-        f"description: {_yaml_string(_skill_description(role.description))}\n"
+        f"description: {json_string(_skill_description(role.description))}\n"
         "---\n\n"
         f"# {role_id}\n\n"
         "Apply the following packaged role instructions to the current task.\n\n"
@@ -328,7 +333,7 @@ def _dispatch_skill(manifest: SquadManifest, roles: tuple[Role, ...]) -> bytes:
         "---",
         f"name: {skill_name}",
         "description: "
-        + _yaml_string(_skill_description(f"Dispatch the packaged {manifest.squad.name} squad")),
+        + json_string(_skill_description(f"Dispatch the packaged {manifest.squad.name} squad")),
         "---",
         "",
         f"# Dispatch {manifest.squad.name}",
@@ -354,10 +359,6 @@ def _dispatch_skill(manifest: SquadManifest, roles: tuple[Role, ...]) -> bytes:
     return ("\n".join(sections) + "\n").encode("utf-8")
 
 
-def _yaml_string(value: str) -> str:
-    return json.dumps(value, ensure_ascii=False)
-
-
 def _bounded_text(value: str, limit: int) -> str:
     if len(value) <= limit:
         return value
@@ -369,12 +370,10 @@ def _skill_description(value: str) -> str:
 
 
 def _snapshot_prefix(manifest: SquadManifest) -> str:
-    namespace = provider_namespace(manifest.squad.id)
-    if manifest.destination is Destination.PROJECT:
-        return f".squad/exports/{namespace}"
+    prefix = snapshot_prefix(manifest.destination, provider_namespace(manifest.squad.id))
     if manifest.destination is Destination.USER:
-        return f"${{HOME}}/.squad/squads/{namespace}"
-    return ".squad"
+        return f"${{HOME}}/{prefix}"
+    return prefix
 
 
 def _role_context_instructions(manifest: SquadManifest, role: Role) -> list[str]:
@@ -411,15 +410,156 @@ def _dispatch_context_instructions(manifest: SquadManifest) -> list[str]:
     ]
 
 
-def _validate_runtime_path(path: str) -> None:
-    candidate = PurePosixPath(path)
-    if (
-        not path
-        or "\\" in path
-        or candidate.is_absolute()
-        or path != candidate.as_posix()
-        or any(part in {"", ".", ".."} for part in candidate.parts)
-    ):
-        raise ContractError(
-            f"runtime file path {path!r} must be a normalized relative path without traversal"
+# Codex discovers custom agents in .codex/agents/ and skills in .agents/skills/,
+# under a project or under the user's home.
+_AGENT_MOUNTS = {"agents/": ".codex/agents/", "skills/": ".agents/skills/"}
+
+
+@dataclass(frozen=True)
+class CodexAdapter:
+    """Codex: namespaced TOML agents and role skills, or a standalone Codex plugin."""
+
+    agents: AgentCompiler | None = compile_codex_agents
+    skills: AgentCompiler | None = compile_codex_skills
+    plugin: PluginCompiler | None = compile_codex_plugin
+
+    @property
+    def provider(self) -> Provider:
+        return Provider.CODEX
+
+    def supports(self, destination: Destination) -> bool:
+        if destination is Destination.PLUGIN:
+            return self.plugin is not None
+        if destination in {Destination.PROJECT, Destination.USER}:
+            return self.agents is not None
+        return False
+
+    def compile(
+        self,
+        manifest: SquadManifest,
+        roster: Roster,
+        runtime_files: Mapping[str, bytes],
+    ) -> Mapping[str, bytes]:
+        destination = manifest.destination
+        if destination is Destination.PLUGIN:
+            plugin = require_compiler(self.plugin, self.provider, destination)
+            return plugin(manifest, roster, runtime_files)
+        agents = require_compiler(
+            self.agents if self.supports(destination) else None, self.provider, destination
         )
+        rendered: dict[str, bytes] = {}
+        mount_into(rendered, self.provider, agents(manifest, roster), _AGENT_MOUNTS)
+        if self.skills is not None:
+            mount_into(rendered, self.provider, self.skills(manifest, roster), _AGENT_MOUNTS)
+        return rendered
+
+    def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
+        if destination in {Destination.PROJECT, Destination.USER}:
+            return ArtifactLayout(
+                roots=(
+                    OwnedRoot(_AGENT_MOUNTS["agents/"], (agent_prefix(namespace),)),
+                    OwnedRoot(_AGENT_MOUNTS["skills/"], _skill_prefixes(namespace)),
+                )
+            )
+        if destination is Destination.PLUGIN:
+            # The package sits at the plugin root and again under the local
+            # marketplace's plugins/<namespace>/, beside the marketplace file.
+            return (
+                ArtifactLayout(files=frozenset({_MARKETPLACE}))
+                | _package_layout("", namespace)
+                | _package_layout(_package_root(namespace), namespace)
+            )
+        return ArtifactLayout()
+
+    def validate(self, manifest: SquadManifest, files: Mapping[str, bytes]) -> None:
+        namespace = provider_namespace(manifest.squad.id)
+        paths = sorted(files)
+        if manifest.destination is Destination.PLUGIN:
+            required = _PACKAGE_MANIFEST
+            if required not in files:
+                raise ExportError(f"Codex plugin output is missing {required}")
+            validate_package_manifest(required, files[required], manifest.export_version, namespace)
+            marketplace_path = _MARKETPLACE
+            nested_manifest = f"{_package_root(namespace)}{_PACKAGE_MANIFEST}"
+            if marketplace_path not in files or nested_manifest not in files:
+                raise ExportError("Codex plugin output is missing its local marketplace wrapper")
+            _validate_marketplace(
+                files[marketplace_path], namespace=namespace, nested_manifest=nested_manifest
+            )
+            validate_package_manifest(
+                nested_manifest, files[nested_manifest], manifest.export_version, namespace
+            )
+        elif manifest.destination is not Destination.SESSION and not any(
+            path.startswith(".codex/agents/") and path.endswith(".toml") for path in paths
+        ):
+            raise ExportError("Codex agent output must include a namespaced TOML agent")
+        for path in paths:
+            if path.startswith(".codex/agents/") and path.endswith(".toml"):
+                _validate_agent(path, files[path], namespace)
+
+    def activation_notes(self, manifest: SquadManifest) -> str:
+        namespace = provider_namespace(manifest.squad.id)
+        return (
+            "\n## Codex\n\nFrom this generated directory, register its local marketplace, "
+            "then install the namespaced plugin explicitly:\n\n"
+            "```sh\n"
+            'codex plugin marketplace add "$(pwd -P)"\n'
+            f"codex plugin add {namespace}@{namespace}\n"
+            "```\n\n"
+            "Packaged custom roles are dispatched from the vendored prompts because plugin "
+            "custom-agent discovery is not assumed.\n"
+        )
+
+
+def _package_root(namespace: str) -> str:
+    return f"plugins/{namespace}/"
+
+
+def _package_layout(prefix: str, namespace: str) -> ArtifactLayout:
+    """Every path one copy of the Codex package may hold below ``prefix``."""
+
+    return ArtifactLayout(
+        files=frozenset({f"{prefix}{_PACKAGE_MANIFEST}", f"{prefix}LICENSE"}),
+        roots=(
+            OwnedRoot(f"{prefix}skills/", _skill_prefixes(namespace)),
+            OwnedRoot(f"{prefix}roles/", (agent_prefix(namespace),)),
+            OwnedRoot(f"{prefix}runtime/"),
+        ),
+    )
+
+
+def _skill_prefixes(namespace: str) -> tuple[str, ...]:
+    # A skill directory needs its kind marker, not just "<namespace>-": a squad
+    # whose ID extends this one ("acme-two" beside "acme") has a namespace that
+    # starts with "<namespace>-" too.
+    return (f"{namespace}-role-", f"{namespace}-squad-dispatch/")
+
+
+def _validate_marketplace(content: bytes, *, namespace: str, nested_manifest: str) -> None:
+    value = json.loads(content)
+    if not isinstance(value, dict) or value.get("name") != namespace:
+        raise ExportError("Codex marketplace name does not match the squad namespace")
+    plugins = value.get("plugins")
+    if not isinstance(plugins, list) or len(plugins) != 1 or not isinstance(plugins[0], dict):
+        raise ExportError("Codex marketplace must contain exactly one generated plugin")
+    entry = plugins[0]
+    source = entry.get("source")
+    expected_root = str(PurePosixPath(nested_manifest).parents[1])
+    expected_path = f"./{expected_root}"
+    if (
+        entry.get("name") != namespace
+        or not isinstance(source, dict)
+        or source.get("source") != "local"
+        or source.get("path") != expected_path
+    ):
+        raise ExportError("Codex marketplace source does not match the generated plugin")
+
+
+def _validate_agent(path: str, content: bytes, namespace: str) -> None:
+    value = tomllib.loads(content.decode("utf-8"))
+    for field in ("name", "description", "developer_instructions"):
+        if not isinstance(value.get(field), str) or not value[field]:
+            raise ExportError(f"Codex agent TOML is missing {field}: {path}")
+    expected = PurePosixPath(path).stem
+    if value["name"] != expected or not expected.startswith(agent_prefix(namespace)):
+        raise ExportError(f"Codex agent name does not match its namespaced path: {path}")

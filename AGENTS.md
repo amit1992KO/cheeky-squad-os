@@ -11,10 +11,15 @@ The exporter has three architectural layers:
 
 - `contracts.py`, `migration.py`, and `plan.py` own provider-neutral schemas,
   deterministic legacy migration, and content-addressed plans.
-- `adapters/claude.py` and `adapters/codex.py` own provider syntax. Adapters render
-  bytes and never choose a filesystem destination.
-- the export engine owns target boundaries, receipts, atomic application,
-  validation, and receipt-based uninstall.
+- `adapters/` owns provider syntax and layout. Each provider is one module whose
+  adapter satisfies the `ProviderAdapter` Protocol in `adapters/base.py` and has one
+  entry in `adapters/registry.py`. An adapter compiles bytes for the destinations it
+  supports, places them relative to the target, and declares every path it may own.
+  It never chooses or touches the target root.
+- the export engine (`exporter.py`) owns target boundaries, receipts, atomic
+  application, validation, and receipt-based uninstall. It asks the registry for each
+  selected provider's adapter and never branches on which provider it is. Receipt
+  ownership is the union of the engine's layout and every registered adapter's.
 
 The existing ten lifecycle skills remain the authoring surface. `export` is a verb
 of `squad-roster`; do not add a provider-specific role-authoring skill.

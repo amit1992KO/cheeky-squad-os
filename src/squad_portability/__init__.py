@@ -12,6 +12,8 @@ if sys.version_info < (3, 11):  # noqa: UP036
         "Install a newer Python and run the same command with it."
     )
 
+from squad_portability.adapters.base import ProviderAdapter
+from squad_portability.adapters.registry import DEFAULT_ADAPTERS
 from squad_portability.contracts import (
     MAX_ACTIVE_ROLES,
     Capability,
@@ -36,6 +38,7 @@ from squad_portability.contracts import (
 )
 from squad_portability.errors import ContractError
 from squad_portability.exporter import (
+    AdapterRegistry,
     ApplyResult,
     ExportError,
     PreparedExport,
@@ -66,7 +69,9 @@ from squad_portability.plan import (
 )
 
 __all__ = [
+    "DEFAULT_ADAPTERS",
     "MAX_ACTIVE_ROLES",
+    "AdapterRegistry",
     "ApplyResult",
     "Capability",
     "ClaudeOverride",
@@ -85,6 +90,7 @@ __all__ = [
     "PreparedExport",
     "PreparedUninstall",
     "Provider",
+    "ProviderAdapter",
     "ProviderCompilers",
     "ProviderOverrides",
     "ReasoningEffort",
