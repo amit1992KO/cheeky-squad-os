@@ -660,7 +660,7 @@ because it shows what the projection does with a belief nobody disputes.
 Nothing writes the word `disputed` anywhere. `world.sh --index`, run as part
 of the Week 3 dispatch preflight, groups every `claims-*.md` file's `live`
 blocks by key and finds the collision on its own — the same shape of
-computation `verify.sh` already uses for `escalations_open` (LOGIC.md §5.4):
+computation `verify.sh` already uses for `escalations_open` (docs/LOGIC.md §5.4):
 state derived from two files neither of which was written *for* this
 purpose.
 
@@ -778,5 +778,5 @@ the projected world index, sees `servicetitan-ai-copilot-is-new` is `live`
 and `confirmed` under `claims-user.md`, and spends its budget on the *new*
 deltas instead. That's the payoff a hand-off can't give you: a hand-off note
 would have been cleared at the start of this run (per the manifest lifecycle,
-ARCHITECTURE.md's `SessionStart` section); the ledger, being committed and
+docs/ARCHITECTURE.md's `SessionStart` section); the ledger, being committed and
 never cleared on dispatch, is still there three weeks later.

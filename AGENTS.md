@@ -75,6 +75,8 @@ Preserve unrelated working-tree changes and never commit credentials or `.env` f
 ## Documentation map
 
 - [README.md](README.md): product contract and quickstart
+- [docs/README.md](docs/README.md): index of every document and decision record; add a
+  new or moved document there
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design and enforcement boundaries
 - [docs/LOGIC.md](docs/LOGIC.md): lifecycle and data-flow diagrams
 - [docs/portability.md](docs/portability.md): export contract and destinations
@@ -84,5 +86,6 @@ Preserve unrelated working-tree changes and never commit credentials or `.env` f
   [docs/providers/codex.md](docs/providers/codex.md),
   [docs/providers/hermes.md](docs/providers/hermes.md) and
   [docs/providers/openclaw.md](docs/providers/openclaw.md): provider-specific activation
-- [docs/research/](docs/research/): primary-source research behind provider formats
+- [docs/research/](docs/research/): primary-source research behind the Hermes Agent and
+  OpenClaw formats
 - [SECURITY.md](SECURITY.md): how to report a vulnerability and what is in scope

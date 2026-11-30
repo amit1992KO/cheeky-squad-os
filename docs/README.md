@@ -25,7 +25,7 @@ Everything below goes deeper.
 
 ## Decisions
 
-Each record states one decision, the alternatives it beat, and what follows from it.
+Each record states one decision and what follows from it.
 
 | Record | Decision |
 | --- | --- |
@@ -41,7 +41,7 @@ Each record states one decision, the alternatives it beat, and what follows from
 | Read | For |
 | --- | --- |
 | [workflows-runtime-reference.md](workflows-runtime-reference.md) | The Claude Code Workflow runtime that `squad-workflow` targets |
-| [research/](research/) | Primary-source research behind the provider formats |
+| [research/](research/) | Primary-source research behind the Hermes Agent and OpenClaw formats |
 | [assets/hero-src/](assets/hero-src/README.md) | How the README hero image is rebuilt |
 
 ## Project

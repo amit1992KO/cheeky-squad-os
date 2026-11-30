@@ -74,7 +74,7 @@ Examples:
 - `src/auth/**, tests/auth/**`
 - `intel/competitors/**`
 
-Accept comma-separated globs. Validate that each is a sensible glob (no leading `/`, no absolute paths, no `..` traversal). If the user gives a too-broad scope (bare `**`, `*`, project root), warn: *"A bare `**` scope widens the PermissionRequest auto-approve surface to Edit/Write anywhere in the project — every in-scope write skips the prompt. Confirm or narrow. Two things it can never reach regardless. First, `.squad/partner.md` (and every other `.squad/` path) — the hook's `.squad/` structural reservation is checked before `file_scope` is ever consulted, so this role could never auto-approve a write to the human's partner model, even with `**`. Second, agent-control files — git and its hook managers (`.git/`, `.husky/`, `.pre-commit-config.yaml`), CI (`.github/`, `.gitlab-ci.yml`, `.circleci/`), harness and editor directories (`.claude/`, `.codex/`, `.agents/`, `.cursor/`, `.vscode/`, `.mcp.json`), and any `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` — which always prompt you, because they decide what the next tool call may do. The exact list is in ARCHITECTURE.md's hooks section."* Over-broad is allowed, but make it a conscious choice.
+Accept comma-separated globs. Validate that each is a sensible glob (no leading `/`, no absolute paths, no `..` traversal). If the user gives a too-broad scope (bare `**`, `*`, project root), warn: *"A bare `**` scope widens the PermissionRequest auto-approve surface to Edit/Write anywhere in the project — every in-scope write skips the prompt. Confirm or narrow. Two things it can never reach regardless. First, `.squad/partner.md` (and every other `.squad/` path) — the hook's `.squad/` structural reservation is checked before `file_scope` is ever consulted, so this role could never auto-approve a write to the human's partner model, even with `**`. Second, agent-control files — git and its hook managers (`.git/`, `.husky/`, `.pre-commit-config.yaml`), CI (`.github/`, `.gitlab-ci.yml`, `.circleci/`), harness and editor directories (`.claude/`, `.codex/`, `.agents/`, `.cursor/`, `.vscode/`, `.mcp.json`), and any `CLAUDE.md`, `AGENTS.md` or `GEMINI.md` — which always prompt you, because they decide what the next tool call may do. The exact list is in docs/ARCHITECTURE.md's hooks section."* Over-broad is allowed, but make it a conscious choice.
 
 Scope-glob semantics the `PermissionRequest` hook enforces (so set expectations accordingly):
 - `prefix/**` — the whole subtree under `prefix` (this is what you want for "owns this directory").
@@ -157,7 +157,7 @@ onboard it, and improve it; always keep attribution.*
    - one line on what gets adapted or improved for this squad
 
    Mirror the research verb's Gate 1 UX (`squad-world`'s research-plan gate,
-   `ARCHITECTURE.md`): accept the whole list in one word (`go`), skip skill onboarding
+   `docs/ARCHITECTURE.md`): accept the whole list in one word (`go`), skip skill onboarding
    for this role entirely in one word (`skip`), or edit — reword an item, drop one, add
    one — in the same reply.
 

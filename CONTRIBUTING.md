@@ -8,7 +8,7 @@ discovery, permissions, and activation honest.
 ```text
 .claude-plugin/              Claude lifecycle plugin and marketplace manifests
 .codex-plugin/               Codex plugin manifest
-skills/                      the ten lifecycle skills, each with its scripts
+skills/                      the ten lifecycle skills and the scripts five of them run
 commands/                    the squad-workflow command
 hooks/                       SessionStart, UserPromptSubmit, PermissionRequest
 templates/                   files a squad is created from
@@ -24,9 +24,9 @@ examples/                    worked squads, one per cadence (index: examples/REA
 .github/                     CI workflow, issue forms, pull request template
 ```
 
-The repository root is the plugin root: Claude Code loads `skills/`, `commands/`,
-`hooks/` and `templates/` from where they are, and the exporter vendors those four
-folders into a package, so they stay at the top level.
+The repository root is the plugin root. Claude Code discovers `skills/`, `commands/`
+and `hooks/` there, skills read `templates/` by path, and the exporter copies from
+those four folders (and `LICENSE`) into a package, so they stay at the top level.
 
 ## Architecture rules
 

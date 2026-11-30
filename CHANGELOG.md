@@ -124,9 +124,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - **The design documents moved into `docs/`, and the repository root holds only what a
   visitor needs first.** `ARCHITECTURE.md` and `LOGIC.md` are now
   `docs/ARCHITECTURE.md` and `docs/LOGIC.md`; links to the old paths no longer resolve.
+  Skills, templates and examples that name either document now name its new path.
   `docs/README.md` and `examples/README.md` index their folders, issue forms and a pull
   request template sit under `.github/`, and two tracked working drafts under `.Codex/`
-  are gone. Nothing the plugin loads or the exporter packages moved.
+  are gone. `tests/doc-links.sh` runs in CI and fails on a relative link to a file the
+  repository does not track, and `docs/assets/social-preview.png` is a share card built
+  from the README hero. No file the plugin loads or the exporter packages moved.
 
 ### Fixed
 

@@ -105,7 +105,7 @@ await browser.close()
 `docs/assets/social-preview.png` is the card GitHub shows when the repository is
 shared: the dark still, scaled to fit 1280 x 640 with a margin, on `#0d1117`. GitHub
 takes it only as an upload (Settings, General, Social preview). Rebuild it after the
-dark still changes:
+dark still changes, with Python and Pillow:
 
 ```python
 from PIL import Image

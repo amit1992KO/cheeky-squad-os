@@ -231,8 +231,8 @@ vulnerability, see [SECURITY.md](SECURITY.md).
 | Read | For |
 | --- | --- |
 | [docs/](docs/README.md) | Index of every document below, plus the decision records |
-| [ARCHITECTURE.md](docs/ARCHITECTURE.md) | The design: hard rules, skills, hooks, data files |
-| [LOGIC.md](docs/LOGIC.md) | Decision flow of each hook and skill, as diagrams |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The design: hard rules, skills, hooks, data files |
+| [docs/LOGIC.md](docs/LOGIC.md) | Decision flow of each hook and skill, as diagrams |
 | [docs/portability.md](docs/portability.md) | Export destinations, plans, receipts |
 | [docs/compatibility-security.md](docs/compatibility-security.md) | What each provider enforces |
 | [docs/providers/claude.md](docs/providers/claude.md), [codex.md](docs/providers/codex.md), [hermes.md](docs/providers/hermes.md), [openclaw.md](docs/providers/openclaw.md) | Activating an exported squad |

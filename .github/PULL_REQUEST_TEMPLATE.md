@@ -9,9 +9,9 @@
 
 ## Merge danger
 
-**Door:** <!-- one-way or two-way -->
+**Door:** <!-- two-way if reverting the merge undoes everything; one-way if it cannot be walked back (a rename, a deleted record, a changed schema ID) -->
 
-**Blast radius:** <!-- one word, then what could be affected -->
+**Blast radius:** <!-- one word for what a mistake here would touch (installs, exports, links, docs), then how -->
 
 ## Checklist
 

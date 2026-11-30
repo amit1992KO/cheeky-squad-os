@@ -138,7 +138,7 @@ world_conflicts: <count>
      record still get a row (Record: no) so the table stays honest about who
      acted without declaring intent — that is process evidence too, not a
      reason to hide the row. Judge the process, not only the artifact
-     (LOGIC.md §5.2). -->
+     (docs/LOGIC.md §5.2). -->
 
 | Role | Record | Status | Confirmed | Reported | Inferred | Assumed | Deliverables declared → delivered |
 | --- | --- | --- | --- | --- | --- | --- | --- |
