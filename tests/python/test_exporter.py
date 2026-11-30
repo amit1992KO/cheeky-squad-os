@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+from squad_portability.adapters import AdapterRegistry, ClaudeAdapter, CodexAdapter
 from squad_portability.cli import run_cli
 from squad_portability.contracts import Destination, Provider, Roster, SquadManifest
 from squad_portability.exporter import (
@@ -814,6 +815,50 @@ def test_provider_and_engine_owned_collisions_fail_safely(tmp_path: Path) -> Non
             roster=roster(),
             target_root=target,
             compilers=ProviderCompilers(claude_plugin=colliding_plugin),
+        )
+
+
+def test_a_selected_provider_without_a_registered_adapter_fails_closed(tmp_path: Path) -> None:
+    target = repository(tmp_path)
+    claude_only = AdapterRegistry((ClaudeAdapter(agents=claude_agents),))
+
+    with pytest.raises(ExportError, match=r"no adapter .*codex.*project"):
+        plan_export(
+            manifest=manifest(Destination.PROJECT),
+            roster=roster(),
+            target_root=target,
+            adapters=claude_only,
+        )
+    assert list(target.iterdir()) == [target / ".git"]
+
+
+def test_an_adapter_asked_for_a_destination_it_cannot_compile_fails_closed(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "plugin"
+    target.mkdir()
+
+    with pytest.raises(ExportError, match=r"claude adapter cannot compile plugin"):
+        plan_export(
+            manifest=manifest(Destination.PLUGIN, (Provider.CLAUDE,)),
+            roster=roster(),
+            target_root=target,
+            compilers=ProviderCompilers(claude_agents=claude_agents),
+        )
+
+
+def test_registry_holds_one_adapter_per_provider_and_one_injection_path(
+    tmp_path: Path, compilers: ProviderCompilers
+) -> None:
+    with pytest.raises(ExportError, match="one adapter per provider"):
+        AdapterRegistry((ClaudeAdapter(), ClaudeAdapter()))
+    with pytest.raises(ExportError, match="not both"):
+        plan_export(
+            manifest=manifest(Destination.PROJECT),
+            roster=roster(),
+            target_root=repository(tmp_path),
+            compilers=compilers,
+            adapters=AdapterRegistry((ClaudeAdapter(), CodexAdapter())),
         )
 
 

@@ -4,11 +4,16 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from squad_portability.adapters.base import (
+    AgentCompiler,
+    PluginCompiler,
     active_roles,
     canonical_roster,
     json_string,
+    mount_into,
+    require_compiler,
     runtime_path,
 )
 from squad_portability.contracts import (
@@ -416,3 +421,44 @@ def compile_claude_plugin(
         raise ContractError(f"runtime artifact collides with generated output: {collisions[0]}")
     artifacts.update(generated)
     return dict(sorted(artifacts.items()))
+
+
+# Claude Code discovers project agents in .claude/agents/ and user agents in
+# ~/.claude/agents/; a project or user export targets that root directly.
+_AGENT_MOUNTS = {"agents/": ".claude/agents/"}
+
+
+@dataclass(frozen=True)
+class ClaudeAdapter:
+    """Claude Code: namespaced Markdown agents, or a standalone Claude plugin."""
+
+    agents: AgentCompiler | None = compile_claude_agents
+    plugin: PluginCompiler | None = compile_claude_plugin
+
+    @property
+    def provider(self) -> Provider:
+        return Provider.CLAUDE
+
+    def supports(self, destination: Destination) -> bool:
+        if destination is Destination.PLUGIN:
+            return self.plugin is not None
+        if destination in {Destination.PROJECT, Destination.USER}:
+            return self.agents is not None
+        return False
+
+    def compile(
+        self,
+        manifest: SquadManifest,
+        roster: Roster,
+        runtime_files: Mapping[str, bytes],
+    ) -> Mapping[str, bytes]:
+        destination = manifest.destination
+        if destination is Destination.PLUGIN:
+            plugin = require_compiler(self.plugin, self.provider, destination)
+            return plugin(manifest, roster, runtime_files)
+        agents = require_compiler(
+            self.agents if self.supports(destination) else None, self.provider, destination
+        )
+        rendered: dict[str, bytes] = {}
+        mount_into(rendered, self.provider, agents(manifest, roster), _AGENT_MOUNTS)
+        return rendered

@@ -1,13 +1,103 @@
-"""Helpers shared by every provider adapter."""
+"""The provider adapter seam and the helpers every adapter shares.
+
+A provider adapter is the only code that knows one agent runtime's syntax and file
+layout. The export engine asks the adapter registered for each selected provider
+what it can compile for a destination and calls it; the engine never branches on a
+provider's identity.
+"""
 
 from __future__ import annotations
 
 import json
+from collections.abc import Callable, Mapping
 from pathlib import PurePosixPath
+from typing import Protocol, TypeVar
 
-from squad_portability.contracts import Role, Roster, SquadManifest
-from squad_portability.errors import ContractError
+from squad_portability.contracts import Destination, Provider, Role, Roster, SquadManifest
+from squad_portability.errors import ContractError, ExportError
+from squad_portability.layout import merge_outputs, relative_path
 from squad_portability.migration import load_roster
+
+AgentCompiler = Callable[[SquadManifest, Roster], Mapping[str, bytes]]
+"""Compile active roles to provider-relative discovery files."""
+
+PluginCompiler = Callable[[SquadManifest, Roster, Mapping[str, bytes]], Mapping[str, bytes]]
+"""Compile a standalone package from roles plus the vendored runtime files."""
+
+_Compiler = TypeVar("_Compiler")
+
+
+class ProviderAdapter(Protocol):
+    """One agent runtime's side of a portable squad export.
+
+    An adapter is pure: it validates inputs and returns bytes keyed by paths relative
+    to the export target. It never chooses or touches the target itself.
+    """
+
+    @property
+    def provider(self) -> Provider:
+        """The provider this adapter serves; its registry key."""
+        ...
+
+    def supports(self, destination: Destination) -> bool:
+        """Whether this adapter can compile artifacts for ``destination``."""
+        ...
+
+    def compile(
+        self,
+        manifest: SquadManifest,
+        roster: Roster,
+        runtime_files: Mapping[str, bytes],
+    ) -> Mapping[str, bytes]:
+        """Return target-relative artifacts for ``manifest.destination``.
+
+        ``runtime_files`` is the vendored runtime a standalone package may carry;
+        destinations that install discovery files ignore it.
+        """
+        ...
+
+
+def require_compiler(
+    compiler: _Compiler | None, provider: Provider, destination: Destination
+) -> _Compiler:
+    """Return ``compiler``, or fail closed when this adapter has none for ``destination``."""
+
+    if compiler is None:
+        raise ExportError(
+            f"the {provider.value} adapter cannot compile {destination.value} exports"
+        )
+    return compiler
+
+
+def mount_outputs(
+    provider: Provider, rendered: Mapping[str, bytes], mounts: Mapping[str, str]
+) -> dict[str, bytes]:
+    """Move provider-relative output under the target roots its ``mounts`` name.
+
+    Each mount maps a provider-relative directory prefix (``agents/``) to the
+    target-relative directory that runtime discovers it from (``.claude/agents/``).
+    A path under no mount fails closed.
+    """
+
+    mounted: dict[str, bytes] = {}
+    for path, content in rendered.items():
+        relative = relative_path(path, "provider-relative agent path")
+        source = next((prefix for prefix in mounts if relative.startswith(prefix)), None)
+        if source is None:
+            raise ExportError(f"unexpected {provider.value} project/user compiler path: {relative}")
+        mounted[mounts[source] + relative.removeprefix(source)] = content
+    return mounted
+
+
+def mount_into(
+    target: dict[str, bytes],
+    provider: Provider,
+    rendered: Mapping[str, bytes],
+    mounts: Mapping[str, str],
+) -> None:
+    """Mount one compiler's output and merge it into ``target``, failing on a conflict."""
+
+    merge_outputs(target, mount_outputs(provider, rendered, mounts))
 
 
 def canonical_roster(manifest: SquadManifest, roster: Roster | object) -> Roster:

@@ -8,12 +8,17 @@ equivalent user directories.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
 from squad_portability.adapters.base import (
+    AgentCompiler,
+    PluginCompiler,
     active_roles,
     canonical_roster,
     json_string,
+    mount_into,
+    require_compiler,
     runtime_path,
 )
 from squad_portability.contracts import (
@@ -397,3 +402,47 @@ def _dispatch_context_instructions(manifest: SquadManifest) -> list[str]:
         "status. Never substitute live `.squad/goal.md` or role-goal files for the "
         "vendored snapshot.",
     ]
+
+
+# Codex discovers custom agents in .codex/agents/ and skills in .agents/skills/,
+# under a project or under the user's home.
+_AGENT_MOUNTS = {"agents/": ".codex/agents/", "skills/": ".agents/skills/"}
+
+
+@dataclass(frozen=True)
+class CodexAdapter:
+    """Codex: namespaced TOML agents and role skills, or a standalone Codex plugin."""
+
+    agents: AgentCompiler | None = compile_codex_agents
+    skills: AgentCompiler | None = compile_codex_skills
+    plugin: PluginCompiler | None = compile_codex_plugin
+
+    @property
+    def provider(self) -> Provider:
+        return Provider.CODEX
+
+    def supports(self, destination: Destination) -> bool:
+        if destination is Destination.PLUGIN:
+            return self.plugin is not None
+        if destination in {Destination.PROJECT, Destination.USER}:
+            return self.agents is not None
+        return False
+
+    def compile(
+        self,
+        manifest: SquadManifest,
+        roster: Roster,
+        runtime_files: Mapping[str, bytes],
+    ) -> Mapping[str, bytes]:
+        destination = manifest.destination
+        if destination is Destination.PLUGIN:
+            plugin = require_compiler(self.plugin, self.provider, destination)
+            return plugin(manifest, roster, runtime_files)
+        agents = require_compiler(
+            self.agents if self.supports(destination) else None, self.provider, destination
+        )
+        rendered: dict[str, bytes] = {}
+        mount_into(rendered, self.provider, agents(manifest, roster), _AGENT_MOUNTS)
+        if self.skills is not None:
+            mount_into(rendered, self.provider, self.skills(manifest, roster), _AGENT_MOUNTS)
+        return rendered

@@ -15,26 +15,30 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from squad_portability.adapters.registry import (
+    DEFAULT_ADAPTERS,
+    AdapterRegistry,
+    ProviderCompilers,
+)
 from squad_portability.contracts import (
     Destination,
     Provider,
     Roster,
     SquadManifest,
 )
+from squad_portability.errors import ExportError
 from squad_portability.json_io import canonical_json_bytes, pretty_json, sha256_bytes
-from squad_portability.layout import provider_role_map, snapshot_prefix
+from squad_portability.layout import (
+    merge_outputs,
+    provider_role_map,
+    relative_path,
+    snapshot_prefix,
+)
 from squad_portability.migration import load_roster
 from squad_portability.namespace import provider_namespace
 from squad_portability.plan import ExportPlan, build_export_plan
-from squad_portability.receipt import (
-    ExportReceipt,
-    ReceiptError,
-    ReceiptFile,
-    normalize_relative_path,
-)
+from squad_portability.receipt import ExportReceipt, ReceiptError, ReceiptFile
 
-Compiler = Callable[[SquadManifest, Roster], Mapping[str, bytes]]
-PluginCompiler = Callable[[SquadManifest, Roster, Mapping[str, bytes]], Mapping[str, bytes]]
 FaultHook = Callable[[str, str], None]
 
 _PLACEHOLDERS = (
@@ -92,21 +96,6 @@ SOFTWARE.
 """
 
 
-class ExportError(RuntimeError):
-    """An export cannot be planned, applied, validated, or removed safely."""
-
-
-@dataclass(frozen=True)
-class ProviderCompilers:
-    """Provider renderers injected at the portability boundary."""
-
-    claude_agents: Compiler | None = None
-    claude_plugin: PluginCompiler | None = None
-    codex_agents: Compiler | None = None
-    codex_skills: Compiler | None = None
-    codex_plugin: PluginCompiler | None = None
-
-
 @dataclass(frozen=True)
 class PreparedWrite:
     path: str
@@ -114,7 +103,7 @@ class PreparedWrite:
     executable: bool = False
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "path", _relative(self.path, "write path"))
+        object.__setattr__(self, "path", relative_path(self.path, "write path"))
         if not isinstance(self.content, bytes):
             raise ExportError("prepared write content must be bytes")
 
@@ -126,7 +115,7 @@ class PathState:
     sha256: str | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "path", _relative(self.path, "state path"))
+        object.__setattr__(self, "path", relative_path(self.path, "state path"))
         if self.kind not in {"missing", "file"}:
             raise ExportError("path state kind must be missing or file")
         if (self.kind == "file") != (self.sha256 is not None):
@@ -202,13 +191,6 @@ def squad_namespace(squad_id: str) -> str:
     return provider_namespace(squad_id)
 
 
-def _relative(value: str, label: str) -> str:
-    try:
-        return normalize_relative_path(value, label=label)
-    except ReceiptError as error:
-        raise ExportError(str(error)) from error
-
-
 def _private_path(path: str) -> bool:
     parts = PurePosixPath(path).parts
     name = parts[-1]
@@ -221,7 +203,7 @@ def _private_path(path: str) -> bool:
 
 
 def _validate_path_set(paths: Iterable[str]) -> tuple[str, ...]:
-    normalized = tuple(sorted(_relative(path, "output path") for path in paths))
+    normalized = tuple(sorted(relative_path(path, "output path") for path in paths))
     if len(normalized) != len(set(normalized)):
         raise ExportError("output paths must not contain duplicates")
     for index, path in enumerate(normalized):
@@ -233,44 +215,12 @@ def _validate_path_set(paths: Iterable[str]) -> tuple[str, ...]:
     return normalized
 
 
-def _merge_outputs(target: dict[str, bytes], rendered: Mapping[str, bytes]) -> None:
-    if not isinstance(rendered, Mapping):
-        raise ExportError("provider compiler output must be a path-to-bytes mapping")
-    for raw_path, content in rendered.items():
-        if not isinstance(raw_path, str) or not isinstance(content, bytes):
-            raise ExportError("provider compiler output must map string paths to bytes")
-        path = _relative(raw_path, "compiler output path")
-        if path in target:
-            if target[path] == content:
-                continue
-            raise ExportError(f"multiple generated artifacts collide at {path}")
-        target[path] = content
-
-
 def _add_engine_output(target: dict[str, bytes], path: str, content: bytes) -> None:
     if path in target:
         if target[path] == content:
             return
         raise ExportError(f"provider output collides with engine-owned artifact at {path}")
     target[path] = content
-
-
-def _mount_agent_outputs(
-    target: dict[str, bytes], provider: Provider, rendered: Mapping[str, bytes]
-) -> None:
-    mounted: dict[str, bytes] = {}
-    for path, content in rendered.items():
-        relative = _relative(path, "provider-relative agent path")
-        if provider is Provider.CLAUDE and relative.startswith("agents/"):
-            destination = f".claude/{relative}"
-        elif provider is Provider.CODEX and relative.startswith("agents/"):
-            destination = f".codex/{relative}"
-        elif provider is Provider.CODEX and relative.startswith("skills/"):
-            destination = f".agents/{relative}"
-        else:
-            raise ExportError(f"unexpected {provider.value} project/user compiler path: {relative}")
-        mounted[destination] = content
-    _merge_outputs(target, mounted)
 
 
 def _json_bytes(value: object) -> bytes:
@@ -342,7 +292,7 @@ def _portable_roster_dict(roster: Roster) -> dict[str, object]:
 
 
 def _context_source_path(value: str, *, role_id: str | None) -> str:
-    path = _relative(value, "context source path")
+    path = relative_path(value, "context source path")
     expected = ".squad/goal.md" if role_id is None else f".squad/role-goal-{role_id}.md"
     if path != expected or _private_path(path):
         raise ExportError(f"context source must be the canonical authored file: {expected}")
@@ -560,8 +510,8 @@ def _reject_symlink_components(path: Path) -> None:
             raise ExportError(f"symlink path components are not allowed: {current}")
 
 
-def _capture_state(root: Path, relative_path: str) -> PathState:
-    path = _relative(relative_path, "filesystem path")
+def _capture_state(root: Path, target_path: str) -> PathState:
+    path = relative_path(target_path, "filesystem path")
     candidate = root.joinpath(*PurePosixPath(path).parts)
     _reject_symlink_components(candidate)
     try:
@@ -719,7 +669,7 @@ def _validate_artifacts(
         role_map = f"{snapshot_prefix(destination, namespace)}/provider-role-map.json"
         if role_map not in files:
             raise ExportError("installed output is missing its provider role map")
-        _validateprovider_role_map(files[role_map], manifest, roster, namespace)
+        _validate_provider_role_map(files[role_map], manifest, roster, namespace)
 
     if destination is Destination.PLUGIN:
         required_common = {
@@ -767,7 +717,7 @@ def _validate_codex_marketplace(content: bytes, *, namespace: str, nested_manife
         raise ExportError("Codex marketplace source does not match the generated plugin")
 
 
-def _validateprovider_role_map(
+def _validate_provider_role_map(
     content: bytes, manifest: SquadManifest, roster: Roster, namespace: str
 ) -> None:
     value = json.loads(content)
@@ -866,7 +816,7 @@ def _mount_context(
 def _render_desired_files(
     manifest: SquadManifest,
     roster: Roster,
-    compilers: ProviderCompilers,
+    registry: AdapterRegistry,
     vendored_files: Mapping[str, bytes],
     license_bytes: bytes,
     context: ContextSnapshot,
@@ -880,26 +830,8 @@ def _render_desired_files(
         raise ExportError("vendored LICENSE conflicts with the selected export license")
     plugin_runtime.setdefault("LICENSE", license_bytes)
     for provider in sorted(manifest.providers, key=lambda item: item.value):
-        if manifest.destination is Destination.PLUGIN:
-            plugin_compiler = (
-                compilers.claude_plugin if provider is Provider.CLAUDE else compilers.codex_plugin
-            )
-            if plugin_compiler is None:
-                raise ExportError(f"no {provider.value} plugin compiler was provided")
-            _merge_outputs(rendered, plugin_compiler(manifest, portable_roster, plugin_runtime))
-            continue
-        agent_compiler = (
-            compilers.claude_agents if provider is Provider.CLAUDE else compilers.codex_agents
-        )
-        if agent_compiler is None:
-            raise ExportError(f"no {provider.value} agent compiler was provided")
-        _mount_agent_outputs(rendered, provider, agent_compiler(manifest, portable_roster))
-        if provider is Provider.CODEX and compilers.codex_skills is not None:
-            _mount_agent_outputs(
-                rendered,
-                provider,
-                compilers.codex_skills(manifest, portable_roster),
-            )
+        adapter = registry.adapter_for(provider, manifest.destination)
+        merge_outputs(rendered, adapter.compile(manifest, portable_roster, plugin_runtime))
 
     manifest_bytes = _json_bytes(manifest.to_dict())
     roster_bytes = _json_bytes(_portable_roster_dict(roster))
@@ -918,7 +850,7 @@ def _render_desired_files(
         }.items():
             _add_engine_output(rendered, path, content)
         for path, content in sorted(vendored_files.items()):
-            runtime_path = _relative(path, "vendored runtime path")
+            runtime_path = relative_path(path, "vendored runtime path")
             shared_path = (
                 runtime_path
                 if runtime_path.startswith("shared/")
@@ -926,7 +858,7 @@ def _render_desired_files(
             )
             _add_engine_output(rendered, shared_path, content)
     else:
-        _merge_outputs(rendered, vendored_files)
+        merge_outputs(rendered, vendored_files)
     if receipt_path in rendered:
         raise ExportError("provider output cannot replace the engine-owned export receipt")
     _validate_artifacts(manifest, roster, manifest.destination, rendered, namespace)
@@ -974,11 +906,22 @@ def _validate_receipt_source(
         raise ExportError("export receipt source hash does not match its owned file ledger")
 
 
+def _registry(
+    compilers: ProviderCompilers | None, adapters: AdapterRegistry | None
+) -> AdapterRegistry:
+    if compilers is not None and adapters is not None:
+        raise ExportError("pass provider adapters or compatibility compilers, not both")
+    if compilers is not None:
+        return compilers.registry()
+    return DEFAULT_ADAPTERS if adapters is None else adapters
+
+
 def plan_export(
     *,
     manifest: SquadManifest,
     roster: Roster,
     compilers: ProviderCompilers | None = None,
+    adapters: AdapterRegistry | None = None,
     target_root: Path | None = None,
     home: Path | None = None,
     source_root: Path | None = None,
@@ -986,12 +929,17 @@ def plan_export(
     executable_paths: Iterable[str] = (),
     license_bytes: bytes = _MIT_LICENSE,
 ) -> PreparedExport:
-    """Validate inputs and return the exact, deterministic write/delete preview."""
+    """Validate inputs and return the exact, deterministic write/delete preview.
+
+    Each selected provider is compiled by its adapter in ``adapters`` (by default
+    every registered adapter). ``compilers`` is the compatibility way to replace the
+    Claude and Codex compile functions; pass one or the other, not both.
+    """
 
     if manifest.execution_mode is not roster.execution_mode:
         raise ExportError("manifest and roster execution modes must match")
     root = _target_path(manifest.destination, target_root, home)
-    selected_compilers = ProviderCompilers() if compilers is None else compilers
+    registry = _registry(compilers, adapters)
     vendored = {} if vendored_files is None else dict(vendored_files)
     context = _context_snapshot(roster, source_root)
 
@@ -1016,9 +964,9 @@ def plan_export(
     assert root is not None
     _reject_abandoned_transactions(root)
     desired, _, _, receipt_path = _render_desired_files(
-        manifest, roster, selected_compilers, vendored, license_bytes, context
+        manifest, roster, registry, vendored, license_bytes, context
     )
-    requested_executables = {_relative(path, "executable path") for path in executable_paths}
+    requested_executables = {relative_path(path, "executable path") for path in executable_paths}
     executable: set[str] = set()
     for requested in requested_executables:
         matches = {path for path in desired if path == requested or path.endswith(f"/{requested}")}

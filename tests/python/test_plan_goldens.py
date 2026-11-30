@@ -160,6 +160,19 @@ def test_fresh_export_plan_matches_its_golden(
     assert actual == expected
 
 
+@pytest.mark.parametrize(
+    ("selection", "destination"),
+    COMBINATIONS,
+    ids=[f"{selection}-{destination.value}" for selection, destination in COMBINATIONS],
+)
+def test_default_adapter_registry_plans_the_same_golden(
+    tmp_path: Path, selection: str, destination: Destination
+) -> None:
+    expected = json.loads(golden_path(selection, destination).read_text(encoding="utf-8"))
+
+    assert plan_summary(selection, destination, tmp_path) == expected
+
+
 def test_every_combination_has_a_golden_and_no_golden_is_orphaned() -> None:
     expected = {golden_path(selection, destination).name for selection, destination in COMBINATIONS}
 
