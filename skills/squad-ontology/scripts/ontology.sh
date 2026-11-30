@@ -390,7 +390,10 @@ fi
 # --- Mode: --check <file>... ------------------------------------------------------
 #
 # Reports, never edits. One drift line per avoided word per line of a file,
-# in the order the words first appear on that line; then a summary. Matching
+# in the order the words first appear on that line; then a summary. One
+# occurrence is one word: where avoided words overlap ("first purchase" and
+# "purchase"), the leftmost wins, then the longest, and a word inside an
+# occurrence already counted is not counted again. Matching
 # is case-insensitive (ASCII letters only, under LC_ALL=C) on whole words or
 # phrases: the characters on either side must not be a letter, digit or
 # underscore, and runs of spaces or tabs count as one space. A phrase broken
@@ -431,27 +434,43 @@ if [ "$MODE" = "check" ]; then
         }
       }
       function wordch(c) { return c ~ /[a-z0-9_]/ }
+      # The first whole-word occurrence of needle i at or after column from.
+      function find(i, from,    rest, p, at, before, after) {
+        rest = substr(l, from)
+        while ((p = index(rest, needle[i])) > 0) {
+          at = from + p - 1
+          before = (at > 1) ? substr(l, at - 1, 1) : ""
+          after = substr(l, at + length(needle[i]), 1)
+          if (!wordch(before) && !wordch(after)) return at
+          from = at + 1; rest = substr(l, from)
+        }
+        return 0
+      }
+      # Left to right: at each step the leftmost occurrence wins, the longest
+      # avoided word when several start there, and it claims its span; an
+      # occurrence that overlaps a claimed span is not an occurrence. A word
+      # is reported at its first unclaimed occurrence on the line only.
       {
         l = tolower($0); gsub(/[ \t]+/, " ", l)
-        m = 0
-        for (i = 1; i <= n; i++) {
-          rest = l; off = 0; first = 0
-          while ((p = index(rest, needle[i])) > 0) {
-            at = off + p
-            before = (at > 1) ? substr(l, at - 1, 1) : ""
-            after = substr(l, at + length(needle[i]), 1)
-            if (!wordch(before) && !wordch(after)) { first = at; break }
-            off = at; rest = substr(l, at + 1)
+        left = 0
+        for (i = 1; i <= n; i++) { nxt[i] = find(i, 1); done[i] = 0; if (nxt[i]) left++ }
+        while (left > 0) {
+          best = 0
+          for (i = 1; i <= n; i++)
+            if (nxt[i] && (!best || nxt[i] < nxt[best] ||
+                (nxt[i] == nxt[best] && length(needle[i]) > length(needle[best])))) best = i
+          if (!best) break
+          if (!done[best]) {
+            done[best] = 1
+            printf "%s\037%s\037%d\n", word[best], use[best], NR
           }
-          if (first) { m++; pos[m] = first; hit[m] = i }
+          end = nxt[best] + length(needle[best])
+          left = 0
+          for (i = 1; i <= n; i++) {
+            if (nxt[i] && nxt[i] < end) nxt[i] = find(i, end)
+            if (nxt[i] && !done[i]) left++
+          }
         }
-        for (a = 2; a <= m; a++)
-          for (b = a; b > 1 && pos[b - 1] > pos[b]; b--) {
-            t = pos[b]; pos[b] = pos[b - 1]; pos[b - 1] = t
-            t = hit[b]; hit[b] = hit[b - 1]; hit[b - 1] = t
-          }
-        for (a = 1; a <= m; a++)
-          printf "%s\037%s\037%d\n", word[hit[a]], use[hit[a]], NR
       }
     ' < "$f" | jq -nRc --arg file "$f" '
       inputs | split("\u001f") | {drift:.[0], use:.[1], file:$file, line:(.[2] | tonumber)}' >> "$OUT"

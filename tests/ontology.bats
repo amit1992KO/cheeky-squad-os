@@ -596,3 +596,13 @@ Source: goal
     "definition":"Spend in the window,  then more text.","avoid":["old word","other word"],
     "relates":[],"source":"goal","status":"live"}'
 }
+
+@test "--check reports an occurrence once, as the longest avoided word at that position" {
+  write_ontology "$(term first-time-order 'First-time order' event 'A first paid order.' 'Avoid: first purchase')
+$(term paid-order 'Paid order' event 'Any paid order.' 'Avoid: purchase')"
+  printf '%s\n' 'Our first purchase rate' 'A purchase, then a first purchase' \
+    'first purchase, first purchase, purchase' 'first purchase first purchase' > "$PROJECT_DIR/n.md"
+  run_onto --check n.md
+  [ "$(lines_of drift | jq -c '[.drift, .line]' | jq -sc .)" = '[["first purchase",1],["purchase",2],["first purchase",2],["first purchase",3],["purchase",3],["first purchase",4]]' ]
+  printf '%s\n' "$output" | tail -n 1 | jq -e '.drift == 6'
+}
