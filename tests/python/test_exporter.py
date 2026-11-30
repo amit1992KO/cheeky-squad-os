@@ -791,6 +791,87 @@ def test_real_plugin_receipt_validates_and_uninstalls_cleanly(
     assert not any(path.is_file() for path in target.rglob("*"))
 
 
+@dataclass(frozen=True)
+class CodexWithoutRootManifest:
+    """The Codex adapter as it compiled plugins before the root plugin.json."""
+
+    inner: CodexAdapter = field(default_factory=CodexAdapter)
+
+    @property
+    def provider(self) -> Provider:
+        return self.inner.provider
+
+    def supports(self, destination: Destination) -> bool:
+        return self.inner.supports(destination)
+
+    def compile(
+        self, manifest: SquadManifest, roster: Roster, runtime_files: Mapping[str, bytes]
+    ) -> Mapping[str, bytes]:
+        compiled = self.inner.compile(manifest, roster, runtime_files)
+        return {
+            path: content
+            for path, content in compiled.items()
+            if not (path == "plugin.json" or path.endswith("/plugin.json"))
+            or "/.codex-plugin/" in f"/{path}"
+        }
+
+    def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
+        return self.inner.layout(destination, namespace)
+
+    def validate(self, manifest: SquadManifest, files: Mapping[str, bytes]) -> None:
+        self.inner.validate(manifest, files)
+
+    def activation_notes(self, manifest: SquadManifest) -> str:
+        return self.inner.activation_notes(manifest)
+
+
+def test_a_codex_plugin_exported_before_the_root_manifest_stays_maintainable(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "portable-plugin"
+    target.mkdir()
+    unused_home = tmp_path / "unused-home"
+    runtime = {"LICENSE": b"MIT\n"}
+    arguments = {
+        "manifest": manifest(Destination.PLUGIN, (Provider.CODEX,)),
+        "roster": roster(),
+        "target_root": target,
+        "home": unused_home,
+        "vendored_files": runtime,
+        "license_bytes": runtime["LICENSE"],
+    }
+    older = plan_export(
+        **arguments, adapters=AdapterRegistry((ClaudeAdapter(), CodexWithoutRootManifest()))
+    )
+    assert not any(
+        item.path.endswith("plugin.json") and ".codex-plugin" not in item.path
+        for item in older.writes
+    )
+    apply_export(older, confirmed_plan_id=older.plan.plan_id)
+    squad_id = older.plan.manifest.squad.id
+    namespace = squad_namespace(squad_id)
+
+    validate_installed_export(
+        target_root=target, destination=Destination.PLUGIN, squad_id=squad_id, home=unused_home
+    )
+    reexport = plan_export(**arguments)
+    written = {item.path for item in reexport.writes}
+    assert {"plugin.json", f"plugins/{namespace}/plugin.json"} <= written
+    assert reexport.plan.deletes == ()
+    apply_export(reexport, confirmed_plan_id=reexport.plan.plan_id)
+    validate_installed_export(
+        target_root=target, destination=Destination.PLUGIN, squad_id=squad_id, home=unused_home
+    )
+
+    uninstall = plan_uninstall_export(
+        target_root=target, destination=Destination.PLUGIN, squad_id=squad_id, home=unused_home
+    )
+    result = apply_uninstall_export(uninstall, confirmed_plan_id=uninstall.plan.plan_id)
+
+    assert result.preserved_modified == ()
+    assert not any(path.is_file() for path in target.rglob("*"))
+
+
 def test_receipt_cannot_claim_a_squad_whose_namespace_extends_its_own(
     tmp_path: Path, compilers: ProviderCompilers
 ) -> None:
@@ -850,6 +931,131 @@ def test_receipt_cannot_claim_a_provider_root_no_export_writes(
             squad_id=prepared.plan.manifest.squad.id,
         )
     assert (target / claimed).is_file()
+
+
+@pytest.mark.parametrize(
+    "providers",
+    [(Provider.CLAUDE,), (Provider.CODEX,), (Provider.CLAUDE, Provider.CODEX)],
+    ids=["claude", "codex", "claude-codex"],
+)
+def test_vendored_skills_and_templates_may_carry_author_placeholders(
+    tmp_path: Path, providers: tuple[Provider, ...]
+) -> None:
+    # Lifecycle skills and templates are copied verbatim from the caller's runtime,
+    # so a placeholder in them is content, wherever each provider vendors them.
+    runtime = {
+        "LICENSE": b"MIT\n",
+        "skills/squad-role/SKILL.md": b"---\nname: squad-role\n---\n\nFill {{role_id}}.\n",
+        "templates/role-plan.md": b"# Plan for {{role_id}}\n",
+        **{
+            f"hooks/{name}.sh": b"#!/bin/sh\n"
+            for name in ("session-start", "user-prompt-submit", "permission-request")
+        },
+    }
+    target = tmp_path / "portable-plugin"
+    target.mkdir()
+
+    prepared = plan_export(
+        manifest=manifest(Destination.PLUGIN, providers),
+        roster=roster(),
+        target_root=target,
+        home=tmp_path / "unused-home",
+        vendored_files=runtime,
+        license_bytes=runtime["LICENSE"],
+    )
+
+    vendored = [item.path for item in prepared.writes if b"{{role_id}}" in item.content]
+    assert "shared/runtime/templates/role-plan.md" in vendored
+    if Provider.CLAUDE in providers:
+        assert "templates/role-plan.md" in vendored
+    if Provider.CODEX in providers:
+        assert "runtime/skills/squad-role/SKILL.md" in vendored
+
+
+@dataclass(frozen=True)
+class VendoringCodex:
+    """A Codex adapter that also vendors files under a directory of its own."""
+
+    extra: Mapping[str, bytes]
+    authored: tuple[str, ...]
+    owned: tuple[OwnedRoot, ...] = (OwnedRoot("vendor/"),)
+    inner: CodexAdapter = field(default_factory=CodexAdapter)
+    provider: Provider = Provider.CODEX
+
+    def supports(self, destination: Destination) -> bool:
+        return self.inner.supports(destination)
+
+    def compile(
+        self, squad: SquadManifest, squad_roster: Roster, runtime_files: Mapping[str, bytes]
+    ) -> dict[str, bytes]:
+        return {**self.inner.compile(squad, squad_roster, runtime_files), **self.extra}
+
+    def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
+        return self.inner.layout(destination, namespace) | ArtifactLayout(
+            roots=self.owned, authored=self.authored
+        )
+
+    def validate(self, squad: SquadManifest, files: Mapping[str, bytes]) -> None:
+        self.inner.validate(squad, files)
+
+    def activation_notes(self, squad: SquadManifest) -> str:
+        return self.inner.activation_notes(squad)
+
+
+def _plan_with(tmp_path: Path, adapter: VendoringCodex) -> None:
+    target = tmp_path / "portable-plugin"
+    target.mkdir(exist_ok=True)
+    plan_export(
+        manifest=manifest(Destination.PLUGIN, (Provider.CODEX,)),
+        roster=roster(),
+        target_root=target,
+        home=tmp_path / "unused-home",
+        vendored_files={"LICENSE": b"MIT\n"},
+        license_bytes=b"MIT\n",
+        adapters=AdapterRegistry((ClaudeAdapter(), adapter)),
+    )
+
+
+def test_an_adapter_layout_names_its_authored_directories(tmp_path: Path) -> None:
+    # Which files are vendored verbatim is part of an adapter's layout, not a path
+    # rule in the engine: a directory the layout marks authored may hold author
+    # placeholders, and the same text anywhere else is unfinished generation.
+    placeholder = b"# {{role_id}}\n"
+    _plan_with(
+        tmp_path,
+        VendoringCodex(
+            extra={"vendor/skills/x/SKILL.md": placeholder}, authored=("vendor/skills/",)
+        ),
+    )
+
+    with pytest.raises(ExportError, match=r"unresolved placeholder.*vendor/notes\.md"):
+        _plan_with(
+            tmp_path,
+            VendoringCodex(extra={"vendor/notes.md": placeholder}, authored=("vendor/skills/",)),
+        )
+
+
+def test_an_authored_directory_never_widens_ownership(tmp_path: Path) -> None:
+    adapter = VendoringCodex(
+        extra={"vendor/skills/x/SKILL.md": b"# skill\n"}, authored=("vendor/",), owned=()
+    )
+
+    with pytest.raises(ExportError, match=r"not namespaced.*vendor/skills/x/SKILL\.md"):
+        _plan_with(tmp_path, adapter)
+    assert not ArtifactLayout(authored=("vendor/",)).owns("vendor/skills/x/SKILL.md")
+
+
+def test_a_namespaced_root_inside_an_authored_directory_stays_generated() -> None:
+    # A dual-provider plugin vendors Claude lifecycle skills under skills/, where
+    # Codex also writes this squad's generated skills; those are never authored.
+    layout = ArtifactLayout(
+        roots=(OwnedRoot("skills/"), OwnedRoot("skills/", ("acme-role-",))),
+        authored=("skills/",),
+    )
+
+    assert layout.is_authored("skills/squad-role/SKILL.md")
+    assert not layout.is_authored("skills/acme-role-reader/SKILL.md")
+    assert not layout.is_authored("agents/acme--reader.md")
 
 
 def test_validate_detects_hash_tampering_and_placeholders(

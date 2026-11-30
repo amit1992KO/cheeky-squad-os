@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import os
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
@@ -132,6 +133,9 @@ def test_agents_load_vendored_context_from_destination_anchors_outside_cwd(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
 ) -> None:
+    # Claude Code substitutes ${CLAUDE_PLUGIN_ROOT} in plugin agent content, and
+    # documents no substitution in a project or user agent. Those agents carry a
+    # path the reader can resolve: project-relative, or under "~".
     unrelated = tmp_path / "unrelated-working-directory"
     project_root = tmp_path / "selected-project"
     fake_home = tmp_path / "fresh-home"
@@ -139,7 +143,6 @@ def test_agents_load_vendored_context_from_destination_anchors_outside_cwd(
     for root in (unrelated, project_root, fake_home, plugin_root):
         root.mkdir()
     monkeypatch.chdir(unrelated)
-    monkeypatch.setenv("CLAUDE_PROJECT_DIR", str(project_root))
     monkeypatch.setenv("HOME", str(fake_home))
     monkeypatch.setenv("CLAUDE_PLUGIN_ROOT", str(plugin_root))
 
@@ -147,22 +150,27 @@ def test_agents_load_vendored_context_from_destination_anchors_outside_cwd(
     cases = (
         (
             Destination.PROJECT,
-            f"${{CLAUDE_PROJECT_DIR}}/.squad/exports/{namespace}",
+            f".squad/exports/{namespace}",
+            project_root / f".squad/exports/{namespace}",
             compile_claude_agents,
         ),
         (
             Destination.USER,
-            f"${{HOME}}/.squad/squads/{namespace}",
+            f"~/.squad/squads/{namespace}",
+            fake_home / f".squad/squads/{namespace}",
             compile_claude_agents,
         ),
-        (Destination.PLUGIN, "${CLAUDE_PLUGIN_ROOT}/.squad", compile_claude_plugin),
+        (
+            Destination.PLUGIN,
+            "${CLAUDE_PLUGIN_ROOT}/.squad",
+            plugin_root / ".squad",
+            compile_claude_plugin,
+        ),
     )
-    for destination, anchor, compiler in cases:
-        context_root = Path(os.path.expandvars(anchor)) / "context"
+    for destination, written, resolved, compiler in cases:
+        context_root = resolved / "context"
         (context_root / "roles").mkdir(parents=True)
         (context_root / "index.json").write_text("{}\n", encoding="utf-8")
-        (context_root / "squad-goal.md").write_text("squad goal\n", encoding="utf-8")
-        (context_root / "roles/evidence-reader.md").write_text("reader goal\n", encoding="utf-8")
         destination_manifest = replace(manifest, destination=destination)
         if compiler is compile_claude_plugin:
             artifacts = compiler(destination_manifest, roster, runtime_files)
@@ -170,12 +178,23 @@ def test_agents_load_vendored_context_from_destination_anchors_outside_cwd(
             artifacts = compiler(destination_manifest, roster)
         reader = artifacts[f"agents/{READER_ID}.md"].decode()
 
-        assert f"{anchor}/context/index.json" in reader
+        assert f"- Context index: `{written}/context/index.json`" in reader
         assert str(unrelated) not in reader
         assert "Require exactly one `role_goals` entry" in reader
         assert "stop before working" in reader
         assert "Never fall back to live `.squad/goal.md`" in reader
-        assert (Path(os.path.expandvars(anchor)) / "context/index.json").is_file()
+        if destination is Destination.PLUGIN:
+            expanded = os.path.expandvars(written)
+        elif destination is Destination.USER:
+            assert "`~` is your home directory" in reader
+            expanded = os.path.expanduser(written)
+        else:
+            assert "relative to the project root" in reader
+            assert "`.claude/agents/`" in reader
+            expanded = str(project_root / written)
+        assert "${HOME}" not in reader
+        assert "${CLAUDE_PROJECT_DIR}" not in reader
+        assert (Path(expanded) / "context/index.json").is_file()
 
 
 def test_inactive_roles_are_not_discoverable(manifest: SquadManifest, roster: Roster) -> None:
@@ -247,6 +266,50 @@ def test_non_owner_emits_no_claude_hooks(
     assert "hooks" not in plugin
     assert not any(path.startswith("hooks/") for path in artifacts)
     assert "registers no lifecycle hooks" in artifacts["README.md"].decode()
+
+
+@pytest.mark.parametrize("substitution", ["inline", "environment"])
+def test_generated_hook_commands_run_from_a_plugin_root_containing_a_space(
+    manifest: SquadManifest, roster: Roster, tmp_path: Path, substitution: str
+) -> None:
+    # Claude Code substitutes ${CLAUDE_PLUGIN_ROOT} inline in a hook command and
+    # also exports it to the hook process; either way the shell must see the
+    # plugin root as one word.
+    runtime = {
+        "LICENSE": b"MIT fixture license\n",
+        **{
+            f"hooks/{name}.sh": f"#!/bin/sh\necho ran-{name}\n".encode()
+            for name in ("session-start", "user-prompt-submit", "permission-request")
+        },
+    }
+    plugin_root = tmp_path / "Application Support" / "squad plugin"
+    for path, content in compile_claude_plugin(manifest, roster, runtime).items():
+        target = plugin_root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(content)
+        if path.endswith(".sh"):
+            target.chmod(0o755)
+    hooks = json.loads((plugin_root / ".claude-plugin/plugin.json").read_text())["hooks"]
+    commands = [
+        hook["command"]
+        for entries in hooks.values()
+        for entry in entries
+        for hook in entry["hooks"]
+    ]
+    assert len(commands) == 3
+
+    for command in commands:
+        if substitution == "inline":
+            command = command.replace("${CLAUDE_PLUGIN_ROOT}", str(plugin_root))
+        result = subprocess.run(
+            ["/bin/sh", "-c", command],
+            env={"PATH": os.environ["PATH"], "CLAUDE_PLUGIN_ROOT": str(plugin_root)},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0, (command, result.stderr)
+        assert result.stdout.startswith("ran-")
 
 
 def test_claude_owner_requires_complete_runtime_hooks(

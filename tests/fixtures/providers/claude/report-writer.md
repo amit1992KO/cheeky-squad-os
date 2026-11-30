@@ -1,6 +1,6 @@
 ---
 name: "acme-dportability-hdemo--report-writer"
-description: "Write the verified final report"
+description: "Write the verified final report. Use when the Portability demo squad's work needs its report-writer role."
 tools: ["Read","Write","Edit","Bash"]
 model: "opus"
 effort: "high"
@@ -19,12 +19,14 @@ Write the verified final report
 
 ## Required vendored context
 
-Resolve the snapshot root from the provider anchor shown below, independently
-of the current working directory. Do not replace the anchor with the current
-repository or another live squad directory.
+Claude Code documents no variable substitution in this file. The paths below
+are relative to the project root: the directory whose `.claude/agents/`
+folder holds this agent file (`git rev-parse --show-toplevel` run inside the
+project prints it). Resolve them from that root, not from the current working
+directory, and do not replace them with another live squad directory.
 
-- Snapshot root: `${CLAUDE_PROJECT_DIR}/.squad/exports/acme-dportability-hdemo`
-- Context index: `${CLAUDE_PROJECT_DIR}/.squad/exports/acme-dportability-hdemo/context/index.json`
+- Snapshot root: `.squad/exports/acme-dportability-hdemo`
+- Context index: `.squad/exports/acme-dportability-hdemo/context/index.json`
 
 Before doing any role work, read and validate the context index. Require
 `schema_version: 1`, require `squad_goal.status` to be `included`, and require

@@ -1,6 +1,6 @@
 ---
 name: acme-dportability-hdemo-squad-dispatch
-description: "Dispatch the packaged Portability demo squad"
+description: "Dispatch the 2 packaged roles of the Portability demo squad (evidence-reader, report-writer). Canonical dual-provider fixture. Use when a task calls for the Portability demo squad."
 ---
 
 # Dispatch Portability demo
@@ -27,8 +27,8 @@ Prompt-bake the squad goal and this role goal verbatim into the task context. If
 Requested capabilities: filesystem.glob, filesystem.read, filesystem.search.
 File ownership is an instructional coordination boundary in Codex v1; it is not mechanically enforced.
 Work only within these instructed paths: reports/evidence/**.
-This role is read-only and may run concurrently with other read-only roles.
-Capabilities and ownership remain subject to the active Codex sandbox and tool policy.
+This role is read-only and may run concurrently with other read-only roles. It is read-only by instruction: nothing in this role's files narrows the sandbox Codex runs it under.
+Capabilities and ownership remain subject to the sandbox and approval policy of the Codex session running this role (a subagent inherits its parent's), which nothing in this role's files can narrow.
 
 ## acme-dportability-hdemo--report-writer (mutating, sequential)
 
@@ -50,4 +50,4 @@ Onboarded skills for this role:
 - citation-formatter (knowledge): .squad/skills/report-writer/citation-formatter/SKILL.md — Format citations consistently in the final report (source: https://github.com/anthropics/skills)
 - docx-export-cli (execution): .squad/skills/report-writer/docx-export-cli/SKILL.md — Operate the export CLI to convert the markdown report to signed-off DOCX (source: https://github.com/addyosmani/agent-skills)
 This role mutates the workspace. Dispatch it sequentially; do not run it concurrently with another mutating squad role.
-Capabilities and ownership remain subject to the active Codex sandbox and tool policy.
+Capabilities and ownership remain subject to the sandbox and approval policy of the Codex session running this role (a subagent inherits its parent's), which nothing in this role's files can narrow.

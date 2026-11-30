@@ -31,8 +31,10 @@ from squad_portability.adapters.role_prompts import (
     developer_instructions,
     dispatch_skill,
     is_mutating,
+    role_description,
     role_prompt,
     role_skill,
+    squad_dispatch_description,
 )
 from squad_portability.contracts import (
     CodexOverride,
@@ -55,9 +57,42 @@ from squad_portability.namespace import (
 )
 from squad_portability.runtime import is_private_runtime_path
 
-_RUNTIME = RuntimeDialect(label="Codex v1", policy="the active Codex sandbox and tool policy")
+# A Codex subagent inherits the parent turn's sandbox and approval settings, and
+# sandbox_mode or approval_policy in a custom agent file does not override them
+# (https://learn.chatgpt.com/docs/agent-configuration/subagents). Role text names
+# that parent policy and never a per-role sandbox.
+_RUNTIME = RuntimeDialect(
+    label="Codex v1",
+    policy=(
+        "the sandbox and approval policy of the Codex session running this role "
+        "(a subagent inherits its parent's), which nothing in this role's files can narrow"
+    ),
+    read_only_note=(
+        "It is read-only by instruction: nothing in this role's files narrows the "
+        "sandbox Codex runs it under."
+    ),
+    # Codex documents no variable substitution in agent instructions or skill text,
+    # so a user-destination path is written under "~" with a note to expand it.
+    home="~",
+    home_note=(
+        "Here ~ is your home directory ($HOME); nothing substitutes it in this text, "
+        "so expand it to an absolute path before reading."
+    ),
+)
 _MARKETPLACE = ".agents/plugins/marketplace.json"
+# Codex reads plugin.json at the plugin root as the portable entry point and keeps
+# .codex-plugin/plugin.json as a compatibility fallback for builds that predate it
+# (https://developers.openai.com/codex/plugins/build). The package carries both with
+# the same settings. Claude Code reads only .claude-plugin/plugin.json, so a root
+# plugin.json beside it in a dual-provider package is inert there.
+_PORTABLE_MANIFEST = "plugin.json"
+_PORTABLE_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 _PACKAGE_MANIFEST = ".codex-plugin/plugin.json"
+# Vendored Claude lifecycle hook scripts. Codex loads plugin hooks only from
+# hooks/hooks.json or a manifest "hooks" entry, and this package registers neither,
+# so the scripts would never run here; only a Claude package that registers them
+# carries them.
+_UNUSED_RUNTIME = ("hooks/",)
 _PROFILE_EFFORT = {
     ReasoningProfile.FAST: ReasoningEffort.LOW,
     ReasoningProfile.BALANCED: ReasoningEffort.MEDIUM,
@@ -155,7 +190,18 @@ def compile_codex_plugin(
     }
     if "LICENSE" not in runtime_files:
         raise ContractError("a self-contained Codex plugin requires LICENSE in runtime_files")
+    portable_manifest = {
+        "$schema": _PORTABLE_SCHEMA,
+        "author": plugin_manifest["author"],
+        "description": description,
+        "extensions": {"com.openai": {"interface": plugin_manifest["interface"]}},
+        "keywords": plugin_manifest["keywords"],
+        "license": plugin_manifest["license"],
+        "name": plugin_name,
+        "version": manifest.export_version,
+    }
     plugin_files: dict[str, bytes] = {
+        _PORTABLE_MANIFEST: pretty_json(portable_manifest).encode("utf-8"),
         _PACKAGE_MANIFEST: pretty_json(plugin_manifest).encode("utf-8"),
         "LICENSE": runtime_files["LICENSE"],
         f"skills/{provider_dispatch_skill_id(manifest.squad.id)}/SKILL.md": (
@@ -175,7 +221,7 @@ def compile_codex_plugin(
             raise ContractError(f"runtime file path {path!r} is private or live state")
         if not isinstance(content, bytes):
             raise ContractError(f"runtime_files[{path!r}] must be bytes")
-        if path == "LICENSE":
+        if path == "LICENSE" or path.startswith(_UNUSED_RUNTIME):
             continue
         plugin_files[f"runtime/{path}"] = content
     output: dict[str, bytes] = {
@@ -200,18 +246,25 @@ def _codex_override(role: Role) -> CodexOverride | None:
     return role.provider_overrides.codex
 
 
-def _sandbox_mode(role: Role) -> str:
+def _check_sandbox_override(role: Role) -> None:
+    """Reject a ``sandbox_mode`` override that contradicts the role's capabilities.
+
+    The override is kept readable so existing rosters still load, but it compiles to
+    nothing: a Codex custom agent inherits the parent session's sandbox, and a
+    ``sandbox_mode`` key in its file does not override it.
+    """
+
     override = _codex_override(role)
     requested = None if override is None else override.sandbox_mode
+    if requested is None:
+        return
     if is_mutating(role):
-        if requested is not None and requested != "workspace-write":
+        if requested != "workspace-write":
             raise ContractError(
                 f"mutating role {role.id!r} must use Codex sandbox_mode workspace-write"
             )
-        return "workspace-write"
-    if requested is not None and requested != "read-only":
+    elif requested != "read-only":
         raise ContractError(f"read-only role {role.id!r} must use Codex sandbox_mode read-only")
-    return "read-only"
 
 
 def _reasoning_effort(role: Role) -> ReasoningEffort:
@@ -224,10 +277,11 @@ def _reasoning_effort(role: Role) -> ReasoningEffort:
 
 
 def _agent_toml(manifest: SquadManifest, role: Role) -> bytes:
+    _check_sandbox_override(role)
     override = _codex_override(role)
     lines = [
         f"name = {json_string(codex_role_id(manifest, role))}",
-        f"description = {json_string(role.description)}",
+        f"description = {json_string(role_description(manifest, role))}",
         f"developer_instructions = {json_string(_developer_instructions(manifest, role))}",
     ]
     if override is not None and override.model is not None:
@@ -235,7 +289,6 @@ def _agent_toml(manifest: SquadManifest, role: Role) -> bytes:
     effort = _reasoning_effort(role)
     if effort is not ReasoningEffort.INHERIT:
         lines.append(f"model_reasoning_effort = {json_string(effort.value)}")
-    lines.append(f"sandbox_mode = {json_string(_sandbox_mode(role))}")
     return ("\n".join(lines) + "\n").encode("utf-8")
 
 
@@ -248,7 +301,13 @@ def _role_prompt(manifest: SquadManifest, role: Role) -> bytes:
 
 
 def _role_skill(manifest: SquadManifest, role: Role) -> bytes:
-    return role_skill(manifest, role, provider_role_skill_id(manifest.squad.id, role.id), _RUNTIME)
+    return role_skill(
+        manifest,
+        role,
+        provider_role_skill_id(manifest.squad.id, role.id),
+        _RUNTIME,
+        description=role_description(manifest, role),
+    )
 
 
 def _dispatch_skill(manifest: SquadManifest, roles: tuple[Role, ...]) -> bytes:
@@ -263,6 +322,7 @@ def _dispatch_skill(manifest: SquadManifest, roles: tuple[Role, ...]) -> bytes:
             "sequentially, never concurrently with another mutating role.",
         ),
         runtime=_RUNTIME,
+        description=squad_dispatch_description(manifest, roles),
     )
 
 
@@ -345,6 +405,14 @@ class CodexAdapter:
             validate_package_manifest(
                 nested_manifest, files[nested_manifest], manifest.export_version, namespace
             )
+            # An export made before the portable root manifest has only the fallback,
+            # which Codex still reads, so a missing root manifest is not an error.
+            for prefix in ("", _package_root(namespace)):
+                portable = f"{prefix}{_PORTABLE_MANIFEST}"
+                if portable in files:
+                    validate_package_manifest(
+                        portable, files[portable], manifest.export_version, namespace
+                    )
         elif manifest.destination is not Destination.SESSION and not any(
             path.startswith(".codex/agents/") and path.endswith(".toml") for path in paths
         ):
@@ -375,12 +443,16 @@ def _package_layout(prefix: str, namespace: str) -> ArtifactLayout:
     """Every path one copy of the Codex package may hold below ``prefix``."""
 
     return ArtifactLayout(
-        files=frozenset({f"{prefix}{_PACKAGE_MANIFEST}", f"{prefix}LICENSE"}),
+        files=frozenset(
+            {f"{prefix}{_PORTABLE_MANIFEST}", f"{prefix}{_PACKAGE_MANIFEST}", f"{prefix}LICENSE"}
+        ),
         roots=(
             OwnedRoot(f"{prefix}skills/", _skill_prefixes(namespace)),
             OwnedRoot(f"{prefix}roles/", (agent_prefix(namespace),)),
             OwnedRoot(f"{prefix}runtime/"),
         ),
+        # Vendored lifecycle skills and templates may carry an author's placeholders.
+        authored=(f"{prefix}runtime/skills/", f"{prefix}runtime/templates/"),
     )
 
 

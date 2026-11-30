@@ -84,8 +84,10 @@ The role contract describes intent rather than provider syntax:
 
 Optional environment and provider-override blocks express a real provider difference
 without weakening the shared role. A provider override is not a second source of role
-truth; it is a compilation hint for model, tool, reasoning, sandbox, or legacy path
-mapping.
+truth; it is a compilation hint for model, tool, reasoning, or legacy path mapping. The Codex
+`sandbox_mode` override is still accepted and checked against the role's capabilities,
+but it compiles to nothing, because a Codex custom agent inherits the parent session's
+sandbox.
 
 Environment variable values are provisioning input, not role-prompt content. Provider
 artifacts may name required variables, but exports do not embed their values. Credentials
@@ -191,9 +193,12 @@ filesystem root nor the home directory. The package contains:
 - canonical manifest and roster;
 - activation instructions, license, and receipt;
 - Claude agents and a self-contained Claude plugin when Claude is selected;
-- a native Codex plugin, local marketplace wrapper, role prompts, and prompt-baked dispatch
-  skills when Codex is selected;
-- vendored shared runtime selected by the manifest’s one runtime owner.
+- a native Codex plugin (a portable root `plugin.json` plus the `.codex-plugin/plugin.json`
+  fallback), local marketplace wrapper, role prompts, and prompt-baked dispatch skills
+  when Codex is selected;
+- vendored shared runtime: a provider-neutral archive under `shared/runtime/`, and in each
+  provider package only the files that provider runs (the Claude lifecycle hooks ship
+  only in a Claude package whose manifest, as runtime owner, registers them).
 
 The command stops after generation. It never registers, installs, enables, publishes,
 or submits the package. Codex activation is explicitly two steps: register the generated

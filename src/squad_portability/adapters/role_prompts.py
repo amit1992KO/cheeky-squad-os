@@ -31,11 +31,17 @@ class RuntimeDialect:
     """How role text names its runtime.
 
     ``label`` completes "an instructional coordination boundary in ..."; ``policy``
-    completes "remain subject to ...".
+    completes "remain subject to ...". ``read_only_note``, when set, follows the
+    sentence that calls a role read-only, for a runtime where nothing in the role's
+    own files can make it so. ``home`` prefixes a user-destination snapshot path, and
+    ``home_note``, when set, follows the first sentence that names it.
     """
 
     label: str
     policy: str
+    read_only_note: str = ""
+    home: str = "${HOME}"
+    home_note: str = ""
 
 
 def is_mutating(role: Role) -> bool:
@@ -54,6 +60,53 @@ def skill_description(value: str) -> str:
     return bounded_text(value.replace("<", "[").replace(">", "]"), 1024)
 
 
+# Claude Code and Codex choose a subagent or skill by its description; both ask for
+# what it does and when to use it, with the key use case first so a shortened
+# listing still matches. Neither documents a per-field limit for an agent; Codex
+# shortens skill descriptions to fit a listing budget and the Agent Skills format
+# caps them at 1024 characters, so every generated description stays within that.
+DESCRIPTION_LIMIT = 1024
+
+
+def _sentence(value: str) -> str:
+    text = " ".join(value.split())
+    return text if text.endswith((".", "!", "?")) else f"{text}."
+
+
+def _same_text(left: str, right: str) -> bool:
+    return _sentence(left).casefold() == _sentence(right).casefold()
+
+
+def role_description(manifest: SquadManifest, role: Role) -> str:
+    """What ``role`` does, then when to use it, from roster fields alone.
+
+    The purpose comes first. An authored description that already says when to use
+    the role ("Use when ...") follows it verbatim; any other authored description is
+    appended to a when-clause naming the squad and role.
+    """
+
+    when = f"Use when the {manifest.squad.name} squad's work needs its {role.id} role"
+    if _same_text(role.description, role.purpose):
+        when = f"{when}."
+    elif role.description.lstrip().casefold().startswith("use "):
+        when = _sentence(role.description)
+    else:
+        when = f"{when}: {_sentence(role.description)}"
+    return bounded_text(f"{_sentence(role.purpose)} {when}", DESCRIPTION_LIMIT)
+
+
+def squad_dispatch_description(manifest: SquadManifest, roles: Sequence[Role]) -> str:
+    """What a squad's dispatch skill does, then when to use it."""
+
+    count = f"{len(roles)} packaged role{'' if len(roles) == 1 else 's'}"
+    ids = ", ".join(role.id for role in roles)
+    parts = [f"Dispatch the {count} of the {manifest.squad.name} squad ({ids})."]
+    if manifest.squad.description:
+        parts.append(_sentence(manifest.squad.description))
+    parts.append(f"Use when a task calls for the {manifest.squad.name} squad.")
+    return bounded_text(" ".join(parts), DESCRIPTION_LIMIT)
+
+
 def developer_instructions(manifest: SquadManifest, role: Role, runtime: RuntimeDialect) -> str:
     """The complete instructions one role runs under, as plain text."""
 
@@ -61,7 +114,7 @@ def developer_instructions(manifest: SquadManifest, role: Role, runtime: Runtime
         f"You are the {role.id} role in the {manifest.squad.name} squad.",
         f"Purpose: {role.purpose}",
         f"Execution cadence: {manifest.execution_mode.value}.",
-        *_role_context_instructions(manifest, role),
+        *_role_context_instructions(manifest, role, runtime),
         "Requested capabilities: " + ", ".join(sorted(role.capabilities)) + ".",
         f"File ownership is an instructional coordination boundary in {runtime.label}; "
         "it is not mechanically enforced.",
@@ -79,7 +132,10 @@ def developer_instructions(manifest: SquadManifest, role: Role, runtime: Runtime
             "concurrently with another mutating squad role."
         )
     else:
-        lines.append("This role is read-only and may run concurrently with other read-only roles.")
+        read_only = "This role is read-only and may run concurrently with other read-only roles."
+        if runtime.read_only_note:
+            read_only = f"{read_only} {runtime.read_only_note}"
+        lines.append(read_only)
     lines.append(f"Capabilities and ownership remain subject to {runtime.policy}.")
     return "\n".join(lines)
 
@@ -92,14 +148,23 @@ def role_prompt(manifest: SquadManifest, role: Role, runtime: RuntimeDialect) ->
 
 
 def role_skill(
-    manifest: SquadManifest, role: Role, skill_id: str, runtime: RuntimeDialect
+    manifest: SquadManifest,
+    role: Role,
+    skill_id: str,
+    runtime: RuntimeDialect,
+    *,
+    description: str | None = None,
 ) -> bytes:
-    """A ``SKILL.md`` that applies one role's instructions to the current task."""
+    """A ``SKILL.md`` that applies one role's instructions to the current task.
 
+    ``description`` replaces the role's authored description in the frontmatter.
+    """
+
+    text = role.description if description is None else description
     body = (
         "---\n"
         f"name: {skill_id}\n"
-        f"description: {json_string(skill_description(role.description))}\n"
+        f"description: {json_string(skill_description(text))}\n"
         "---\n\n"
         f"# {skill_id}\n\n"
         "Apply the following packaged role instructions to the current task.\n\n"
@@ -116,15 +181,19 @@ def dispatch_skill(
     skill_id: str,
     guidance: Sequence[str],
     runtime: RuntimeDialect,
+    description: str | None = None,
 ) -> bytes:
     """A ``SKILL.md`` that dispatches every role; ``guidance`` is its runtime-specific
-    paragraphs, printed before the vendored-context rules and the role sections."""
+    paragraphs, printed before the vendored-context rules and the role sections.
+    ``description`` replaces the default frontmatter description."""
 
+    text = (
+        f"Dispatch the packaged {manifest.squad.name} squad" if description is None else description
+    )
     sections = [
         "---",
         f"name: {skill_id}",
-        "description: "
-        + json_string(skill_description(f"Dispatch the packaged {manifest.squad.name} squad")),
+        "description: " + json_string(skill_description(text)),
         "---",
         "",
         f"# Dispatch {manifest.squad.name}",
@@ -132,7 +201,7 @@ def dispatch_skill(
     ]
     for paragraph in guidance:
         sections.extend([paragraph, ""])
-    sections.extend(_dispatch_context_instructions(manifest))
+    sections.extend(_dispatch_context_instructions(manifest, runtime))
     for role in roles:
         mode = "mutating, sequential" if is_mutating(role) else "read-only"
         sections.extend(
@@ -181,18 +250,27 @@ def _onboarded_skills_instructions(role: Role) -> list[str]:
     return lines
 
 
-def _snapshot_prefix(manifest: SquadManifest) -> str:
+def _snapshot_prefix(manifest: SquadManifest, runtime: RuntimeDialect) -> str:
     prefix = snapshot_prefix(manifest.destination, provider_namespace(manifest.squad.id))
     if manifest.destination is Destination.USER:
-        return f"${{HOME}}/{prefix}"
+        return f"{runtime.home}/{prefix}"
     return prefix
 
 
-def _role_context_instructions(manifest: SquadManifest, role: Role) -> list[str]:
-    prefix = _snapshot_prefix(manifest)
+def _home_note(manifest: SquadManifest, runtime: RuntimeDialect) -> str:
+    if manifest.destination is Destination.USER and runtime.home_note:
+        return f" {runtime.home_note}"
+    return ""
+
+
+def _role_context_instructions(
+    manifest: SquadManifest, role: Role, runtime: RuntimeDialect
+) -> list[str]:
+    prefix = _snapshot_prefix(manifest, runtime)
     context_root = f"{prefix}/context"
     return [
-        f"Load the vendored context index from {context_root}/index.json before working.",
+        f"Load the vendored context index from {context_root}/index.json before working."
+        + _home_note(manifest, runtime),
         "Require squad_goal.status to be included and its snapshot body to exist. "
         f"Resolve snapshot paths relative to {prefix}.",
         f"Require the role_goals entry for {role.id} to declare a source, have status "
@@ -203,15 +281,15 @@ def _role_context_instructions(manifest: SquadManifest, role: Role) -> list[str]
     ]
 
 
-def _dispatch_context_instructions(manifest: SquadManifest) -> list[str]:
-    prefix = _snapshot_prefix(manifest)
+def _dispatch_context_instructions(manifest: SquadManifest, runtime: RuntimeDialect) -> list[str]:
+    prefix = _snapshot_prefix(manifest, runtime)
     context_root = f"{prefix}/context"
     return [
         "## Required vendored context",
         "",
         f"Before dispatch, read `{context_root}/index.json`. Require the squad goal to "
         "have `status: included` and load its snapshot body, resolving the recorded "
-        f"`snapshot` path relative to `{prefix}`.",
+        f"`snapshot` path relative to `{prefix}`." + _home_note(manifest, runtime),
         "For every selected role, require exactly one matching `role_goals` entry with a "
         "declared source, `status: included`, and an existing snapshot body. Load that "
         "body and prompt-bake the squad goal plus role goal verbatim into the role task.",

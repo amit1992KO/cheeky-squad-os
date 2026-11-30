@@ -71,16 +71,25 @@ def test_agents_match_golden_and_parse_as_toml() -> None:
         assert {"name", "description", "developer_instructions"} <= parsed.keys()
 
 
-def test_read_only_and_writing_roles_get_truthful_sandboxes() -> None:
+def test_agents_carry_no_sandbox_key_a_custom_agent_cannot_apply() -> None:
+    # Codex subagents inherit the parent turn's sandbox and approval settings;
+    # sandbox_mode in a custom agent file does not override them. Writing it
+    # would present an ignored setting as enforcement.
     manifest, roster = load_contracts()
     agents = compile_codex_agents(manifest, roster)
 
     reader = tomllib.loads(agents[f"agents/{READER_ID}.toml"].decode("utf-8"))
     writer = tomllib.loads(agents[f"agents/{WRITER_ID}.toml"].decode("utf-8"))
 
-    assert reader["sandbox_mode"] == "read-only"
+    for parsed in (reader, writer):
+        assert {"sandbox_mode", "approval_policy", "model_provider", "mcp_servers"}.isdisjoint(
+            parsed
+        )
+        assert "a subagent inherits its parent's" in parsed["developer_instructions"]
+        assert "nothing in this role's files can narrow" in parsed["developer_instructions"]
+    assert "read-only by instruction" in reader["developer_instructions"]
+    assert "read-only by instruction" not in writer["developer_instructions"]
     assert reader["model_reasoning_effort"] == "low"
-    assert writer["sandbox_mode"] == "workspace-write"
     assert writer["model_reasoning_effort"] == "high"
     assert "instructional coordination boundary" in writer["developer_instructions"]
     assert "not mechanically enforced" in writer["developer_instructions"]
@@ -113,7 +122,7 @@ def test_onboarded_skill_with_no_source_url_attributes_as_original() -> None:
     assert "(source: original)" in content
 
 
-def test_codex_override_maps_model_effort_and_safe_sandbox() -> None:
+def test_codex_override_maps_model_and_effort_and_accepts_a_consistent_sandbox() -> None:
     manifest, roster = load_contracts()
     reader = replace(
         roster.roles[0],
@@ -132,7 +141,9 @@ def test_codex_override_maps_model_effort_and_safe_sandbox() -> None:
 
     assert parsed["model"] == "gpt-test"
     assert parsed["model_reasoning_effort"] == "xhigh"
-    assert parsed["sandbox_mode"] == "read-only"
+    # The override stays readable and is still checked against the role's
+    # capabilities, but it compiles to nothing.
+    assert "sandbox_mode" not in parsed
 
 
 def test_mutating_role_rejects_contradictory_sandbox_override() -> None:
@@ -238,6 +249,48 @@ def test_plugin_matches_goldens_and_uses_sequential_prompt_dispatch() -> None:
     assert ".squad/exports/acme-dportability-hdemo/context/index.json" in dispatch
     assert "stop before dispatch" in dispatch
     assert "Never substitute live `.squad/goal.md`" in dispatch
+
+
+def test_plugin_has_a_portable_root_manifest_and_keeps_the_codex_fallback() -> None:
+    # Codex reads plugin.json at the plugin root as the portable entry point and
+    # keeps .codex-plugin/plugin.json as a compatibility fallback for builds that
+    # predate it. Both copies of the package carry both, with the same settings.
+    manifest, roster = load_contracts()
+
+    plugin = compile_codex_plugin(manifest, roster, {"LICENSE": b"MIT fixture license\n"})
+
+    assert plugin["plugin.json"] == (CODEX_FIXTURES / "plugin" / "plugin.json").read_bytes()
+    root = json.loads(plugin["plugin.json"])
+    fallback = json.loads(plugin[".codex-plugin/plugin.json"])
+    assert root["$schema"] == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+    assert (root["name"], root["version"]) == (NAMESPACE, manifest.export_version)
+    assert root["description"] == fallback["description"]
+    assert root["extensions"]["com.openai"]["interface"] == fallback["interface"]
+    # Portable packages always discover skills/ at the root; the field is Codex-only.
+    assert "skills" not in root
+    assert plugin[f"plugins/{NAMESPACE}/plugin.json"] == plugin["plugin.json"]
+
+
+def test_plugin_ships_no_claude_hook_scripts_codex_would_never_load() -> None:
+    # Codex loads plugin hooks only from hooks/hooks.json or a manifest "hooks"
+    # entry. The Codex package registers neither, so vendored Claude hook scripts
+    # would be dead files in it; they ship only in a Claude package that runs them.
+    manifest, roster = load_contracts()
+    runtime = {
+        "LICENSE": b"MIT fixture license\n",
+        "hooks/session-start.sh": b"#!/bin/sh\n",
+        "hooks/user-prompt-submit.sh": b"#!/bin/sh\n",
+        "hooks/permission-request.sh": b"#!/bin/sh\n",
+        "templates/report.md": b"# Report\n",
+    }
+
+    plugin = compile_codex_plugin(manifest, roster, runtime)
+
+    assert not any("hooks/" in path for path in plugin)
+    assert plugin["runtime/templates/report.md"] == b"# Report\n"
+    for path in ("plugin.json", ".codex-plugin/plugin.json"):
+        assert "hooks" not in json.loads(plugin[path])
+        assert "hooks" not in json.dumps(json.loads(plugin[path]).get("extensions", {}))
 
 
 @pytest.mark.parametrize(
@@ -411,7 +464,8 @@ def test_destination_specific_context_paths_are_prompt_baked() -> None:
     dispatch = plugin[f"skills/{DISPATCH_SKILL_ID}/SKILL.md"].decode()
 
     assert f".squad/exports/{namespace}/context/index.json" in project
-    assert f"${{HOME}}/.squad/squads/{namespace}/context/index.json" in user
+    assert f"~/.squad/squads/{namespace}/context/index.json" in user
+    assert "${HOME}" not in user
     assert ".squad/context/index.json" in dispatch
     assert "status; do not work" in project
 
@@ -427,8 +481,10 @@ def test_user_agent_resolves_snapshot_from_home_outside_current_repo(
     monkeypatch.setenv("HOME", str(fake_home))
     monkeypatch.chdir(unrelated)
     namespace = provider_namespace(manifest.squad.id)
-    anchor = f"${{HOME}}/.squad/squads/{namespace}"
-    context_root = Path(os.path.expandvars(anchor)) / "context"
+    # Codex documents no variable substitution in agent or skill text, so the user
+    # path is written under "~" with a note to expand it.
+    anchor = f"~/.squad/squads/{namespace}"
+    context_root = Path(os.path.expanduser(anchor)) / "context"
     context_root.mkdir(parents=True)
     (context_root / "index.json").write_text("{}\n", encoding="utf-8")
 
@@ -439,7 +495,11 @@ def test_user_agent_resolves_snapshot_from_home_outside_current_repo(
     assert str(unrelated) not in user
     assert "from .squad/squads/" not in user
     assert "when that file is available" not in user
-    assert (Path(os.path.expandvars(anchor)) / "context/index.json").is_file()
+    assert "~ is your home directory" in user
+    skills = compile_codex_skills(user_manifest, roster)
+    assert all(b"${HOME}" not in content for content in skills.values())
+    assert all(b"~ is your home directory" in content for content in skills.values())
+    assert (Path(os.path.expanduser(anchor)) / "context/index.json").is_file()
 
 
 def test_root_codex_manifest_is_structural_and_does_not_claim_lifecycle_skills() -> None:
