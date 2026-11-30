@@ -155,6 +155,7 @@ def run_cli(
                 destination=destination,
                 squad_id=args.squad_id,
                 home=args.home,
+                adapters=adapters,
             )
             sys.stdout.write(
                 pretty_json(
@@ -172,6 +173,7 @@ def run_cli(
             destination=destination,
             squad_id=args.squad_id,
             home=args.home,
+            adapters=adapters,
         )
         plan_dict = prepared.plan.to_dict()
         if args.confirm_plan_id is None:
