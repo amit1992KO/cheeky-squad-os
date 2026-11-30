@@ -10,8 +10,8 @@ evidence.
 | Pillar | Status | Evidence |
 | --- | --- | --- |
 | Bespoke role authoring | Shipped | Goal-derived roles; zero default role files |
-| Goal and role supervision | Shipped | Goal, role goals, engagement records, belief ledger, verification artifact |
-| Claude lifecycle runtime | Shipped | Three hooks, nine skills, cadence-specific dispatch |
+| Goal and role supervision | Shipped | Goal, role goals, engagement records, belief ledger, squad vocabulary, verification artifact |
+| Claude lifecycle runtime | Shipped | Three hooks, ten skills, cadence-specific dispatch |
 | Provider-neutral contract | Shipped in 1.1.0 | Manifest/roster schema v2, frozen dataclasses, pure legacy migration |
 | Claude and Codex compilation | Shipped in 1.1.0 | Provider goldens for read-only and mutating roles |
 | Scoped export | Shipped in 1.1.0 | Session/project/user/plugin plan-confirm-apply flow |
@@ -54,6 +54,11 @@ evidence.
    `.squad/skills/**`, are not copied into the snapshot — an exported squad's
    onboarded-skill references point at paths the export doesn't carry. Vendor the
    payload bytes alongside the manifest so an exported squad is truly self-contained.
+10. **Carry the squad vocabulary into exports.** Exported snapshots do not carry
+   `.squad/ontology.md` and bake no vocabulary section, so a Claude Code or Codex
+   snapshot loses hard rule #17's definitions and avoided words. Bake the `--index`
+   projection into generated role instructions, and label it instructional on every
+   provider, since no runtime blocks a word.
 
 ## Non-goals
 

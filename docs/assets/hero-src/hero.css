@@ -1,0 +1,226 @@
+/* The page is the ground: no plate. The stage stays transparent so the same
+   picture sits on a white or a near-black README. */
+.sq .ss-stage {
+  overflow: hidden;
+  background: transparent;
+}
+
+/* Fade crop: the mask lives on a wrapper with room round the window, so the
+   window keeps its shadow on the top and sides; only its foot dissolves,
+   over empty terminal. */
+.sq .sq-mask {
+  position: absolute;
+  inset: 0;
+  padding: 32px 32px 0;
+  mask-image: linear-gradient(to bottom, #000 82%, transparent 100%);
+}
+
+.sq .sq-win {
+  width: 100%;
+  height: 520px;
+  border-radius: 12px;
+  --ss-term-path: #7c9be0;
+  --ss-term-sigil: #6ee7a8;
+}
+
+/* On a dark page the terminal lifts by its edge, not a shadow */
+.sq .ss-stage[data-theme='dark'] .sq-win {
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 24px 48px -16px rgba(0, 0, 0, 0.7);
+}
+
+.sq .sq-win .ss-window__bar {
+  height: 40px;
+}
+
+.sq .sq-win .ss-term__title {
+  font-size: 12px;
+}
+
+.sq .sq-win .ss-term {
+  padding: 2px 20px 20px;
+  gap: 0;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+/* The live output and the cleared one share one cell: on Cmd+K the filled
+   squad fades out as the fresh prompt fades in under it, never a blank. */
+.sq .sq-screen {
+  display: grid;
+}
+
+.sq .sq-out {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-direction: column;
+  transition: opacity 0.32s ease 0.2s;
+}
+
+.sq .sq-ghost {
+  transition: opacity 0.26s ease;
+}
+
+.sq .sq-out[data-hidden] {
+  opacity: 0;
+}
+
+.sq .sq-cmd .ss-term__cmd {
+  color: #c4c4cc;
+}
+
+.sq .sq-goal {
+  margin-top: 6px;
+}
+
+.sq .sq-goal .ss-term__cmd {
+  color: #f4f4f6;
+}
+
+/* The squad card the plugin prints: one quiet box in the terminal's own
+   ink, the role names the brightest words in it. */
+.sq .sq-card {
+  margin-top: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 14px;
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.sq .sq-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 2px 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.sq .sq-title {
+  color: #f4f4f6;
+  font-weight: 600;
+}
+
+.sq .sq-count {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.sq .sq-count-label {
+  color: #9d9da6;
+}
+
+.sq .sq-count-num {
+  display: inline-flex;
+  align-items: baseline;
+  color: #f4f4f6;
+  font-weight: 600;
+}
+
+.sq .sq-pips {
+  display: flex;
+  gap: 4px;
+  margin-left: 6px;
+  align-self: center;
+}
+
+.sq .sq-pip {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background-color 0.2s ease;
+}
+
+.sq .sq-count[data-full] .sq-count-num {
+  color: #6ee7a8;
+  transition: color 0.2s ease;
+}
+
+.sq .sq-next {
+  margin-top: 14px;
+  opacity: 0;
+  transition: opacity 0.3s ease 0.3s;
+}
+
+.sq .sq-next[data-on] {
+  opacity: 1;
+}
+
+.sq .sq-pip[data-on] {
+  background: #6ee7a8;
+}
+
+.sq .sq-rows {
+  padding: 6px 2px 0;
+}
+
+.sq .sq-row {
+  display: grid;
+  grid-template-columns: 30px 268px 1fr;
+  align-items: center;
+  padding: 2px 0;
+  white-space: pre;
+}
+
+/* A seat is one cell holding its open placeholder and its filled words in
+   the same place: the words rise into the seat as the placeholder goes, so
+   the card never changes height. */
+.sq .sq-cell {
+  display: grid;
+  align-items: center;
+  justify-items: start;
+}
+
+.sq .sq-cell > * {
+  grid-area: 1 / 1;
+}
+
+.sq .sq-open {
+  background: rgba(255, 255, 255, 0.07);
+  transition: opacity 0.3s ease;
+}
+
+.sq .sq-fill {
+  opacity: 0;
+  translate: 0 5px;
+  transition:
+    opacity 0.45s cubic-bezier(0.25, 0.8, 0.25, 1),
+    translate 0.55s cubic-bezier(0.25, 0.8, 0.25, 1);
+  will-change: transform;
+}
+
+.sq .sq-row[data-on] .sq-open {
+  opacity: 0;
+}
+
+.sq .sq-row[data-on] .sq-fill {
+  opacity: 1;
+  translate: 0 0;
+}
+
+.sq .sq-row[data-on] .sq-cell + .sq-cell .sq-fill {
+  transition-delay: 0.08s;
+}
+
+.sq .sq-idx {
+  color: #63636b;
+}
+
+.sq .sq-role {
+  color: #f4f4f6;
+}
+
+.sq .sq-scope {
+  color: #7a7a84;
+}
+
+.sq .sq-owns {
+  color: #63636b;
+}
+
+.sq .sq-dir {
+  color: var(--ss-term-path);
+}

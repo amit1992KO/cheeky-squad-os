@@ -12,7 +12,7 @@ src/.../adapters/               ProviderAdapter Protocol, registry, Claude, Code
 src/.../orca.py                 Orca dispatch plan (not a provider; see docs/orca.md)
 .claude-plugin/                 source Claude lifecycle plugin manifest
 .codex-plugin/                  source Codex plugin manifest
-skills/                         nine lifecycle/authoring skills
+skills/                         ten lifecycle/authoring skills
 hooks/                          Claude SessionStart, UserPromptSubmit, PermissionRequest
 templates/                      lifecycle and dispatch templates
 examples/                       cadence examples and portable export walkthrough

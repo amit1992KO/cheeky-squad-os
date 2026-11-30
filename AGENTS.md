@@ -33,7 +33,7 @@ adapter registry, never invoke `orca` from Python, and write only the plan files
 squad-spawn template in `skills/squad-spawn/SKILL.md`, so that template's headings are
 load-bearing. See `docs/adr/0006-orca-as-dispatch-plan.md` and `docs/orca.md`.
 
-The existing nine lifecycle skills remain the authoring surface. `export` is a verb
+The existing ten lifecycle skills remain the authoring surface. `export` is a verb
 of `squad-roster`; do not add a provider-specific role-authoring skill.
 
 ## Safety invariants

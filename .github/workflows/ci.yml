@@ -36,6 +36,24 @@ jobs:
       - name: Scan tracked source and fixtures for credential material
         run: bash tests/secret-scan.sh
 
+  plugin-manifest:
+    # The official validator: manifest fields, hook wiring, skill frontmatter.
+    # Warnings (no listing icon, a contributor CLAUDE.md at the root) do not
+    # fail it; errors do.
+    name: claude plugin validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate the plugin and marketplace manifests
+        # Pinned, like ShellCheck below, so CI and a local run check the same rules
+        # and a new CLI release cannot fail an unrelated PR. Bump it on purpose.
+        run: npx --yes @anthropic-ai/claude-code@2.1.332 plugin validate .
+
   shell-macos:
     # The hooks and scripts run on the user's machine, and macOS is where they
     # differ: bash 3.2, BSD userland, and a case-insensitive disk by default.

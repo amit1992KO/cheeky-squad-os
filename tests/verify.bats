@@ -971,3 +971,169 @@ EOF
   [ "$status" -eq 0 ]
   printf '%s\n' "$output" | tail -n 1 | jq -e '.world_conflicts == 0'
 }
+
+# --- Hidden text and control characters, the same view world.sh has -----------
+#
+# world.sh now ignores belief blocks inside HTML comments and code fences, and
+# turns every control character into a space (see its header). verify.sh is an
+# independent re-derivation of the same count, so it must read the same cleaned
+# ledger or the two scripts disagree on one ledger: squad-verify would send the
+# human to adjudicate a dispute squad-world does not show, or hide one it does.
+# Each test below asserts the count AND that world.sh reports the same number.
+
+WORLD_SCRIPT="$BATS_TEST_DIRNAME/../skills/squad-world/scripts/world.sh"
+
+# ledger <owner> — writes stdin as .squad/world/claims-<owner>.md
+ledger() {
+  mkdir -p "$PROJECT_DIR/.squad/world"
+  cat > "$PROJECT_DIR/.squad/world/claims-$1.md"
+}
+
+# both_agree <n> — verify.sh's world_conflicts and world.sh's conflicts are
+# both <n> on the ledger in $PROJECT_DIR.
+both_agree() {
+  local v w
+  write_goal "$THREE_SIGNALS"
+  default_roster
+  v=$(cd "$PROJECT_DIR" && bash "$SCRIPT" 2>/dev/null | tail -n 1 | jq -r '.world_conflicts')
+  w=$(cd "$PROJECT_DIR" && bash "$WORLD_SCRIPT" 2>/dev/null | tail -n 1 | jq -r '.conflicts')
+  [ "$v" = "$1" ] && [ "$w" = "$1" ]
+}
+
+# control_bytes_out — how many control bytes other than a newline verify.sh's
+# raw output holds.
+control_bytes_out() {
+  (cd "$PROJECT_DIR" && bash "$SCRIPT") 2>/dev/null > "$PROJECT_DIR/out.raw"
+  tr -d '\n' < "$PROJECT_DIR/out.raw" | tr -d -c '\000-\037\177' | wc -c | tr -d ' '
+}
+
+@test "world_conflicts: a block wrapped in an HTML comment is not counted" {
+  {
+    live_belief real-dispute; echo
+    printf '<!--\n'; live_belief hidden-dispute; printf -- '-->\n'
+    printf '   <!-- opens indented\n'; live_belief hidden-indented; printf 'ends here --> and so does the rest\n'
+  } | ledger auditor
+  {
+    live_belief real-dispute; echo
+    live_belief hidden-dispute; echo
+    live_belief hidden-indented
+  } | ledger scout
+  both_agree 1
+}
+
+@test "world_conflicts: a commented-out duplicate does not invalidate the visible block" {
+  { live_belief solo; echo; printf '<!--\n'; live_belief solo; printf -- '-->\n'; } | ledger auditor
+  live_belief solo | ledger scout
+  # Counted as a second live `solo`, it would sink auditor's own block and
+  # hide this dispute.
+  both_agree 1
+}
+
+@test "world_conflicts: a field line inside a comment does not complete a block" {
+  printf '## Belief: half-hidden\n\nClaim: c.\n<!--\nSource: x\n-->\nGrade: confirmed\nObserved: 2026-07-01\n' | ledger auditor
+  { live_belief half-hidden; echo; live_belief anchor; } | ledger scout
+  { live_belief anchor; } | ledger user
+  # auditor's block has no Source it can see, so it is invalid and
+  # half-hidden is not disputed; only `anchor` is.
+  both_agree 1
+}
+
+@test "world_conflicts: a block inside a fenced code block is not counted" {
+  {
+    live_belief real-dispute; echo
+    printf '```markdown\n'; live_belief hidden-backtick; printf '```\n'
+    printf '   ~~~\n'; live_belief hidden-tilde; printf '~~\n```\n'; live_belief hidden-still; printf '~~~~\n'
+  } | ledger auditor
+  {
+    live_belief real-dispute; echo
+    live_belief hidden-backtick; echo
+    live_belief hidden-tilde; echo
+    live_belief hidden-still
+  } | ledger scout
+  both_agree 1
+}
+
+@test "world_conflicts: a fenced duplicate does not invalidate the visible block" {
+  { live_belief solo; echo; printf '```\n'; live_belief solo; printf '```\n'; } | ledger auditor
+  live_belief solo | ledger scout
+  both_agree 1
+}
+
+@test "world_conflicts: a field line inside a fence does not complete a block" {
+  printf '## Belief: half-hidden\n\nClaim: c.\n```\nSource: x\n```\nGrade: confirmed\nObserved: 2026-07-01\n' | ledger auditor
+  { live_belief half-hidden; echo; live_belief anchor; } | ledger scout
+  { live_belief anchor; } | ledger user
+  both_agree 1
+}
+
+@test "world_conflicts: an unclosed fence hides the rest of the ledger" {
+  { live_belief real-dispute; echo; printf '~~~\n'; live_belief hidden-to-the-end; } | ledger auditor
+  { live_belief real-dispute; echo; live_belief hidden-to-the-end; } | ledger scout
+  both_agree 1
+}
+
+@test "world_conflicts: a value made only of control characters is empty, so the block is invalid" {
+  live_belief shared | ledger auditor
+  printf '## Belief: shared\n\nClaim: c.\nSource: \001\037\nGrade: confirmed\nObserved: 2026-07-02\nStatus: live\n' | ledger scout
+  both_agree 0
+}
+
+@test "world_conflicts: a control character in a key is a space, so the keys match" {
+  printf '## Belief: a\rb\n\nClaim: c.\nSource: x\nGrade: confirmed\nObserved: 2026-07-01\n' | ledger auditor
+  printf '## Belief: a\tb\n\nClaim: c.\nSource: y\nGrade: reported\nObserved: 2026-07-02\n' | ledger scout
+  printf '## Belief: a b\n\nClaim: c.\nSource: z\nGrade: reported\nObserved: 2026-07-03\n' | ledger analyst
+  both_agree 1
+  write_goal "$THREE_SIGNALS"
+  default_roster
+  [ "$(control_bytes_out)" -eq 0 ]
+}
+
+@test "world_conflicts: a control character in a claims file name is a space in the owner" {
+  # Both names fold to the owner "a b", so this is one owner writing the key
+  # twice, not two owners disputing it.
+  live_belief shared | ledger "$(printf 'a\rb')"
+  live_belief shared | ledger "a b"
+  both_agree 0
+}
+
+@test "world_conflicts: a CRLF ledger counts like an LF ledger, and its comments and fences close" {
+  {
+    live_belief real-dispute; echo
+    printf '```\n'; live_belief fenced-only; printf '```\n\n'
+    printf '<!--\n'; live_belief commented-only; printf -- '-->\n\n'
+    live_belief after-hidden
+  } | awk '{ printf "%s\r\n", $0 }' | ledger auditor
+  {
+    live_belief real-dispute; echo
+    live_belief fenced-only; echo
+    live_belief commented-only; echo
+    live_belief after-hidden
+  } | awk '{ printf "%s\r\n", $0 }' | ledger scout
+  # real-dispute and after-hidden are disputed; if a closing fence or comment
+  # line kept its CR and never closed, after-hidden would be swallowed too.
+  both_agree 2
+}
+
+@test "world_conflicts: verify.sh and world.sh agree on a ledger mixing every hidden form" {
+  {
+    live_belief a-real; echo
+    printf '<!-- b-commented\n'; live_belief b-commented; live_belief b2-commented; printf -- '-->\n\n'
+    printf '```\n'; live_belief c-fenced; printf '```\n\n'
+    printf '## Belief: d-ctrl\x01\n\nClaim: c.\nSource: x\nGrade: confirmed\nObserved: 2026-07-01\n\n'
+    printf '## Belief: e-cr\rtail\n\nClaim: c.\nSource: x\nGrade: confirmed\nObserved: 2026-07-01\n\n'
+    printf '## Belief: f-annotated\n\nClaim: c.\nSource: x\nGrade: confirmed\nObserved: 2026-07-01\nStatus: live <!-- live | superseded | retired -->\n'
+  } | ledger auditor
+  {
+    live_belief a-real; echo
+    live_belief b-commented; echo
+    live_belief b2-commented; echo
+    live_belief c-fenced; echo
+    printf '## Belief: d-ctrl\n\nClaim: c.\nSource: y\nGrade: reported\nObserved: 2026-07-02\n\n'
+    printf '## Belief: e-cr tail\n\nClaim: c.\nSource: y\nGrade: reported\nObserved: 2026-07-02\n\n'
+    live_belief f-annotated
+  } | ledger scout
+  # Disputed: a-real, d-ctrl (the control character folds to a trailing space,
+  # which trims away), e-cr tail, f-annotated. Not the two commented keys and
+  # not the fenced one. Read raw, the count is 5, and not for the same keys.
+  both_agree 4
+}

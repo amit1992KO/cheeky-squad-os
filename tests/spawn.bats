@@ -382,6 +382,38 @@ render_workflow_prompt() {
   [[ "$output" != *"Shared world model"* ]]
 }
 
+# --- The workflow dispatch template's vocabulary wiring (hard rule #17) ---------
+#
+# Same exposure as the world-model block: a parse check never proves that
+# args.ontologyIndex reaches the prompt, or that its absence leaves no trace.
+
+@test "workflow template: args.ontologyIndex reaches the prompt, before the world model" {
+  command -v node >/dev/null || skip "node not installed"
+  TEMPLATE="$BATS_TEST_DIRNAME/../templates/squad-dispatch.workflow.js"
+  OI='## Vocabulary\n- first-time-order \"First-time order\" (event): A first paid order. [avoid: first purchase]'
+  run render_workflow_prompt "{\"goal\":\"G\",\"roles\":[{\"name\":\"scout\"}],\"ontologyIndex\":\"$OI\",\"worldIndex\":\"## World model\"}"
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"# Squad vocabulary (hard rule #17)"* ]]
+  [[ "$output" == *'- first-time-order "First-time order" (event): A first paid order. [avoid: first purchase]'* ]]
+  [[ "$output" == *"Do not use the avoided words"* ]]
+  [[ "$output" == *"## Caveats section of your hand-off manifest"* ]]
+  [[ "$output" == *"Never write that file"* ]]
+  before="${output%%# Shared world model*}"
+  [[ "$before" == *"# Squad vocabulary"* ]]
+}
+
+@test "workflow template: an absent or blank ontologyIndex renders no vocabulary section" {
+  command -v node >/dev/null || skip "node not installed"
+  TEMPLATE="$BATS_TEST_DIRNAME/../templates/squad-dispatch.workflow.js"
+  run render_workflow_prompt '{"goal":"G","roles":[{"name":"scout"}]}'
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"vocabulary"* ]]
+  [[ "$output" != *"ontology.md"* ]]
+  run render_workflow_prompt '{"goal":"G","roles":[{"name":"scout"}],"ontologyIndex":"  \n "}'
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"vocabulary"* ]]
+}
+
 # --- The workflow dispatch template's partner-model wiring (hard rule #12) ------
 #
 # Exactly the same exposure as the worldIndex block above, and for the same

@@ -2,7 +2,10 @@
 name: squad-verify
 description: Use when the user wants to know whether the squad's work is actually done — phrases like "verify the squad", "is the work done", "check the definition of done", "did we hit the goal", "verify deliverables", "are we finished". Also invoked by squad-spawn at the end of its per-spawn synthesis. Checks every Definition-of-done signal in .squad/goal.md against read-only evidence, checks each active role's deliverables landed in its file_scope, and writes .squad/verification.md with a met/partial/unmet verdict. This skill writes .squad/verification.md only; it never modifies goal.md or roster.json, and it never re-dispatches workers.
 license: MIT
-allowed-tools: [Read, Write, Bash]
+allowed-tools:
+  - Read
+  - Edit(.squad/**)
+  - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-verify/scripts/verify.sh" *)'
 ---
 
 # squad-verify

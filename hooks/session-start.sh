@@ -256,9 +256,81 @@ emit_context() {
   fi
 }
 
+# --- Context budget -----------------------------------------------------------
+#
+# Claude Code caps additionalContext at 10,000 characters. Past the cap it
+# replaces the WHOLE string with a file path and a 2,000-character preview,
+# and does not ask the model to read that file — so one oversized partner
+# model would push the goal out of context without anyone noticing, which is
+# what hard rule #2 forbids. The hook therefore keeps its own output under
+# the cap and says so in the text when it cuts something:
+#   1. the escalation notice is reserved first (it is short and fixed);
+#   2. the goal comes next, whole if it fits, else cut at a line break with
+#      an instruction to read the file;
+#   3. the partner model gets whatever is left, cut at a line break, or is
+#      named and left out when less than PARTNER_MIN is left.
+# Claude Code does not say whether the cap counts characters, UTF-16 units or
+# bytes. Every length here is therefore in bytes, the one unit none of the
+# others can exceed: LC_ALL=C makes ${#var} and ${var:0:n} count bytes in
+# every bash, and no awk is involved, because awks disagree about what
+# length() counts. The price is that text outside ASCII is cut sooner than a
+# character count would cut it. Cuts fall on line breaks; a single line too
+# long to fit is cut between characters.
+LC_ALL=C
+CONTEXT_CAP=9500
+PARTNER_MIN=600
+GOAL_CUT='[squad-os: .squad/goal.md is cut here to fit the session-start limit. Read .squad/goal.md in full before acting.]'
+PARTNER_CUT='[squad-os: .squad/partner.md is cut here to fit the session-start limit. Read the file for the rest.]'
+PARTNER_OUT='[squad-os: .squad/partner.md was left out to fit the session-start limit. Read the file before relying on the partner model.]'
+
+# cut_line <line> <max> → the start of <line> that fits in <max> bytes and ends
+# on a whole character. A cut that lands in or just after a multi-byte
+# character drops that character: at most three continuation bytes (10xxxxxx)
+# and the lead byte (11xxxxxx) before them.
+cut_line() {
+  local s="${1:0:$2}" byte tries=0
+  while [ -n "$s" ] && [ "$tries" -lt 4 ]; do
+    printf -v byte '%d' "'${s:$((${#s} - 1)):1}"
+    byte=$((byte & 255))
+    [ "$byte" -lt 128 ] && break
+    s="${s:0:$((${#s} - 1))}"
+    [ "$byte" -ge 192 ] && break
+    tries=$((tries + 1))
+  done
+  printf '%s' "$s"
+}
+
+# fit_text <text> <max> → the leading whole lines of <text> that fit in <max>
+# bytes. When not even the first line with text on it fits, that line is cut
+# to fit, so a file written as one long line still contributes its start.
+fit_text() {
+  local max="$2" out="" line used=0 size
+  while IFS= read -r line || [ -n "$line" ]; do
+    size=$((${#line} + 1))
+    if [ $((used + size)) -gt "$max" ]; then
+      case "$out" in
+        *[![:space:]]*) ;;
+        *) out="$out$(cut_line "$line" $((max - used)))" ;;
+      esac
+      break
+    fi
+    out="$out$line"$'\n'
+    used=$((used + size))
+  done <<TEXT
+$1
+TEXT
+  printf '%s' "$out"
+}
+
+BUDGET=$((CONTEXT_CAP - ${#NOTICE} - 2))
+
 if [ -f "$GOAL" ]; then
   CONTENT=$(cat "$GOAL" 2>/dev/null || printf '%s' '<failed to read .squad/goal.md>')
   PREAMBLE='[squad-os squad goal in scope — every action must serve this outcome]'
+  GOAL_ROOM=$((BUDGET - ${#PREAMBLE} - 2))
+  if [ "${#CONTENT}" -gt "$GOAL_ROOM" ]; then
+    CONTENT="$(fit_text "$CONTENT" $((GOAL_ROOM - ${#GOAL_CUT} - 2 - ${#PARTNER_OUT} - 2)))"$'\n\n'"$GOAL_CUT"
+  fi
   CTX="$PREAMBLE"$'\n\n'"$CONTENT"
 else
   CTX='no squad goal set — run /squad-os:squad-onboard to set one'
@@ -278,7 +350,15 @@ if [ -s "$PARTNER" ]; then
   PARTNER_CONTENT=$(cat "$PARTNER" 2>/dev/null || printf '%s' '')
   if [ -n "$PARTNER_CONTENT" ]; then
     PARTNER_PREAMBLE='[squad-os partner model in scope — .squad/partner.md, hard rule #12: told, not inferred]'
-    CTX="$CTX"$'\n\n'"$PARTNER_PREAMBLE"$'\n\n'"$PARTNER_CONTENT"
+    PARTNER_ROOM=$((BUDGET - ${#CTX} - 2 - ${#PARTNER_PREAMBLE} - 2))
+    if [ "${#PARTNER_CONTENT}" -le "$PARTNER_ROOM" ]; then
+      CTX="$CTX"$'\n\n'"$PARTNER_PREAMBLE"$'\n\n'"$PARTNER_CONTENT"
+    elif [ "$PARTNER_ROOM" -ge "$PARTNER_MIN" ]; then
+      PARTNER_CONTENT=$(fit_text "$PARTNER_CONTENT" $((PARTNER_ROOM - ${#PARTNER_CUT} - 2)))
+      CTX="$CTX"$'\n\n'"$PARTNER_PREAMBLE"$'\n\n'"$PARTNER_CONTENT"$'\n\n'"$PARTNER_CUT"
+    else
+      CTX="$CTX"$'\n\n'"$PARTNER_OUT"
+    fi
   fi
 fi
 
