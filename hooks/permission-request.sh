@@ -468,6 +468,34 @@ rel_under_squad() {
   return 1
 }
 
+# rel_is_agent_control <rel> → returns 0 if <rel> configures an agent harness,
+# git, or CI. A file scope is a claim on work product; these files decide what
+# the NEXT tool call may do (grant permissions, rewrite another role's prompt,
+# run code on the next commit or push), so no scope glob and no workspace
+# prefix ever reaches them. The caller defers and the human decides.
+#
+# Matched in lower case: on a case-insensitive disk (the macOS default)
+# ".Claude/settings.json" IS ".claude/settings.json". For the same reason any
+# non-exact casing of ".squad" is treated as control here, because only the
+# exact spelling takes the structural reservation that guards squad state.
+rel_is_agent_control() {
+  local rel
+  rel=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  case "$rel" in
+    .git|.git/*|*/.git|*/.git/*) return 0 ;;
+    .claude|.claude/*|*/.claude|*/.claude/*) return 0 ;;
+    .codex|.codex/*|*/.codex|*/.codex/*) return 0 ;;
+    .agents|.agents/*|*/.agents|*/.agents/*) return 0 ;;
+    .mcp.json|.github/workflows|.github/workflows/*) return 0 ;;
+    claude.md|*/claude.md|claude.local.md|*/claude.local.md) return 0 ;;
+    agents.md|*/agents.md|agents.override.md|*/agents.override.md) return 0 ;;
+    .squad|.squad/*)
+      rel_under_squad "$1" || return 0
+      ;;
+  esac
+  return 1
+}
+
 # safe_agent_name <agent_type> → returns 0 if the name is safe to build a path
 # from: lowercase kebab, no dots, no slashes, no leading hyphen. A name failing
 # this is never used in a derived path (it could otherwise smuggle "../" or a
@@ -561,6 +589,9 @@ case "$TOOL_NAME" in
     fi
     if path_has_symlink "$REL_PATH"; then
       exit 0  # a textual in-scope path can escape through a symlink
+    fi
+    if rel_is_agent_control "$REL_PATH"; then
+      exit 0  # harness, git and CI configuration is never scope-approved
     fi
 
     # ----- The .squad/ structural reservation --------------------------------
@@ -679,6 +710,9 @@ case "$TOOL_NAME" in
       fi
       if path_has_symlink "$REL"; then
         exit 0  # a workspace path can escape through a symlink
+      fi
+      if rel_is_agent_control "$REL"; then
+        exit 0  # a workspace declared on a control directory grants nothing
       fi
       # An operand under .squad/ takes the SAME structural reservation the
       # Edit/Write surface takes — squad_grant decides, the workspace prefix
