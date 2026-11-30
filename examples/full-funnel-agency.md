@@ -1075,7 +1075,7 @@ over the hand-off `tracking-analyst` published in week one:
 $ bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-ontology/scripts/ontology.sh" \
     --check .squad/role-comm-tracking-analyst--performance-media-buyer.md
 {"drift":"cost per acquisition","use":"new-customer-acquisition-cost","file":".squad/role-comm-tracking-analyst--performance-media-buyer.md","line":14}
-{"summary":true,"files":1,"drift":1}
+{"summary":true,"files":1,"drift":1,"skipped":0}
 ```
 
 One line, and it is a real one: the manifest says "cost per acquisition" where the squad

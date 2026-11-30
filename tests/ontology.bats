@@ -45,6 +45,12 @@ run_onto() {
   run bash -c "cd '$PROJECT_DIR' && bash '$SCRIPT' $*"
 }
 
+# run_args <arg>... — like run_onto, but every argument reaches the script
+# exactly as given (no word splitting), and stdin is empty.
+run_args() {
+  run bash -c 'cd "$1" && shift && bash "$@" </dev/null' _ "$PROJECT_DIR" "$SCRIPT" "$@"
+}
+
 # Lines whose distinguishing key is <name> (term / invalid / question / drift).
 lines_of() {
   printf '%s\n' "$output" | grep "^{\"$1\":"
@@ -294,7 +300,8 @@ $(term blended-cac 'Blended CAC' metric 'All spend over first-time orders.' 'Avo
   run_onto --check docs/brief.md missing.md
   [ "$status" -eq 0 ]
   [ "$(lines_of drift | jq -sc .)" = '[{"drift":"new customer order","use":"first-time-order","file":"docs/brief.md","line":1},{"drift":"first purchase","use":"first-time-order","file":"docs/brief.md","line":3},{"drift":"CAC","use":"blended-cac","file":"docs/brief.md","line":3}]' ]
-  printf '%s\n' "$output" | tail -n 1 | jq -e '. == {"summary":true,"files":1,"drift":3}'
+  lines_of skipped | jq -e '. == {"skipped":"missing.md"}'
+  printf '%s\n' "$output" | tail -n 1 | jq -e '. == {"summary":true,"files":1,"drift":3,"skipped":1}'
   cmp "$PROJECT_DIR/docs/brief.md" "$PROJECT_DIR/before.md"
 }
 
@@ -464,4 +471,29 @@ $(term customer Customer actor $'A person\fwho pays.')"
     "definition":"Written on Windows.","avoid":["dos word"],"relates":[],"source":"goal","status":"live"}'
   run_onto --index
   [ "$output" = "$(printf '## Vocabulary\n- crlf-term "CRLF term" (thing): Written on Windows. [avoid: dos word]')" ]
+}
+
+# --- --check: file names ------------------------------------------------------------------
+
+@test "--check reads a file named with '=' or named '-' as that file" {
+  write_ontology "$(term blended-cac 'Blended CAC' metric 'All spend over first orders.' 'Avoid: CAC')"
+  printf 'the CAC\n' > "$PROJECT_DIR/x=y.md"
+  printf 'more CAC\n' > "$PROJECT_DIR/-"
+  run_args --check x=y.md -
+  [ "$status" -eq 0 ]
+  [ "$(lines_of drift | jq -sc .)" = '[{"drift":"CAC","use":"blended-cac","file":"x=y.md","line":1},{"drift":"CAC","use":"blended-cac","file":"-","line":1}]' ]
+  printf '%s\n' "$output" | tail -n 1 | jq -e '. == {"summary":true,"files":2,"drift":2,"skipped":0}'
+}
+
+@test "--check keeps a newline in a file name inside its JSON string, and the summary agrees" {
+  write_ontology "$(term blended-cac 'Blended CAC' metric 'All spend over first orders.' 'Avoid: CAC')"
+  printf 'CAC\nand CAC again\n' > "$PROJECT_DIR/a
+b.md"
+  mkdir "$PROJECT_DIR/a-dir"
+  run_args --check $'a\nb.md' a-dir gone.md
+  [ "$status" -eq 0 ]
+  [ "$(lines_of drift | jq -sc .)" = '[{"drift":"CAC","use":"blended-cac","file":"a\nb.md","line":1},{"drift":"CAC","use":"blended-cac","file":"a\nb.md","line":2}]' ]
+  [ "$(lines_of skipped | jq -sc .)" = '[{"skipped":"a-dir"},{"skipped":"gone.md"}]' ]
+  [ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" -eq 5 ]
+  printf '%s\n' "$output" | tail -n 1 | jq -e '. == {"summary":true,"files":1,"drift":2,"skipped":2}'
 }

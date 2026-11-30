@@ -20,7 +20,8 @@
 #     +<N> more on disk                         only beyond --cap (default 40)
 #   ontology.sh --check <file>...  every remaining argument is a file:
 #     {"drift":"<avoided word>","use":"<term-key>","file":"<path>","line":N}
-#     {"summary":true,"files":N,"drift":N}
+#     {"skipped":"<path>"}                      not a readable regular file
+#     {"summary":true,"files":N,"drift":N,"skipped":N}
 #   ontology.sh --skos             SKOS Turtle for the live valid terms.
 #
 # "covered" means every term a question needs is defined and live. That is
@@ -376,34 +377,40 @@ fi
 # is case-insensitive (ASCII letters only, under LC_ALL=C) on whole words or
 # phrases: the characters on either side must not be a letter, digit or
 # underscore, and runs of spaces or tabs count as one space. A phrase broken
-# across two lines is not seen. An unreadable file is skipped with a note on
-# stderr; the run still exits 0.
+# across two lines is not seen.
+#
+# Every argument is a path, whatever it looks like: a file is read through a
+# shell redirect, never named to awk, so "x=y.md" is not a variable
+# assignment and "-" is the file called "-", not stdin. A path that is not a
+# readable regular file (missing, a directory, a FIFO) prints a
+# {"skipped":"<path>"} line instead. Paths travel only as jq arguments, so a
+# newline or an invalid byte in one stays inside its JSON string. The summary
+# is counted from the lines actually printed, so it always agrees with them.
 if [ "$MODE" = "check" ]; then
   AVOIDS="$TMP/avoids"   # word \037 term-key, live valid terms only
   awk -F"$US" '$6 != "" {
     n = split($6, a, "\036")
     for (i = 1; i <= n; i++) printf "%s\037%s\n", a[i], $2
   }' "$LIVE_TERMS" > "$AVOIDS"
+  OUT="$TMP/check"
+  : > "$OUT"
   FILES=0
-  DRIFT="$TMP/drift"
-  : > "$DRIFT"
   for f in "$@"; do
     if [ ! -f "$f" ] || [ ! -r "$f" ]; then
-      err "skipping unreadable file: $f"
+      jq -nc --arg skipped "$f" '{skipped:$skipped}' >> "$OUT"
       continue
     fi
     FILES=$((FILES + 1))
     [ -s "$AVOIDS" ] || continue
-    # The avoid list arrives through the environment: BWK awk rejects a
-    # newline inside a -v value, and mishandles NR==FNR on an empty file.
-    ONTOLOGY_AVOIDS="$(cat "$AVOIDS")" ONTOLOGY_FILE="$f" awk '
+    # The avoid list is read from its own file by getline: BWK awk rejects
+    # a newline inside a -v value, and the environment has a size limit.
+    ONTOLOGY_AVOIDS="$AVOIDS" awk '
       BEGIN {
-        file = ENVIRON["ONTOLOGY_FILE"]
-        n = split(ENVIRON["ONTOLOGY_AVOIDS"], rows, "\n")
-        for (i = 1; i <= n; i++) {
-          split(rows[i], kv, "\037")
-          word[i] = kv[1]; use[i] = kv[2]
-          w = tolower(kv[1]); gsub(/[ \t]+/, " ", w); needle[i] = w
+        n = 0
+        while ((getline row < ENVIRON["ONTOLOGY_AVOIDS"]) > 0) {
+          split(row, kv, "\037")
+          n++; word[n] = kv[1]; use[n] = kv[2]
+          w = tolower(kv[1]); gsub(/[ \t]+/, " ", w); needle[n] = w
         }
       }
       function wordch(c) { return c ~ /[a-z0-9_]/ }
@@ -427,16 +434,18 @@ if [ "$MODE" = "check" ]; then
             t = hit[b]; hit[b] = hit[b - 1]; hit[b - 1] = t
           }
         for (a = 1; a <= m; a++)
-          printf "%s\037%s\037%s\037%d\n", word[hit[a]], use[hit[a]], file, FNR
+          printf "%s\037%s\037%d\n", word[hit[a]], use[hit[a]], NR
       }
-    ' "$f" >> "$DRIFT"
+    ' < "$f" | jq -nRc --arg file "$f" '
+      inputs | split("\u001f") | {drift:.[0], use:.[1], file:$file, line:(.[2] | tonumber)}' >> "$OUT"
   done
-  while IFS="$US" read -r w use f line; do
-    jq -nc --arg drift "$w" --arg use "$use" --arg file "$f" --argjson line "$line" \
-      '{drift:$drift, use:$use, file:$file, line:$line}'
-  done < "$DRIFT"
-  jq -nc --argjson files "$FILES" --argjson drift "$(wc -l < "$DRIFT" | tr -d ' ')" \
-    '{summary:true, files:$files, drift:$drift}'
+  cat "$OUT"
+  # Count with awk, not grep -c: grep exits 1 on a zero count.
+  awk -v files="$FILES" '
+    index($0, "{\"drift\":") == 1 { d++ }
+    index($0, "{\"skipped\":") == 1 { s++ }
+    END { printf "{\"summary\":true,\"files\":%d,\"drift\":%d,\"skipped\":%d}\n", files, d, s }
+  ' "$OUT"
   exit 0
 fi
 
