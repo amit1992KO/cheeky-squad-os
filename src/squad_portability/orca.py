@@ -24,6 +24,7 @@ from pathlib import Path, PurePosixPath
 from squad_portability.adapters.role_prompts import is_mutating
 from squad_portability.contracts import (
     MAX_ACTIVE_ROLES,
+    ROLE_ID,
     Destination,
     Provider,
     Role,
@@ -66,8 +67,6 @@ _SPAWN_SKILL = "skills/squad-spawn/SKILL.md"
 _SPAWN_SCRIPT = "skills/squad-spawn/scripts/spawn.sh"
 _PROVISION_SCRIPT = "skills/squad-env/scripts/provision.sh"
 _LEDGER_KIND = "squad-os/orca-dispatch-plan"
-# The role ID shape the roster contract enforces (contracts.Role.id: lowercase kebab-case).
-_ROLE_ID = r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?"
 
 # Enforcement on this path, per boundary. The vocabulary is docs/compatibility-security.md's.
 _WORKTREE_ISOLATION = (
@@ -345,7 +344,7 @@ def _hand_offs(
             continue
         if _names(entry, role_id):
             problem = "This line names only this role itself, so it orders nothing"
-        elif re.fullmatch(_ROLE_ID, label):
+        elif re.fullmatch(ROLE_ID, label):
             problem = (
                 f"This line names `{label}`, which is not a role in the roster, "
                 "so it orders nothing"
@@ -752,7 +751,7 @@ def _render_guide(dispatch: Mapping[str, object], agent: Provider) -> bytes:
     return ("\n\n".join(parts) + "\n").encode()
 
 
-_GENERATED_SPEC = re.compile(re.escape(f"{DISPATCH_DIR}/specs/worker-") + _ROLE_ID + r"\.md")
+_GENERATED_SPEC = re.compile(re.escape(f"{DISPATCH_DIR}/specs/worker-") + ROLE_ID + r"\.md")
 
 
 def _generated_path(path: str) -> bool:
