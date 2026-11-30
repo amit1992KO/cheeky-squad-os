@@ -725,6 +725,39 @@ def test_receipt_cannot_claim_a_squad_whose_namespace_extends_its_own(
     assert (target / neighbour).is_file()
 
 
+@pytest.mark.parametrize(
+    "unwritten_root",
+    [
+        ".claude/skills/{namespace}--reader/SKILL.md",
+        ".codex/skills/{namespace}-role-reader/SKILL.md",
+    ],
+)
+def test_receipt_cannot_claim_a_provider_root_no_export_writes(
+    tmp_path: Path, compilers: ProviderCompilers, unwritten_root: str
+) -> None:
+    target = repository(tmp_path)
+    prepared = plan_export(
+        manifest=manifest(Destination.PROJECT),
+        roster=roster(),
+        compilers=compilers,
+        target_root=target,
+    )
+    apply_export(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    claimed = unwritten_root.format(namespace=squad_namespace(prepared.plan.manifest.squad.id))
+    (target / claimed).parent.mkdir(parents=True)
+    (target / claimed).write_text("# The owner's own skill\n", encoding="utf-8")
+    assert prepared.receipt_path is not None
+    claim_in_receipt(target / prepared.receipt_path, target, claimed)
+
+    with pytest.raises(ExportError, match="not namespaced"):
+        plan_uninstall_export(
+            target_root=target,
+            destination=Destination.PROJECT,
+            squad_id=prepared.plan.manifest.squad.id,
+        )
+    assert (target / claimed).is_file()
+
+
 def test_validate_detects_hash_tampering_and_placeholders(
     tmp_path: Path, compilers: ProviderCompilers
 ) -> None:

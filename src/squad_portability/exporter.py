@@ -603,12 +603,12 @@ def _validate_owned_namespaces(
     # starts with "<namespace>-" too. A namespace never contains "--", so the
     # agent marker needs no such care.
     skill_prefixes = (f"{namespace}-role-", f"{namespace}-squad-dispatch/")
+    # Only the roots an export mounts provider output under. No export writes
+    # .claude/skills/ or .codex/skills/, so a receipt may not claim them either.
     provider_roots = {
         ".agents/skills/": skill_prefixes,
         ".claude/agents/": (agent_marker,),
-        ".claude/skills/": (agent_marker,),
         ".codex/agents/": (agent_marker,),
-        ".codex/skills/": skill_prefixes,
     }
     for path in paths:
         if path.startswith(canonical_prefix) or path == receipt:
