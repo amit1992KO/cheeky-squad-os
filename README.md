@@ -4,83 +4,90 @@
 
 ### Ship the discipline, not the team.
 
-*Turn a goal into a bespoke squad, supervise it against evidence, and carry the same
-roles to Claude Code, Codex, or both.*
+*Give it a goal. It builds the team that goal needs, holds that team to evidence, and
+packages the same roles for Claude Code, Codex, or both.*
 
 [![CI](https://github.com/cheeky-amit/cheeky-squad-os/actions/workflows/ci.yml/badge.svg)](https://github.com/cheeky-amit/cheeky-squad-os/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](.claude-plugin/plugin.json)
+[![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](CHANGELOG.md)
 [![Providers](https://img.shields.io/badge/providers-Claude_Code_%2B_Codex-6f42c1.svg)](docs/compatibility-security.md)
 
-**[Why](#why-squads)** · **[Quickstart](#quickstart)** ·
-**[Export](#export-a-squad)** · **[Destinations](#four-destinations)** ·
-**[Compatibility](docs/compatibility-security.md)** ·
-**[Architecture](ARCHITECTURE.md)** · **[Roadmap](docs/ROADMAP.md)**
+**[Quickstart](#quickstart)** · **[How it works](#how-it-works)** ·
+**[Export](#export-a-squad)** · **[Examples](#examples)** ·
+**[What is enforced](#what-is-enforced-and-what-is-not)** · **[Docs](#documentation)**
 
 </div>
 
 ---
 
-> Your goal generates the team. The framework supplies the contract: one north-star,
-> explicit responsibilities, mode-appropriate dispatch, structured hand-offs, and an
-> artifact of record for “done.” Version 1.1.0 makes that contract portable.
+Most agent frameworks ship a fixed cast: a planner, a coder, a reviewer. cheeky-squad-os
+ships **no roles at all**. You state a measurable goal, and it derives the roles that
+goal needs: three for an email audit, five for a marketing agency, different ones every
+time. What it does ship is the contract those roles work under.
 
-cheeky-squad-os still ships zero opinionated roles. A lifecycle audit gets different
-roles from a homepage migration; a weekly intelligence loop gets different roles from
-both. The new exporter compiles the resulting provider-neutral roster into a vendored,
-immutable snapshot. The generator does not need to remain installed for that snapshot
-to work.
+```text
+You: Get Kettleworks' acquisition cost to $58 or under by mid-November.
 
-Three more disciplines ship alongside that:
+Squad: Kettleworks acquisition cost to $58 or under by mid-November, on numbers everyone trusts
+Seats: 5/5
 
-- **A five-seat cap.** A squad holds at most five active roles — enforced at
-  decomposition, at role registration, and at the roster write itself. A decomposition
-  that wants a sixth seat gets consolidated instead, not exempted.
-- **Per-role skill onboarding, knowledge and execution both.** A role doesn't have to
-  invent everything from scratch — `squad-role` researches the open-source skill
-  ecosystem first, on two tracks: frameworks and logic (knowledge), and how to
-  actually operate the role's platform via its APIs, MCP servers, or CLIs (execution).
-  It proposes what it finds, says plainly when nothing fits, and declares a capability
-  gap rather than staying silent about a platform it can't yet operate. Every
-  onboarded skill carries attribution and a "found at intake, not the final word"
-  provenance note — `squad-roster` can re-research and upgrade it later.
-- **The squad card.** Every structural change — a goal written, a role added or
-  removed, a skill onboarded — now ends with a compact, plain-language summary: the
-  goal, how many of the five seats are filled, and what each role does. No jargon.
+- studio-producer — runs the program and owns everything the client sees (skills onboarded: 2)
+- performance-media-buyer — one budget across search, shopping, and paid social (skills onboarded: 3)
+- creative-strategist — turns angles into tested creative, paid and organic (skills onboarded: 3)
+- tracking-analyst — one conversion definition and a weekly reconciliation (skills onboarded: 3)
+- lifecycle-organic-marketer — email, SMS, and organic search (skills onboarded: 3)
+```
 
-## Why squads
+```mermaid
+```mermaid
+graph TD
+  goal["🎯 Kettleworks acquisition cost to $58 or under by mid-November, on numbers everyone trusts"]
+  studio-producer["studio-producer<br/>Runs the program and owns everything the client sees<br/>skills: 2"]
+  performance-media-buyer["performance-media-buyer<br/>One budget across search, shopping, and paid social<br/>skills: 3"]
+  creative-strategist["creative-strategist<br/>Turns angles into tested creative, paid and organic<br/>skills: 3"]
+  tracking-analyst["tracking-analyst<br/>One conversion definition and a weekly reconciliation<br/>skills: 3"]
+  lifecycle-organic-marketer["lifecycle-organic-marketer<br/>Email, SMS, and organic search<br/>skills: 3"]
+  goal --> studio-producer
+  goal --> performance-media-buyer
+  goal --> creative-strategist
+  goal --> tracking-analyst
+  goal --> lifecycle-organic-marketer
+  tracking-analyst -->|hand-off: reconciled weekly numbers| performance-media-buyer
+  performance-media-buyer -->|hand-off: fatigue list and refresh requests| creative-strategist
+  creative-strategist -->|hand-off: scaled cells for organic and lifecycle reuse| lifecycle-organic-marketer
+  performance-media-buyer -->|hand-off: pacing decision and its evidence| studio-producer
+  lifecycle-organic-marketer -->|hand-off: sequence performance and open blockers| studio-producer
+```
 
-The same primitives serve engineering, operations, business infrastructure, and
-knowledge work:
+The plugin prints this card after every change to a squad. This one closes
+[examples/full-funnel-agency.md](examples/full-funnel-agency.md), where eight proposed
+workstreams are consolidated into five seats and every file the run produced is in the
+repo. The client is fictional.
 
-| Domain | Example outcome | Bespoke role shape |
+## Quickstart
+
+In Claude Code:
+
+```text
+/plugin marketplace add cheeky-amit/cheeky-squad-os
+/plugin install cheeky-squad-os@cheeky-squad-os
+```
+
+Start a fresh session, then:
+
+| Step | Command | What you get |
 | --- | --- | --- |
-| Engineering | Ship a measured homepage migration | brand editor, UI builder, QA runner |
-| Operations | Produce a weekly competitor movement memo | source reader, analyst, editor |
-| Business infrastructure | Rank lifecycle fixes by revenue impact | data puller, compliance checker, report writer |
-| Knowledge work | Deliver a build-vs-buy decision | evidence reader, modeler, decision writer |
+| 1 | `/cheeky-squad-os:squad-onboard` | A measurable goal in `.squad/goal.md`, a cadence, and the roles it needs, confirmed one at a time |
+| 2 | `/cheeky-squad-os:squad-spawn` | The roles dispatched, each inside its own file scope |
+| 3 | `/cheeky-squad-os:squad-verify` | `.squad/verification.md`: each done-signal checked against evidence |
 
-“Squad” describes disciplined coordination, not magical autonomy. The system does not
-make providers equivalent where they are not, and it does not turn a written ownership
-boundary into enforcement by saying it more confidently.
+Add a role later with `/cheeky-squad-os:squad-role`; list, deactivate or export roles
+with `/cheeky-squad-os:squad-roster`.
 
-## The two independent choices
+Requirements: Claude Code, Git, Bash and `jq`, on macOS or Linux. Windows is not
+supported while the shared runtime depends on Bash.
 
-Execution cadence and export destination answer different questions:
-
-| Choice | Values | Question answered |
-| --- | --- | --- |
-| Execution cadence | `one-time`, `multi-use`, `evergreen` | How often and by which dispatch path does the squad run? |
-| Export destination | `session`, `project`, `user`, `plugin` | Where may this exact snapshot be discovered? |
-
-Adding a destination does not create a fourth mode. Existing Claude squads with a
-legacy roster keep their current cadence and behavior. Migration happens in memory;
-the exporter never relocates, renames, or rewrites an existing squad before showing the
-complete plan and receiving a matching confirmation.
-
-## How authoring works
-
-The existing lifecycle remains the authoring surface:
+## How it works
 
 ```mermaid
 flowchart LR
@@ -90,240 +97,135 @@ flowchart LR
   ROSTER --> SPAWN["squad-spawn"]
   SPAWN --> VERIFY["squad-verify"]
   ROSTER --> EXPORT["squad-roster export"]
-  EXPORT --> CLAUDE["Claude snapshot"]
+  EXPORT --> CLAUDE["Claude Code snapshot"]
   EXPORT --> CODEX["Codex snapshot"]
 ```
 
-1. `squad-onboard` writes a measurable north-star goal and selects the cadence.
-2. `squad-role` derives only the roles the goal needs.
-3. `squad-roster` owns the canonical roster and its human-readable view.
-4. `squad-env`, `squad-spawn`, `squad-world`, `squad-partner`, and
-   `squad-verify` provision, dispatch, ground, supervise, and judge the work.
-5. `squad-roster export` previews a provider-specific snapshot. Export is a verb on
-   the existing lifecycle skill, not a second role-authoring system.
+Nine skills and three hooks. Five ideas carry most of the weight:
 
-The Claude plugin still provides three lifecycle hooks: `SessionStart` loads the goal,
-`UserPromptSubmit` makes drift visible, and `PermissionRequest` narrowly auto-approves
-eligible writes for registered Claude roles. Their exact behavior is documented in
-[ARCHITECTURE.md](ARCHITECTURE.md). Codex exports do not register an equivalent
-file-scope auto-approval gate in v1.1. The Claude hook is not a firewall: an
-out-of-scope operation defers to the normal permission dialog, where the human can
-approve it.
+1. **One goal, written down.** Every role reads the same `.squad/goal.md`. A prompt that
+   drifts from it is tagged, so the drift is visible.
+2. **Five seats.** A squad holds at most five active roles. A plan that wants a sixth is
+   consolidated, not exempted.
+3. **Roles own files.** Each role declares the paths it may write. Writes inside that
+   scope are approved for you; everything else comes to you as a normal prompt.
+4. **Plan before acting.** A role publishes what it intends to do before its first
+   write is approved.
+5. **Done means evidence.** `squad-verify` grades each done-signal against what is on
+   disk and records the verdict in one file.
 
-## Quickstart
+Roles can also start with researched skills instead of a blank page: `squad-role`
+looks for open-source skills that teach the role its domain and how to operate its
+platform, proposes them for your approval, and says so when nothing fits.
 
-### Use the Claude lifecycle plugin
-
-```text
-/plugin marketplace add cheeky-amit/cheeky-squad-os
-/plugin install cheeky-squad-os@cheeky-squad-os
-/cheeky-squad-os:squad-onboard
-```
-
-Start a fresh Claude Code session (or reload plugins), then generate roles, spawn, and
-verify:
-
-```text
-/cheeky-squad-os:squad-role
-/cheeky-squad-os:squad-spawn
-/cheeky-squad-os:squad-verify
-```
-
-Claude Code, `jq`, Git, and Bash are the runtime prerequisites for the full Claude
-lifecycle. Hooks degrade safely when optional tooling is absent.
-
-### Install the export CLI for this checkout
-
-```bash
-python3 -m pip install -e .
-squad-export --help
-```
-
-The Python package supports Python 3.11 or newer. `plan`, `apply`, `validate`, and
-`uninstall` are deterministic commands; provider artifacts are plain Markdown, JSON,
-and TOML plus vendored Bash runtime where required.
-
-### Test a standalone Codex export locally
-
-A `plugin` destination includes a valid local marketplace at
-`.agents/plugins/marketplace.json` and an installable package under
-`plugins/<squad-namespace>/`. Generation stops before either activation command:
-
-```bash
-cd /absolute/path/to/generated-squad
-codex plugin marketplace add "$(pwd -P)"
-codex plugin add <squad-namespace>@<squad-namespace>
-```
-
-Read the exact namespaced command from the generated `ACTIVATION.md`. The source checkout's
-root `.codex-plugin/plugin.json` is structurally valid, but the checkout is deliberately
-not presented as a marketplace with a misleading `./` source. Use a generated plugin export
-or a personal marketplace laid out as `plugins/cheeky-squad-os` for local development. No
-public Codex marketplace submission has been made.
+The three cadences (`one-time`, `multi-use`, `evergreen`) decide how the squad is
+dispatched. [ARCHITECTURE.md](ARCHITECTURE.md) has the full design and
+[LOGIC.md](LOGIC.md) the decision flow of every hook and skill.
 
 ## Export a squad
 
-Create `.squad/manifest.json` using schema v2. This example exports both providers to
-the selected repository while Claude owns shared runtime behavior:
+A squad you authored once can be compiled into a self-contained snapshot for Claude
+Code, Codex, or both. The snapshot works without this plugin installed.
+
+Inside Claude Code, ask `/cheeky-squad-os:squad-roster` to export and it runs these
+steps for you. From a terminal:
+
+```bash
+python3 -m pip install -e .        # Python 3.11+, from a checkout of this repo
+
+squad-export plan \
+  --manifest .squad/manifest.json --roster .squad/roster.json \
+  --target "$PWD" --plan-file /tmp/plan.json
+```
+
+`plan` writes nothing. It prints every file it would create or delete and a `plan_id`:
 
 ```json
 {
-  "schema_version": 2,
-  "squad": {
-    "id": "acme-release-readiness",
-    "name": "Release readiness",
-    "description": "Review evidence and prepare the release decision"
-  },
-  "execution_mode": "one-time",
-  "destination": "project",
-  "providers": ["claude", "codex"],
-  "runtime_owner": "claude",
-  "export_version": "1.1.0"
+  "plan_id": "8a7b2cffcd46e384…",
+  "deletes": [],
+  "writes": [
+    { "path": ".claude/agents/cheeky-dportability-hdemo--evidence-reader.md", "size": 2276 },
+    { "path": ".codex/agents/cheeky-dportability-hdemo--evidence-reader.toml", "size": 1374 },
+    { "path": ".agents/skills/cheeky-dportability-hdemo-role-evidence-hreader/SKILL.md", "size": 1408 }
+  ]
 }
 ```
 
-Then preview the exact mutation set:
+`apply` repeats the same inputs with `--confirm-plan-id <plan_id>`. If the manifest,
+the roster or the target changed in between, the ID no longer matches and nothing is
+written.
 
-```bash
-squad-export plan \
-  --manifest .squad/manifest.json \
-  --roster .squad/roster.json \
-  --target "$PWD" \
-  --plan-file /tmp/release-readiness-plan.json
-```
+| Destination | Where the squad becomes available | Rule |
+| --- | --- | --- |
+| `session` | The current invocation only | Writes no files |
+| `project` | One Git repository | Never leaves that repository |
+| `user` | Your home directory | Needs a second `--confirm-global-write` |
+| `plugin` | Nowhere until you install it | Generates a package; never installs it |
 
-Review every write and delete plus the printed `plan_id`. Apply only that plan by
-repeating the same inputs and supplying the exact ID:
+Every export leaves a receipt. Re-export and uninstall touch only files that receipt
+owns and that you have not edited since. [docs/portability.md](docs/portability.md)
+covers each destination, and [examples/portable-export.md](examples/portable-export.md)
+walks through one end to end.
 
-```bash
-squad-export apply \
-  --manifest .squad/manifest.json \
-  --roster .squad/roster.json \
-  --target "$PWD" \
-  --plan-file /tmp/release-readiness-plan.json \
-  --confirm-plan-id '<plan_id from preview>'
-```
+## Examples
 
-Any source byte, target state, manifest, roster, or generated artifact change makes the
-confirmation stale and application stops. After application:
-
-```bash
-squad-export validate \
-  --target "$PWD" \
-  --destination project \
-  --squad-id acme-release-readiness
-```
-
-See [docs/portability.md](docs/portability.md) for every destination and the receipt
-contract. A complete walkthrough lives in
-[examples/portable-export.md](examples/portable-export.md).
-
-## Four destinations
-
-| Destination | Discovery scope | Write boundary | Extra rule |
+| Example | Kind of work | Cadence | Roles |
 | --- | --- | --- | --- |
-| `session` | Current invocation only | No filesystem discovery or global writes | Returns a prompt-baked squad definition |
-| `project` | Selected Git repository only | Inside that repository root | Never touches another checkout or the user home |
-| `user` | Explicit user-level installation | Exactly the passed home directory | Requires a second `--confirm-global-write`; every artifact is namespaced and receipted |
-| `plugin` | None until the creator activates it | Existing creator-selected directory | Generates both standalone provider packages when selected; never installs or enables them |
+| [Klaviyo lifecycle audit](examples/klaviyo-audit.md) | Business infrastructure | One-time | 3 |
+| [Homepage redesign](examples/landing-page-redesign.md) | Engineering | Multi-use | 3 |
+| [Weekly competitive intel](examples/weekly-competitive-intel.md) | Operations | Evergreen | 3 |
+| [Full-funnel marketing agency](examples/full-funnel-agency.md) | Marketing | Multi-use | 5, consolidated from 8 |
+| [Portable export](examples/portable-export.md) | Packaging for Claude Code and Codex | n/a | 2 |
 
-`user` is never the default. `project` and `plugin` are not synonyms: project output is
-repository-local discovery state; plugin output is a transportable package awaiting a
-separate activation decision. Generation and installation are always different acts.
+## What is enforced, and what is not
 
-## Portable contracts
+A written boundary is not a mechanism, and this project labels the difference
+everywhere it makes a claim:
 
-`.squad/manifest.json` schema v2 records squad identity, cadence, destination, selected
-providers, one runtime owner, and export version. `.squad/roster.json` schema v2 records
-provider-neutral roles:
-
-- `purpose` and discovery `description`;
-- `file_ownership.include` and `.exclude`;
-- portable `capabilities`;
-- a reasoning profile and effort;
-- optional environment needs and provider overrides.
-
-Legacy Claude rosters are accepted through deterministic, in-memory migration. Existing
-files are left where they are until a preview explicitly names a change and the user
-confirms the matching content-addressed plan.
-
-Provider adapters own syntax:
-
-- Claude compiles namespaced Markdown agents and, for plugin output, a self-contained
-  Claude plugin with the selected runtime owner’s hooks, skills, scripts, and templates.
-- Codex project/user output compiles namespaced TOML agents (`name`, `description`,
-  `developer_instructions`) and repository-local skills. The standalone package has a
-  native `.codex-plugin/plugin.json`, a local marketplace wrapper, and prompt-baked roles
-  because Codex plugins do not directly package custom-agent discovery.
-
-## Safety and truthful governance
-
-Every snapshot is vendored and immutable until an explicit re-export. A receipt records
-only files the exporter owns. Re-export and uninstall may replace or remove only those
-receipt-owned files when their hashes still match; modified files are preserved and
-reported. Unowned collisions, path traversal, symlink escapes, filesystem roots,
-home-directory misuse, and ambiguous overwrites fail safely.
-
-Private or live state is excluded by default, including `.squad/partner.md`, `.env*`,
-role workspaces, engagement records, secrets, and other live squad state.
-
-Capability labels are deliberate:
-
-- **mechanically enforced** — the exporter or provider runtime rejects a violating act;
-- **sandbox-enforced** — the active provider sandbox limits the act;
-- **instructional** — the role is told the boundary, but no blocking mechanism proves it;
-- **unsupported** — the provider does not offer the claimed behavior in this release.
-
-The detailed cross-provider matrix is in
-[docs/compatibility-security.md](docs/compatibility-security.md). The important v1.1
-boundary is simple: Codex mutating roles dispatch sequentially, and Codex file ownership
-is instructional. We do not claim mechanical scope enforcement for it.
-
-## Platform and compatibility
-
-- macOS and Linux are supported.
-- Windows is unsupported while the shared runtime depends on Bash.
-- Claude and Codex are first-class outputs; creators may select either one or both.
-- Existing Claude squads without manifest v2 retain legacy behavior.
-
-Provider activation guides:
-
-- [Claude Code](docs/providers/claude.md), based on Claude’s official
-  [subagent](https://code.claude.com/docs/en/sub-agents) and
-  [plugin](https://code.claude.com/docs/en/plugins-reference) contracts.
-- [Codex](docs/providers/codex.md), including the standalone
-  [plugin package](https://developers.openai.com/plugins/build/plugins) and prompt-baked
-  dispatch boundary.
-
-## Repository map
-
-| Path | Responsibility |
+| Label | Meaning |
 | --- | --- |
-| `schemas/` | v2 manifest, roster, role, and export-plan JSON Schemas |
-| `src/cheeky_squad_portability/contracts.py` | frozen provider-neutral dataclasses and boundary validation |
-| `migration.py` | pure legacy-to-v2 migration |
-| `adapters/` | Claude and Codex byte compilers |
-| export engine and CLI | plan, apply, validate, uninstall, receipts, rollback |
-| `skills/` | the nine existing lifecycle/authoring skills |
-| `hooks/` | Claude lifecycle hooks |
-| `templates/` | generated Claude lifecycle artifacts and workflow template |
-| `tests/` | Bats, pytest, goldens, schemas, smoke tests, and docs checks |
+| **mechanically enforced** | The exporter or the provider runtime rejects the act |
+| **sandbox-enforced** | The provider's sandbox limits the act |
+| **instructional** | The role is told the boundary; nothing blocks a violation |
+| **unsupported** | The provider does not offer the behavior in this release |
+
+Two limits worth knowing before you rely on it:
+
+- **The Claude permission hook is not a firewall.** It approves in-scope writes for you
+  and defers everything else to the normal permission prompt, where you can still say
+  yes. It never auto-approves files that configure an agent harness, git, or CI.
+- **Codex file ownership is instructional.** Codex exports do not register a
+  file-scope gate, and Codex roles that write run one at a time.
+
+The full matrix is in
+[docs/compatibility-security.md](docs/compatibility-security.md). To report a
+vulnerability, see [SECURITY.md](SECURITY.md).
+
+## Documentation
+
+| Read | For |
+| --- | --- |
+| [ARCHITECTURE.md](ARCHITECTURE.md) | The design: hard rules, skills, hooks, data files |
+| [LOGIC.md](LOGIC.md) | Decision flow of each hook and skill, as diagrams |
+| [docs/portability.md](docs/portability.md) | Export destinations, plans, receipts |
+| [docs/compatibility-security.md](docs/compatibility-security.md) | What each provider enforces |
+| [docs/providers/claude.md](docs/providers/claude.md), [codex.md](docs/providers/codex.md) | Activating an exported squad |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | What is shipped and what is next |
+| [CHANGELOG.md](CHANGELOG.md) | Release history |
 
 ## Development
 
 ```bash
-ruff check src tests/python
-ruff format --check src tests/python
+python3 -m pip install -e '.[dev]'
+ruff check src tests/python && ruff format --check src tests/python
 PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests
 shellcheck hooks/*.sh skills/**/scripts/*.sh tests/*.sh
 bats tests/*.bats
-bash tests/mermaid-lint.sh
-bash tests/workflow-syntax.sh
 ```
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing contracts, adapters, generated
-artifacts, or enforcement language. Releases require code, security, and documentation
-review; no specialist approves their own work.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the full gate and the rules for changing
+contracts, adapters, and enforcement language.
 
 ## License
 

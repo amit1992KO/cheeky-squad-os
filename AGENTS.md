@@ -7,7 +7,7 @@ self-contained snapshot for Claude Code, Codex, or both. Execution cadence
 (`one-time`, `multi-use`, `evergreen`) and export destination (`session`, `project`,
 `user`, `plugin`) are independent choices.
 
-Version 1.1.0 has three architectural layers:
+The exporter has three architectural layers:
 
 - `contracts.py`, `migration.py`, and `plan.py` own provider-neutral schemas,
   deterministic legacy migration, and content-addressed plans.
@@ -61,3 +61,4 @@ Preserve unrelated working-tree changes and never commit credentials or `.env` f
   security posture
 - [docs/providers/claude.md](docs/providers/claude.md) and
   [docs/providers/codex.md](docs/providers/codex.md): provider-specific activation
+- [SECURITY.md](SECURITY.md): how to report a vulnerability and what is in scope
