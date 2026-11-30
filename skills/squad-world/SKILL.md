@@ -54,7 +54,7 @@ Status: live | superseded | retired
 Notes: <optional>
 ```
 
-`Grade` is the **same four-value vocabulary** as the engagement record (`templates/role-plan.md`) — one glossary across the plugin, never a second one, never a number:
+`Grade` is the **same four-value vocabulary** as the engagement record (`${CLAUDE_PLUGIN_ROOT}/templates/role-plan.md`) — one glossary across the plugin, never a second one, never a number:
 
 - **confirmed** — checked directly, right now. Source names the file/command/URL that proves it.
 - **reported** — carried in from somewhere else. Source names who or what said it.
@@ -146,7 +146,7 @@ Mark a belief no longer true — it stays on disk (no delete), status changes.
 
 ### research
 
-**The ledger's primary producer — findings from the world, not the human's own say-so.** Invoked by `squad-onboard`'s mode-inference message (rides that existing beat — not a new one) once the goal is confirmed, or directly by the human re-running it later ("research whether X changed", "research the domain first"). Writes only to `.squad/world/claims-research.md`, using the exact same block schema as every other claims file (`templates/world-claims.md`, verbatim — no second schema). Two gates, both the human's (R1) — neither is a yes/no prompt; "adjusted" means a real edit.
+**The ledger's primary producer — findings from the world, not the human's own say-so.** Invoked by `squad-onboard`'s mode-inference message (rides that existing beat — not a new one) once the goal is confirmed, or directly by the human re-running it later ("research whether X changed", "research the domain first"). Writes only to `.squad/world/claims-research.md`, using the exact same block schema as every other claims file (`${CLAUDE_PLUGIN_ROOT}/templates/world-claims.md`, verbatim — no second schema). Two gates, both the human's (R1) — neither is a yes/no prompt; "adjusted" means a real edit.
 
 **Gate 1 — the plan.** Derive 3–6 questions from the already-approved goal: one per checkable noun-phrase in the outcome, one per Definition-of-done signal whose baseline or threshold could be stale, one open slot for user-supplied documents. Cut any question whose answer would not change the decomposition or a role. Show them numbered, each with a proposed source annotation — a visibly absent class marked inline (`source: Klaviyo connector (not connected — supply an export or drop the question)`) — and print the cost at the offer: roughly how long (a few attended minutes) and roughly how many sources (up to 4 classes per question), before any squad work begins. Accepting wholesale is one word (`go`); skipping is one word (`skip`) and the decomposition proceeds from priors exactly as it does today. The human may instead edit, add, or drop questions in the same reply.
 

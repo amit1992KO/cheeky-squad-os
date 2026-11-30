@@ -229,6 +229,11 @@ path_in_scope() {
 # count_owned_files <newline-includes> <newline-excludes> — count each regular
 # deliverable once, excluding .squad/.git and applying v2 exclusions before
 # includes. This avoids double-counting files covered by overlapping includes.
+#
+# Three trees are never walked: .git, .claude/worktrees (each entry is a full
+# checkout of the repository, so a broad scope would count every file again
+# per worktree) and node_modules at any depth (installed dependencies, never a
+# role's deliverable). Pruning them also keeps the walk fast on large repos.
 count_owned_files() {
   local includes="$1" excludes="$2" file rel glob included excluded count=0
   while IFS= read -r file; do
@@ -247,7 +252,8 @@ count_owned_files() {
       if path_in_scope "$rel" "$glob"; then included=1; break; fi
     done <<< "$includes"
     [ "$included" -eq 0 ] || count=$((count + 1))
-  done < <(find . -path ./.git -prune -o -type f -print 2>/dev/null)
+  done < <(find . \( -path ./.git -o -path ./.claude/worktrees -o -name node_modules \) \
+    -prune -o -type f -print 2>/dev/null)
   printf '%s' "$count"
 }
 

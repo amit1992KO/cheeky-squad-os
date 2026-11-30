@@ -66,8 +66,9 @@ created: <ISO-8601>
     stop:  <mid-run bound> — the role self-polices this while working;
            there is no external monitor. Hitting it ends the run: the
            role writes .squad/role-plan-<role>.md with status: escalated
-           and fired: set to this bullet verbatim (see templates/role-
-           plan.md), then stops. That file is the only hand-back.
+           and fired: set to this bullet verbatim, fills the record's
+           three escalation sections, then stops. That file is the only
+           hand-back.
 
   A condition that cannot be checked is not a condition. Contrast:
     needs: the Klaviyo MCP connector responds to a read      <- checkable:

@@ -460,3 +460,23 @@ render_workflow_prompt() {
   run bash "$BATS_TEST_DIRNAME/workflow-syntax.sh" "$PLAIN"
   [ "$status" -eq 1 ]
 }
+
+# --- The workflow dispatch template is self-contained ----------------------------
+#
+# A spawned role runs in the user's project, where the plugin's templates/
+# directory does not exist. A prompt that says "follow templates/role-plan.md"
+# points the role at a file it cannot open, so the schemas it needs ride the
+# prompt itself.
+
+@test "workflow template: the spawned prompt names no plugin template file" {
+  command -v node >/dev/null || skip "node not installed"
+  TEMPLATE="$BATS_TEST_DIRNAME/../templates/squad-dispatch.workflow.js"
+  run render_workflow_prompt '{"goal":"G","roles":[{"name":"scout"}]}'
+  [ "$status" -eq 0 ]
+  [[ "$output" != *"templates/"* ]] || false
+  # the engagement-record and hand-off schemas are inlined instead
+  [[ "$output" == *"status: active"* ]] || false
+  [[ "$output" == *"## What would unblock"* ]] || false
+  [[ "$output" == *"## How to consume"* ]] || false
+  [[ "$output" == *"## Caveats"* ]] || false
+}

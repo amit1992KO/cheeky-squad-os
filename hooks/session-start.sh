@@ -53,7 +53,11 @@
 # section_lines). jq stays reserved for what actually needs it here: safe
 # JSON-escaping of arbitrary, multi-line, user-authored goal content.
 #
-# ABSENCE CONTRACT: no .squad/ dir, no role-plan-*.md records, or a count of
+# NO .squad/ DIRECTORY: the hook emits nothing at all, not even the no-goal
+# nudge. The nudge is for a project that has started a squad (a .squad/
+# directory exists) but has no goal yet.
+#
+# ABSENCE CONTRACT: no role-plan-*.md records, or a count of
 # zero produces NO notice — output is byte-identical to a build that never
 # shipped this feature. Same contract for the partner model: no
 # .squad/partner.md, or a zero-byte one, appends nothing — output is
@@ -124,6 +128,12 @@ if [ -n "$PLUGIN_MANIFEST" ] && [ -f "$PLUGIN_MANIFEST" ]; then
   ' "$CONTEXT_INDEX" >/dev/null 2>&1 || exit 0
 elif [ -f "$PROJECT_MANIFEST" ]; then
   manifest_allows_claude_runtime "$PROJECT_MANIFEST" || exit 0
+elif [ ! -d "$SQUAD_DIR" ]; then
+  # A project that has never used a squad gets nothing in its context: no
+  # goal, no nudge, no notice. The plugin is often enabled for every project,
+  # so a nudge here would ride along in sessions that have nothing to do
+  # with squads.
+  exit 0
 fi
 
 # --- Open-escalation count (no jq — grep + awk only) --------------------------

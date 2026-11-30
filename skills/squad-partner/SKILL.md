@@ -68,7 +68,7 @@ updated: <ISO-8601 datetime>
 ## Beliefs to check
 ```
 
-Exactly these three sections, in this order — no more, no fewer. `templates/partner.md` carries the full annotated schema and a worked example; read it before drafting.
+Exactly these three sections, in this order — no more, no fewer. `${CLAUDE_PLUGIN_ROOT}/templates/partner.md` carries the full annotated schema and a worked example; read it before drafting.
 
 **Why three, and not more:**
 

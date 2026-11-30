@@ -42,6 +42,7 @@ Goals are saved at `.squad/goal.md` with this exact structure:
 mode: one-time | multi-use | evergreen
 created: <ISO-8601 datetime>
 target: <ISO-8601 deadline or "ongoing">
+skill_onboarding: user | auto
 ---
 
 # Squad goal
@@ -60,7 +61,7 @@ target: <ISO-8601 deadline or "ongoing">
 - <explicit exclusion 2>
 ```
 
-The frontmatter is required. `target` is `"ongoing"` for evergreen mode and an ISO-8601 date otherwise.
+The frontmatter is required. `target` is `"ongoing"` for evergreen mode and an ISO-8601 date otherwise. `skill_onboarding` uses the roster's `approval_mode` vocabulary: `user` (the human approves each onboarded skill) or `auto`. A goal written before this field existed has none, and absence means `user`.
 
 ## Operations
 
@@ -77,16 +78,34 @@ If the user asks "what's our goal", "show the goal", or similar:
 This path is normally invoked by `squad-onboard` at its **Step 3**, with a pre-confirmed outcome from the user and the just-inferred mode — before the research offer, not at the end of the flow. Everything after that point reads the goal from disk rather than from the transcript: rule #4's prompt-baking, the research verb's contradiction stop (which must quote a line from the file), and `squad-role`'s preflight.
 
 1. Confirm `.squad/goal.md` does not exist. If it does, route to **replace** instead.
-2. Create `.squad/` if needed (`mkdir -p`).
+2. Create `.squad/` if needed (`mkdir -p`), then write the managed `.squad/.gitignore`.
+   It keeps the squad's per-run files out of git, and it lives inside
+   `.squad/` so the project's root `.gitignore` is never touched. Its patterns are
+   relative to `.squad/`:
+
+   ```gitignore
+   # Managed by cheeky-squad-os: per-run squad files.
+   /role-plan-*
+   /role-comm-*
+   /workspaces/
+   ```
+
+   If the file already exists, append only the pattern lines it lacks and keep every
+   line already there. Mention the file in the step 5 report, so the human sees it.
+   It deliberately leaves `partner.md` alone: whether the partner model is committed
+   is the human's choice, offered by `squad-partner` when the file is created.
+   `.claude/worktrees/` sits outside `.squad/`, so this file cannot cover it.
 3. Compose the file with the schema above, using:
    - `mode`: inferred or user-overridden from onboarding
    - `created`: current UTC time in ISO-8601
    - `target`: deadline from the outcome statement, or `"ongoing"` for evergreen
+   - `skill_onboarding`: `user` or `auto`, as the human answered at onboarding;
+     `user` when they had no preference
    - Body: the user-confirmed outcome paragraph
    - Definition of done: 3–5 observable signals derived from the outcome
    - Out of scope: anything the user explicitly excluded
 4. Write the file.
-5. Print: *"Squad goal saved to `.squad/goal.md`. The SessionStart hook will inject it into every new session."*
+5. Print: *"Squad goal saved to `.squad/goal.md`. The SessionStart hook will inject it into every new session. `.squad/.gitignore` keeps per-run files and sandboxes out of git."*
 
 ### Replace
 
@@ -160,6 +179,7 @@ Before writing, sanity-check:
 
 - The body paragraph contains at least one number or measurable phrase (revenue, conversion, time bound, count, percentage).
 - `target` parses as a valid ISO-8601 date or is the literal string `"ongoing"`.
+- `skill_onboarding`, when present, is `user` or `auto`.
 - Definition of done has at least one bullet.
 - Frontmatter is valid YAML.
 

@@ -1,6 +1,6 @@
 ---
 name: squad-spawn
-description: Use when the user wants to dispatch the squad to actually do the work — phrases like "dispatch the squad", "spawn the team", "start the work", "run it", "go", "kick off", "let's do it", or any "ready to start" signal after onboarding and role generation. Branches on the squad's mode — One-time spawns subagents, Multi-use spawns Agent Teams teammates (each referenced by name; spawn.sh optionally pre-creates one git worktree per role as a working directory), Evergreen surfaces scheduling options for the user to choose. Bakes the full text of .squad/goal.md and each role's declared goal reference into every spawn prompt — that is the only reliable context channel from parent to worker.
+description: Use when the user wants to dispatch the squad to actually do the work — phrases like "dispatch the squad", "spawn the team", "start the work", "kick off the squad", "run the squad", or a "ready to start" signal after squad onboarding and role generation. Branches on the squad's mode — One-time spawns subagents, Multi-use spawns Agent Teams teammates (each referenced by name; spawn.sh optionally pre-creates one git worktree per role as a working directory), Evergreen surfaces scheduling options for the user to choose. Bakes the full text of .squad/goal.md and each role's declared goal reference into every spawn prompt — that is the only reliable context channel from parent to worker.
 license: MIT
 allowed-tools: [Read, Bash, Agent]
 ---
@@ -179,10 +179,14 @@ Seeded reference material is under the sandbox.
 
 # Step 0 — publish your engagement record (hard rule #11)
 Before your first write to anything else, write your engagement record to
-`.squad/role-plan-<role.name>.md`, using the schema in `templates/role-plan.md`:
+`.squad/role-plan-<role.name>.md`, with exactly this shape:
 frontmatter `role: <role.name>`, `created: <ISO-8601>`, `status: active`;
 body sections in order — `## Task read`, `## Intended approach`,
-`## Deliverables`, `## Assumptions`, `## Amendments`. Grade every assumption
+`## Deliverables` (one backtick-quoted path per bullet), `## Assumptions` (each
+bullet starts with its grade tag, as in `- [assumed] …`), `## Amendments`.
+`status` is `active`, `amended` (append a timestamped note under
+`## Amendments`; never rewrite the sections above it), or `escalated`
+(below) — no other value. Grade every assumption
 with exactly one of `[confirmed]`, `[reported]`, `[inferred]`, `[assumed]` —
 never a number — and for every `[assumed]` bullet, name what breaks:
 `if wrong → <deliverable or DoD signal>`. This path is granted
@@ -205,9 +209,9 @@ there is. Instead:
 1. Update your own engagement record (`.squad/role-plan-<role.name>.md`) in
    place: set frontmatter `status: escalated` and `fired: <the bullet that
    fired, verbatim from ## Stop conditions>`.
-2. Fill three sections at the end of the record's body, exactly as
-   `templates/role-plan.md` describes: `## What happened` (which condition
-   fired, on what evidence, at which numbered step of your `## Intended
+2. Fill three sections at the end of the record's body: `## What
+   happened` (which condition fired, on what evidence, at which numbered
+   step of your `## Intended
    approach` you were on — "it seemed stuck" is not evidence, "step 3,
    `POST /flows/{id}/actions`, returned 403 on the second attempt" is),
    `## State of the work` (one line per path in `## Deliverables`: complete
@@ -236,7 +240,7 @@ record is not optional even though you also returned a status.
 # Your task on this invocation
 <task description — see below per mode>
 
-Read .squad/goal.md and .squad/role-goal-<role.name>.md at any time during your work. Stay inside your file scope. Hand off deliverables by writing to your scope. When a deliverable is ready for another role, publish a hand-off manifest at .squad/role-comm-<role.name>--<consumer>.md (shape: templates/role-comm.md — what's ready, how to consume, caveats).
+Read .squad/goal.md and .squad/role-goal-<role.name>.md at any time during your work. Stay inside your file scope. Hand off deliverables by writing to your scope. When a deliverable is ready for another role, publish a hand-off manifest at .squad/role-comm-<role.name>--<consumer>.md: frontmatter `from: <role.name>`, `to: <consumer>`, `created: <ISO-8601>`, `status: ready`; then `## What's ready` (one artifact path per bullet, with a one-line description), `## How to consume` (read order, entry point, format notes), and `## Caveats` (known gaps; leave it empty only if the consumer may rely on everything). Overwrite your own earlier manifest to the same consumer; if the consumer may already have read it, set `status: superseded` on it instead of deleting it.
 ```
 
 Include the workspace block only for roles that have an `environment`; omit it otherwise. Include the Step 0 block and the "Your stop conditions" block always — both are baked unconditionally, in every mode, with no opt-out. A role with an empty `## Stop conditions` section (shouldn't happen post-`squad-role`, but don't assume) still gets the contract block — it just has nothing to fire on. The "Onboarded skills" block is conditional too, but unlike the two below, its yes/no is decided per-role, not once for the whole dispatch — read straight from that role's own roster entry (`onboarded_skills`) when building its prompt, and never bake an empty heading. Resolve every `local_path` in it to an absolute path before baking it in: a worktree checkout won't have `.squad/skills/**` if it isn't tracked in git, so the relative form can silently point at nothing. The "Shared world model" block and the "Partner model" block are the two sections in this template that are decided *once, for the whole dispatch*, per steps 9 and 10 above respectively — every role in a given dispatch gets the same yes/no on each, since both reflect state that's squad-wide (or project-wide, for the partner model) rather than anything role-specific. Never bake an empty "Partner model" heading — absent or empty `.squad/partner.md` means the section is left out entirely, not printed with nothing under it.
@@ -269,7 +273,7 @@ You (a skill) **cannot launch a workflow yourself** — the only triggers are th
 
 > *"This squad has N roles — it's a good fit for the Workflow dispatch path: deterministic fan-out, structured hand-offs, resumable in-session. Run `/cheeky-squad-os:squad-workflow` to dispatch it that way (you'll be asked to approve the workflow run). Note: workflow subagents run with file edits auto-approved, so a role's writes are not gated by its file_scope on that path — it fans out read/analyze roles with self-policed scoped writes; keep code-mutating roles on this direct path. A role that hits a stop condition on this path returns `status: "blocked"` from its step AND still writes its engagement record with `status: escalated` — `verify.sh` trusts only the record, never the step's return value alone."*
 
-Then stop, or proceed with the direct-`Agent` path if the user prefers it. See the ["Dynamic Workflows"](../../ARCHITECTURE.md) section of `ARCHITECTURE.md` for where this fits and the canonical script shape in `templates/squad-dispatch.workflow.js`.
+Then stop, or proceed with the direct-`Agent` path if the user prefers it. See the ["Dynamic Workflows"](../../ARCHITECTURE.md) section of `ARCHITECTURE.md` for where this fits and the canonical script shape in `${CLAUDE_PLUGIN_ROOT}/templates/squad-dispatch.workflow.js`.
 
 ### Mode: Multi-use
 

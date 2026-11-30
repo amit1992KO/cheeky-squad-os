@@ -6,7 +6,7 @@
 #   goal injected · no-goal nudge unchanged · one open escalation notified ·
 #   escalation resolved via resolved_escalations not notified · multiple
 #   escalations counted · status: active not counted · malformed
-#   verification.md degrades safely · no .squad/ at all · exit 0 on every
+#   verification.md degrades safely · no .squad/ at all emits nothing · exit 0 on every
 #   path · byte-identical output when nothing is escalated.
 #
 # THE LOAD-BEARING INVARIANT is exercised indirectly here: "resolved" is
@@ -116,6 +116,7 @@ Ship the thing.'
 }
 
 @test "no-goal nudge is unchanged when nothing is escalated" {
+  mkdir -p "$PROJECT_DIR/.squad"
   run_hook
   [ "$status" -eq 0 ]
   [ "$(ctx)" = "no squad goal set — run /cheeky-squad-os:squad-onboard to set one" ]
@@ -194,11 +195,21 @@ Ship the thing.'
 
 # --- byte-identical absence contract -------------------------------------------
 
-@test "no .squad/ at all: output identical to no-goal baseline" {
-  # PROJECT_DIR has no .squad/ whatsoever — not even the directory.
+@test "no .squad/ at all: the hook emits nothing" {
+  # PROJECT_DIR has no .squad/ whatsoever — not even the directory. A project
+  # that never used a squad gets no nudge in its context, on any session.
   run_hook
   [ "$status" -eq 0 ]
-  [ "$(ctx)" = "no squad goal set — run /cheeky-squad-os:squad-onboard to set one" ]
+  [ -z "$output" ]
+}
+
+@test "no .squad/ at all: still silent when jq is missing" {
+  bindir="$(mktemp -d)"
+  for b in bash cat grep awk; do ln -s "$(command -v "$b")" "$bindir/$b"; done
+  run env -i PATH="$bindir" CLAUDE_PROJECT_DIR="$PROJECT_DIR" bash -c "printf '{}' | '$HOOK'"
+  rm -rf "$bindir"
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
 }
 
 @test "output is byte-identical whether or not the escalation machinery ran, when nothing is escalated" {

@@ -334,7 +334,7 @@ target: <ISO-8601 deadline | "ongoing">
       "purpose": "Pull Klaviyo flow performance via MCP and dump as JSON",
       "agent_file": ".claude/agents/klaviyo-data-puller.md",
       "role_goal": ".squad/role-goal-klaviyo-data-puller.md",
-      "file_scope": ["reports/klaviyo/**", "data/klaviyo/**", ".squad/workspaces/klaviyo-data-puller/**"],
+      "file_scope": ["reports/klaviyo/**", "data/klaviyo/**"],
       "tools": ["Read", "Write", "Bash", "mcp__claude_ai_Klaviyo__*"],
       "model": "sonnet",
       "environment": {
