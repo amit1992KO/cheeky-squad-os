@@ -605,7 +605,7 @@ def test_two_roles_that_compile_to_one_provider_id_are_rejected() -> None:
         ("roster.schema.json", "roster-v2.json", ("roles", 0, "description")),
     ],
 )
-@pytest.mark.parametrize("hostile", ["one\ntwo", "one\rtwo", "one\x7ftwo", "one two"])
+@pytest.mark.parametrize("hostile", ["one\ntwo", "one\rtwo", "one\x7ftwo", "one\u2028two"])
 def test_the_schemas_reject_the_line_breaks_the_contract_rejects(
     schema_name: str, fixture_name: str, path: tuple[str | int, ...], hostile: str
 ) -> None:
