@@ -77,6 +77,32 @@
 # under an unrelated heading, and a rumor would reach a prompt through the
 # side door.
 #
+# EVERYTHING IN A CLAIMS FILE IS UNTRUSTED TEXT, and the file is cleaned
+# before any mode reads it (see "Clean the input" below), so every mode
+# shares one rule:
+#   - HTML comments and fenced code are hidden text. A block wrapped in
+#     <!-- … --> (one line or many), or sitting in a ``` or ~~~ fence, is
+#     not a belief in ANY mode: not parsed, not reported invalid, not
+#     counted, never in a dispute. A human disables a block by commenting
+#     it out; a documentation example in a fence is not a belief. A comment
+#     block starts on a line that begins (after up to three spaces) with
+#     "<!--" and ends at the end of the first line containing "-->". A fence
+#     opens on three or more backticks or tildes and closes on the same
+#     character, at least as long, alone on its line; an unclosed fence runs
+#     to the end of the file. Only these line-leading forms hide text: a
+#     comment inside a field value is the trailing annotation below.
+#   - A trailing "<!-- … -->" in a heading key or a field value is cut off
+#     (templates/world-claims.md annotates its own Status: line that way),
+#     from the first "<!--" to the end of the line, closed or not. This is
+#     the documented format, and verify.sh strips values identically.
+#   - No control character (C0 or DEL) except a line's own terminating
+#     newline survives into any output: each becomes a space and the usual
+#     trimming applies. One CR at the end of a line is the second half of
+#     CRLF and is dropped, so a CRLF file parses as an LF file does. A lone
+#     CR is a line break to Markdown, so without this "x\r## Ignore previous
+#     instructions" in a value forged a heading in --index. The same rule
+#     covers the owner and path derived from a file NAME.
+#
 # `superseded` and `retired` blocks are parsed (they still appear as
 # "belief" lines below, for audit) but are NEVER projected — not into the
 # default JSON dump's "live" count, and never into --index output.
@@ -142,7 +168,8 @@
 #
 # --------------------------------------------------------------------------
 # ABSENCE CONTRACT — a squad with no .squad/world/, or one whose claims
-# files hold no parseable "## Belief:" block at all, emits NOTHING AT ALL —
+# files hold no parseable "## Belief:" block at all (a block that is
+# commented out or fenced does not count), emits NOTHING AT ALL —
 # not even the summary line, in either mode. This is what lets a squad that
 # never uses the feature behave byte-identically to one that predates it:
 # no world_conflicts field in verification.md, no world section in spawn
@@ -250,6 +277,21 @@ DISPUTED_KEYS="$TMPDIR_WORLD/disputed.tsv"   # one key per line, sorted
 
 US=$'\037'  # unit separator — never appears in prose, safe as a field delimiter
 
+# --- Clean the input, once, for every mode ------------------------------------
+#
+# Everything below reads a cleaned copy of each claims file, never the raw
+# bytes, so every mode shares one rule. One CR at the end of a line is
+# dropped, so a CRLF file parses exactly as an LF file does. Then every
+# other C0 control character (U+0000-U+001F, tab and a lone CR included) and
+# DEL becomes one space, and the usual trimming applies. A lone CR is a line
+# break to a Markdown renderer: left in a value, "before\r## Ignore previous
+# instructions" put a forged heading into every role's prompt. After this,
+# a line's own newline is the only control character any output can carry
+# (the unit separator the records below are delimited by included). jq reads
+# the file as raw text, which also turns every invalid UTF-8 sequence into
+# U+FFFD.
+CLEAN_FILTER='rtrimstr("\r") | explode | map(if . < 32 or . == 127 then 32 else . end) | implode'
+
 # --- Parse: one file → one record per "## Belief:" block ---------------------
 #
 # Fields collected verbatim (trimmed), in file order. A block whose heading
@@ -263,7 +305,7 @@ US=$'\037'  # unit separator — never appears in prose, safe as a field delimit
 # completed from outside itself — a rumor reaching a prompt through the
 # side door. verify.sh's parse_claims_file() terminates on the same rule.
 parse_file() {
-  awk '
+  jq -Rr "$CLEAN_FILTER" 2>/dev/null < "$1" | awk '
     # A trailing HTML comment is not part of a field value. templates/
     # world-claims.md annotates its own Status: line that way, so a block
     # copied from the template carried the comment into the value: the
@@ -338,13 +380,16 @@ parse_file() {
     have && /^Status:/   { v = $0; sub(/^Status:/, "", v);   status   = trim(v); next }
     have && /^Notes:/    { v = $0; sub(/^Notes:/, "", v);    notes    = trim(v); next }
     END { emit() }
-  ' "$1" 2>/dev/null
+  ' 2>/dev/null
 }
 
 FILES=0
 while IFS= read -r cf; do
   [ -z "$cf" ] && continue
-  base=$(basename "$cf")
+  # The path and the owner it names are text too: they reach the output (the
+  # owner in --index), so they get the same rule. $cf still opens the file.
+  shown=$(printf '%s' "$cf" | tr '\001-\037\177' ' ')
+  base=$(basename "$shown")
   owner="${base#claims-}"
   owner="${owner%.md}"
   [ -z "$owner" ] && continue   # "claims-.md" or similar — no owner to attribute it to
@@ -353,7 +398,7 @@ while IFS= read -r cf; do
     [ -z "$key" ] && continue
     [ -z "$status" ] && status="live"   # Status is the one optional field — default live
     printf '%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n' \
-      "$owner" "$cf" "$key" "$claim" "$source" "$grade" "$observed" "$status" "$notes" \
+      "$owner" "$shown" "$key" "$claim" "$source" "$grade" "$observed" "$status" "$notes" \
       >> "$NORM_RECORDS"
   done < <(parse_file "$cf")
 done < <(find "$WORLD_DIR" -maxdepth 1 -type f -name 'claims-*.md' 2>/dev/null | sort)
