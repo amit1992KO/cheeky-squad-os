@@ -273,7 +273,7 @@ $(term b-term 'B' thing 'B.')"
   [ "$output" = "$expected" ]
 }
 
-@test "--index is silent when no live valid term exists, and ignores a bad --cap" {
+@test "--index is silent when no live valid term exists" {
   write_ontology "$(term old 'Old' thing 'Gone.' 'Status: retired')
 ## Question: q-one
 
@@ -283,8 +283,22 @@ Needs: old
   run_onto --index
   [ "$status" -eq 0 ]
   [ -z "$output" ]
+}
+
+@test "--cap below 1, not a number, or missing is a usage error" {
   write_ontology "$(term a-term 'A' thing 'A.')"
-  run_onto --index --cap banana
+  local cap
+  for cap in 0 00 -1 banana ''; do
+    run_args --index --cap "$cap"
+    [ "$status" -eq 2 ]
+    [ "$output" = "ontology.sh: usage: --cap takes a whole number from 1 to 99999" ]
+  done
+  run_args --index --cap
+  [ "$status" -eq 2 ]
+  run_args --index --cap 100000
+  [ "$status" -eq 2 ]
+  run_args --index --cap 01
+  [ "$status" -eq 0 ]
   [ "$output" = "$(printf '## Vocabulary\n- a-term "A" (thing): A.')" ]
 }
 

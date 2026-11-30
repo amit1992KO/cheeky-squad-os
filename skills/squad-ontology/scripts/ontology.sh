@@ -3,8 +3,10 @@
 #
 # READ-ONLY. Parses the human-owned .squad/ontology.md and never writes any
 # file. Run from the PROJECT ROOT. Errors go to stderr. Exit 0 in every case
-# except a missing jq or awk (exit 1). The block format, the seven kinds and
-# every reason code are documented in templates/ontology.md.
+# except a missing jq or awk (exit 1) and a usage error: a --cap that is
+# missing, not a whole number, or outside 1..99999 (exit 2). The block
+# format, the seven kinds and every reason code are documented in
+# templates/ontology.md.
 #
 # USAGE
 #   ontology.sh                    JSON lines, summary last:
@@ -37,7 +39,7 @@
 # LIMITS: a heading key or field value over 1000 bytes makes its block
 # invalid (too_long); an --index line is cut to 300 characters.
 #
-# Unknown arguments are ignored: this is a reporting tool, not a gate.
+# Other unknown arguments are ignored: this is a reporting tool, not a gate.
 
 set -u  # no -e: a malformed block degrades to "invalid", it never aborts.
 
@@ -53,11 +55,12 @@ for dep in jq awk; do
   fi
 done
 
-is_uint() {
+# A cap is 1 to 99999, written in decimal digits only (leading zeros allowed).
+valid_cap() {
   case "$1" in
     ''|*[!0-9]*) return 1 ;;
-    *) return 0 ;;
   esac
+  [ "${#1}" -le 9 ] && [ "$((10#$1))" -ge 1 ] && [ "$((10#$1))" -le 99999 ]
 }
 
 MODE="default"
@@ -66,8 +69,12 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --index) MODE="index"; shift ;;
     --cap)
-      is_uint "${2:-}" && CAP="$2"
-      shift 2 2>/dev/null || shift $#
+      if [ $# -lt 2 ] || ! valid_cap "$2"; then
+        err "usage: --cap takes a whole number from 1 to 99999"
+        exit 2
+      fi
+      CAP=$((10#$2))
+      shift 2
       ;;
     --skos) MODE="skos"; shift ;;
     --check) MODE="check"; shift; break ;;
@@ -424,6 +431,8 @@ if [ "$MODE" = "check" ]; then
     [ -s "$AVOIDS" ] || continue
     # The avoid list is read from its own file by getline: BWK awk rejects
     # a newline inside a -v value, and the environment has a size limit.
+    # SC2094: "$f" is only read here; the pipeline writes to "$OUT".
+    # shellcheck disable=SC2094
     ONTOLOGY_AVOIDS="$AVOIDS" awk '
       BEGIN {
         n = 0
