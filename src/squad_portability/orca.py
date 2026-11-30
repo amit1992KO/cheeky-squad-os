@@ -53,6 +53,12 @@ ownership ledger: a re-plan may replace or delete only files it lists, unmodifie
 
 _LEDGER = f"{DISPATCH_DIR}/dispatch.json"
 _GUIDE = f"{DISPATCH_DIR}/DISPATCH.md"
+_IGNORE = f"{DISPATCH_DIR}/.gitignore"
+_IGNORE_BODY = (
+    b"# Managed by squad-os. This plan holds absolute paths from one machine;\n"
+    b"# regenerate it with `squad-export orca-dispatch` instead of committing it.\n"
+    b"*\n"
+)
 _ROSTER = ".squad/roster.json"
 _SPAWN_SKILL = "skills/squad-spawn/SKILL.md"
 _SPAWN_SCRIPT = "skills/squad-spawn/scripts/spawn.sh"
@@ -734,6 +740,7 @@ def plan_orca_dispatch(
         "commands": commands,
     }
     desired[_GUIDE] = _render_guide(dispatch, selected)
+    desired[_IGNORE] = _IGNORE_BODY
     dispatch["files"] = {path: sha256_bytes(content) for path, content in sorted(desired.items())}
     desired[_LEDGER] = pretty_json(dispatch).encode()  # type: ignore[arg-type]
 

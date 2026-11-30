@@ -88,6 +88,28 @@ def _normalized(content: bytes, root: Path) -> str:
     )
 
 
+IGNORE_FILE = (
+    "# Managed by squad-os. This plan holds absolute paths from one machine;\n"
+    "# regenerate it with `squad-export orca-dispatch` instead of committing it.\n"
+    "*\n"
+)
+
+
+def test_an_applied_plan_is_ignored_by_git(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    prepared = _plan(root)
+    apply_orca_dispatch(prepared, confirmed_plan_id=prepared.plan.plan_id)
+
+    status = subprocess.run(
+        ["git", "-C", str(root), "status", "--porcelain", "--untracked-files=all"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    assert DISPATCH_DIR not in status
+    assert str(root) in (root / DISPATCH_DIR / "DISPATCH.md").read_text()
+
+
 def test_canonical_two_role_plan_matches_the_checked_in_golden(tmp_path: Path) -> None:
     root = _project(tmp_path)
 
@@ -98,6 +120,9 @@ def test_canonical_two_role_plan_matches_the_checked_in_golden(tmp_path: Path) -
         for path in sorted(EXPECTED.rglob("*"))
         if path.is_file()
     }
+    # Kept as a literal: a real .gitignore in the fixture directory would ignore the
+    # fixtures themselves.
+    expected[f"{DISPATCH_DIR}/.gitignore"] = IGNORE_FILE
     assert sorted(writes) == sorted(expected)
     for path, content in writes.items():
         # dispatch.json carries content hashes of the files whose text depends on

@@ -42,6 +42,7 @@ The apply writes `.squad/dispatch/orca/`:
 | `DISPATCH.md` | You: stages, enforcement table, and every command in order |
 | `dispatch.json` | An agent: the same plan as data, plus a hash ledger of the files it wrote |
 | `specs/worker-<role>.md` | Each worker's whole prompt |
+| `.gitignore` | Git: the plan holds absolute paths from this machine, so the whole directory is ignored. Regenerate it on another machine instead of committing it |
 
 Re-running replaces only plan files whose hashes match the ledger, deletes the spec of a
 role you deactivated, and refuses an edited plan file or a file it did not write.
