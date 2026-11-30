@@ -271,6 +271,28 @@ def test_plugin_has_a_portable_root_manifest_and_keeps_the_codex_fallback() -> N
     assert plugin[f"plugins/{NAMESPACE}/plugin.json"] == plugin["plugin.json"]
 
 
+def test_plugin_ships_no_claude_hook_scripts_codex_would_never_load() -> None:
+    # Codex loads plugin hooks only from hooks/hooks.json or a manifest "hooks"
+    # entry. The Codex package registers neither, so vendored Claude hook scripts
+    # would be dead files in it; they ship only in a Claude package that runs them.
+    manifest, roster = load_contracts()
+    runtime = {
+        "LICENSE": b"MIT fixture license\n",
+        "hooks/session-start.sh": b"#!/bin/sh\n",
+        "hooks/user-prompt-submit.sh": b"#!/bin/sh\n",
+        "hooks/permission-request.sh": b"#!/bin/sh\n",
+        "templates/report.md": b"# Report\n",
+    }
+
+    plugin = compile_codex_plugin(manifest, roster, runtime)
+
+    assert not any("hooks/" in path for path in plugin)
+    assert plugin["runtime/templates/report.md"] == b"# Report\n"
+    for path in ("plugin.json", ".codex-plugin/plugin.json"):
+        assert "hooks" not in json.loads(plugin[path])
+        assert "hooks" not in json.dumps(json.loads(plugin[path]).get("extensions", {}))
+
+
 @pytest.mark.parametrize(
     "path",
     ["../escape", "/absolute", "nested/../../escape", r"bad\\path", "not//normalized"],

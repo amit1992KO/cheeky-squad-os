@@ -79,6 +79,11 @@ _MARKETPLACE = ".agents/plugins/marketplace.json"
 _PORTABLE_MANIFEST = "plugin.json"
 _PORTABLE_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 _PACKAGE_MANIFEST = ".codex-plugin/plugin.json"
+# Vendored Claude lifecycle hook scripts. Codex loads plugin hooks only from
+# hooks/hooks.json or a manifest "hooks" entry, and this package registers neither,
+# so the scripts would never run here; only a Claude package that registers them
+# carries them.
+_UNUSED_RUNTIME = ("hooks/",)
 _PROFILE_EFFORT = {
     ReasoningProfile.FAST: ReasoningEffort.LOW,
     ReasoningProfile.BALANCED: ReasoningEffort.MEDIUM,
@@ -207,7 +212,7 @@ def compile_codex_plugin(
             raise ContractError(f"runtime file path {path!r} is private or live state")
         if not isinstance(content, bytes):
             raise ContractError(f"runtime_files[{path!r}] must be bytes")
-        if path == "LICENSE":
+        if path == "LICENSE" or path.startswith(_UNUSED_RUNTIME):
             continue
         plugin_files[f"runtime/{path}"] = content
     output: dict[str, bytes] = {

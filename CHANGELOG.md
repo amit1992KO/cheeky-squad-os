@@ -21,6 +21,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   inert in a dual-provider package. Exports made before this still validate, and a
   re-export adds the file as receipt-owned. This repository's own `.codex-plugin/` keeps
   no root manifest, because a portable package exposes its root `skills/`.
+- **A Codex plugin package no longer carries the Claude hook scripts.** Codex loads
+  plugin hooks only from `hooks/hooks.json` or a manifest `hooks` entry, and the
+  generated package declares neither, so its `runtime/hooks/*.sh` copies could never
+  run. They now ship only in a Claude package that registers them. Re-exporting an older
+  Codex package deletes the unmodified copies as receipt-owned files.
 
 ### Added
 

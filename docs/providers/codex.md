@@ -61,6 +61,14 @@ under `plugins/<squad-namespace>/`, cataloged by
 squad dispatch skill, canonical contracts, runtime snapshot, activation instructions,
 license, and receipt.
 
+The package's `runtime/` copy leaves out the Claude lifecycle hook scripts (`hooks/`).
+Codex loads plugin hooks only from `hooks/hooks.json` or a manifest `hooks` entry ("By
+default, Codex looks for `hooks/hooks.json` inside the plugin root",
+[Hooks](https://learn.chatgpt.com/docs/hooks)), and this package declares neither, so the
+scripts could never run in Codex. They ship only in a Claude package whose manifest
+registers them. The engine's provider-neutral `shared/runtime/` archive still holds
+every vendored file; no provider loads anything from `shared/`.
+
 Codex plugins do not directly package custom-agent discovery for these generated roles.
 The standalone dispatcher therefore prompt-bakes every packaged role. This is a stated
 compatibility strategy, not an invisible substitute for custom-agent discovery.

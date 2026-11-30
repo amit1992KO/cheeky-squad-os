@@ -26,7 +26,7 @@ control surfaces.
 | Concurrent read-only dispatch | Supported where dependencies allow | Supported where dependencies allow | Instructional, dependency-safe concurrency allowed | Instructional, dependency-safe concurrency allowed |
 | Concurrent mutating dispatch | Claude dispatch path plus hook/runtime policy | Claude dispatch path plus hook/runtime policy | Unsupported by squad policy; dispatched sequentially | Unsupported by squad policy; prompt-baked dispatcher is sequential |
 | File-scope auto-approval gate | Supported only by the active Claude lifecycle runtime; out-of-scope requests and agent-control files (harness, git, and CI configuration) defer to the human | Supported only when Claude is runtime owner; out-of-scope requests and agent-control files defer to the human | Unsupported | Unsupported |
-| Shared lifecycle hooks | Runtime-owner only | Runtime-owner only | Unsupported as an equivalent file-scope auto-approval gate | Unsupported as an equivalent file-scope auto-approval gate |
+| Shared lifecycle hooks | Runtime-owner only | Runtime-owner only | Unsupported as an equivalent file-scope auto-approval gate | Unsupported; the package registers no hooks and ships no hook scripts |
 | Standalone vendored package | Supported | Supported | Supported through plugin skills/prompts | Supported |
 | Receipt-based removal | Mechanically enforced by exporter; every receipt is untrusted input and may claim only paths an export of its squad to that destination can produce | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
 

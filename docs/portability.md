@@ -187,7 +187,9 @@ filesystem root nor the home directory. The package contains:
 - a native Codex plugin (a portable root `plugin.json` plus the `.codex-plugin/plugin.json`
   fallback), local marketplace wrapper, role prompts, and prompt-baked dispatch skills
   when Codex is selected;
-- vendored shared runtime selected by the manifest’s one runtime owner.
+- vendored shared runtime: a provider-neutral archive under `shared/runtime/`, and in each
+  provider package only the files that provider runs (the Claude lifecycle hooks ship
+  only in a Claude package whose manifest, as runtime owner, registers them).
 
 The command stops after generation. It never registers, installs, enables, publishes,
 or submits the package. Codex activation is explicitly two steps: register the generated
