@@ -1,0 +1,80 @@
+{
+  "deletes": [],
+  "destination": "user",
+  "providers": [
+    "openclaw"
+  ],
+  "session_prompt_sha256": null,
+  "writes": [
+    {
+      "executable": false,
+      "path": ".openclaw/skills/acme-dportability-hdemo-seat-evidence-hreader/SKILL.md",
+      "sha256": "78b26800bc5711f7f3e4a77f47024b87bf42cab151e38c2a2d26ea895ba4acff"
+    },
+    {
+      "executable": false,
+      "path": ".openclaw/skills/acme-dportability-hdemo-seat-report-hwriter/SKILL.md",
+      "sha256": "740575baee740d288749ced2d561760f2d31be6f1d65f888c800f86f9a65e6df"
+    },
+    {
+      "executable": false,
+      "path": ".openclaw/skills/acme-dportability-hdemo-squad-lead/SKILL.md",
+      "sha256": "b49e22b8bb38b3b7ef126fed3f21dfdd1297e4ae398811f02cec45456096c701"
+    },
+    {
+      "executable": false,
+      "path": ".openclaw/skills/acme-dportability-hdemo-squad-lead/references/ACTIVATION.md",
+      "sha256": "053d4e98da4adb2751d85e7b69ff43e34880d1723e5e687fb3338554c5458c3b"
+    },
+    {
+      "executable": false,
+      "path": ".openclaw/workspace-acme-dportability-hdemo--evidence-reader/AGENTS.md",
+      "sha256": "94bdacb3b665e5ddc2a9df07f23de1eeb7290fcd3192837dc1977e40ac78e556"
+    },
+    {
+      "executable": false,
+      "path": ".openclaw/workspace-acme-dportability-hdemo--report-writer/AGENTS.md",
+      "sha256": "ebf1632044df95fd30d71e3084facdbdd19e968c628b8b5527cc57a61b5da4b7"
+    },
+    {
+      "executable": false,
+      "path": ".squad/receipts/acme-dportability-hdemo.json",
+      "sha256": "70ce43a3713180150c9f0ff414d2e7dcb58783673be69f9f24e39f8eb8f06c9a"
+    },
+    {
+      "executable": false,
+      "path": ".squad/squads/acme-dportability-hdemo/context/index.json",
+      "sha256": "23564b991b5aa7273af81ed627235b888d67ea56a7c0a00b9c422a2cfee2f582"
+    },
+    {
+      "executable": false,
+      "path": ".squad/squads/acme-dportability-hdemo/context/roles/evidence-reader.md",
+      "sha256": "d0933557aa103a1d2b462909bf0800fd74ccf245dc327dea9ca051f81e843108"
+    },
+    {
+      "executable": false,
+      "path": ".squad/squads/acme-dportability-hdemo/context/roles/report-writer.md",
+      "sha256": "b48509fc9c011577346412b8f8b54db9b94286e12626732eb0f6d4bcc4cd1fbb"
+    },
+    {
+      "executable": false,
+      "path": ".squad/squads/acme-dportability-hdemo/context/squad-goal.md",
+      "sha256": "a2d7fa6f15731fc611e6d97316e1f2660be75c1f9f84bfb068dcc9217013b376"
+    },
+    {
+      "executable": false,
+      "path": ".squad/squads/acme-dportability-hdemo/manifest.json",
+      "sha256": "bcb5408f3d1043d347ec38ae37b161d2be3034b0dbe773c3b169536a02e3dc6d"
+    },
+    {
+      "executable": false,
+      "path": ".squad/squads/acme-dportability-hdemo/provider-role-map.json",
+      "sha256": "f6374c4ea8c88ce76971db8194f9088573adad40dd9980b157122743030bee9d"
+    },
+    {
+      "executable": false,
+      "path": ".squad/squads/acme-dportability-hdemo/roster.json",
+      "sha256": "384d6b968b7d5b8fe98f5d121277db535434cd51fd3880e88a1c491ba30b3f1a"
+    }
+  ]
+}

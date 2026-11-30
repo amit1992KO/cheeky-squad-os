@@ -149,7 +149,7 @@ validate_manifest() {
     (.squad.name | type == "string" and length > 0) and
     (.execution_mode == "one-time" or .execution_mode == "multi-use" or .execution_mode == "evergreen") and
     (.destination == "session" or .destination == "project" or .destination == "user" or .destination == "plugin") and
-    (.providers | type == "array" and length > 0 and all(. == "claude" or . == "codex") and length == (unique | length)) and
+    (.providers | type == "array" and length > 0 and all(. == "claude" or . == "codex" or . == "hermes" or . == "openclaw") and length == (unique | length)) and
     (.runtime_owner == "claude" or .runtime_owner == "codex") and
     (.runtime_owner as $owner | .providers | index($owner) != null) and
     (.export_version | type == "string" and test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"))
@@ -518,10 +518,11 @@ rel_is_agent_control() {
       # CI
       .github|.gitlab-ci.yml|.circleci) return 0 ;;
       # agent harnesses and editors that run tasks or load rules
-      .claude|.codex|.agents|.gemini|.cursor|.vscode) return 0 ;;
+      .claude|.codex|.agents|.gemini|.cursor|.vscode|.hermes|.openclaw) return 0 ;;
       .claude-plugin|.codex-plugin|.mcp.json) return 0 ;;
       # instruction files
       claude.md|claude.local.md|agents.md|agents.override.md|gemini.md) return 0 ;;
+      .hermes.md|.cursorrules) return 0 ;;
     esac
   done
   return 1

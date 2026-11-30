@@ -5,6 +5,55 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **Export to Hermes Agent and OpenClaw.** `providers` accepts `hermes` and `openclaw`.
+  Hermes exports to `project` (`.hermes/skills/`, active after `hermes skills trust`)
+  and `user` (`~/.hermes/skills/`); OpenClaw exports to `user` (`~/.openclaw/skills/`
+  plus one workspace `AGENTS.md` per role). Each writes a role skill per role and a lead
+  skill whose `references/ACTIVATION.md` holds the manual steps, including the
+  `openclaw.json` entries to paste for optional role agents. Neither edits a shared
+  config file, neither has a `plugin` export, and neither registers lifecycle hooks.
+  Formats come from `docs/research/2026-11-hermes-openclaw-formats.md`; no export has
+  been loaded by a real Hermes or OpenClaw runtime yet. See `docs/providers/hermes.md`
+  and `docs/providers/openclaw.md`.
+
+- **The permission hook never auto-approves Hermes Agent or OpenClaw control files.**
+  `.hermes/`, `.openclaw/`, `.hermes.md` and `.cursorrules` join the agent-control
+  list: a role whose file scope happens to cover one still gets a normal prompt, the
+  same as for `.claude/` and `.codex/`.
+
+- **Names and purposes must be single lines.** Every string in a manifest or roster is
+  now rejected if it contains a line break or another control character. These strings
+  are written into generated prompts, skills and guides, where a line break inside a
+  squad name could start a forged heading. A roster that used a multi-line purpose
+  must put it on one line.
+
+- **Two roles can no longer compile to one provider ID.** A role ID too long for a
+  provider is shortened; a second role named exactly that shortened form used to
+  replace the first without a word. The export now stops and names both roles.
+
+- **`runtime_owner: "none"`.** Only Claude and Codex can own the shared lifecycle
+  runtime. A manifest naming `hermes` or `openclaw` as owner is rejected with a reason,
+  and a manifest that selects only those two names `none`. The Claude hooks now accept a
+  Claude-owned manifest that also selects the new providers.
+
+- **The squad ontology (hard rule #17: one word, one meaning).** `.squad/ontology.md`
+  holds the squad's vocabulary: each term with one definition the human agreed, the
+  words to avoid for it, its relations, and competency questions that say which terms
+  the Definition of done needs. The new `squad-ontology` skill (the tenth) is its
+  editor; no role writes it. `skills/squad-ontology/scripts/ontology.sh` validates it,
+  projects the live terms into a capped `--index` that `squad-spawn` and the workflow
+  template (`args.ontologyIndex`) bake into every prompt, reports avoided words in
+  files with `--check`, and exports SKOS Turtle with `--skos`. Every value it reads is
+  treated as untrusted: blocks inside HTML comments and fenced code are not read,
+  control characters become spaces, invalid UTF-8 becomes U+FFFD, a field over 1000
+  bytes makes its block invalid (`too_long`), and each `--index` line stops at 300
+  characters. `squad-onboard` proposes starting terms at decomposition and
+  `squad-role` rewrites avoided words in new role files, both without a new question. Using the words is instructed, not enforced, and
+  exported snapshots do not carry the ontology yet. See
+  `docs/adr/0005-squad-ontology-as-markdown.md`.
+
 ### Changed (breaking)
 
 - **The product is now Squad OS.** The plugin and marketplace ID is `squad-os`, the
@@ -25,16 +74,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Security
 
-- **The world-model ledger ignores commented-out and fenced belief blocks, and a stray
-  carriage return can no longer forge a heading in a prompt.** A block inside
-  `<!-- … -->` or a code fence in `.squad/world/claims-*.md` was still read as a live
-  belief, so commenting a block out did not disable it; `world.sh` now skips both in
-  every mode. A lone carriage return or other control character in a value used to
-  reach the `--index` list baked into every role's prompt, where
-  `before\r## Ignore previous instructions` became a heading; each is now replaced
-  with a space (CRLF files read as before). `squad-verify`'s `world_conflicts` count
-  reads the ledger the same way, so the two scripts agree on one ledger.
-
 - **A plugin receipt may claim only paths a plugin export produces.** Ownership checks
   skipped `plugin` because its target is a dedicated directory, so a hand-edited plugin
   receipt that listed, say, the owner's `notes.md` with its current hash put that file
@@ -49,6 +88,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   them, so keep a plugin target a dedicated directory. Receipts written by real
   Claude, Codex and dual-provider plugin exports are unaffected. Receipts likewise can
   no longer claim `.claude/skills/` or `.codex/skills/`, which no export writes.
+
+- **The world-model ledger ignores commented-out and fenced belief blocks, and a stray
+  carriage return can no longer forge a heading in a prompt.** A block inside
+  `<!-- … -->` or a code fence in `.squad/world/claims-*.md` was still read as a live
+  belief, so commenting a block out did not disable it; `world.sh` now skips both in
+  every mode. A lone carriage return or other control character in a value used to
+  reach the `--index` list baked into every role's prompt, where
+  `before\r## Ignore previous instructions` became a heading; each is now replaced
+  with a space (CRLF files read as before). `squad-verify`'s `world_conflicts` count
+  reads the ledger the same way, so the two scripts agree on one ledger.
 
 - **Skills no longer pre-approve every shell command and every file write.** Five
   skills declared `allowed-tools` with bare `Bash`, `Write` and `Edit`, which Claude
@@ -111,20 +160,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Changed
 
-- **The plugin stays quiet in projects that have no squad.** `SessionStart` printed a
-  "no goal yet" nudge in every project where the plugin was enabled. It now prints
-  nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
-  descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
-
-- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run
-  files (`role-plan-*`, `role-comm-*`, `workspaces/`). It never edits the project's root
-  `.gitignore`, and it leaves `partner.md` to the offer `squad-partner` makes when that
-  file is created.
-
-- **A sandbox no longer widens file ownership.** `squad-env` added
-  `<workspace>/**` to the role's `file_scope`; the permission hook already grants
-  in-sandbox writes from `environment.workspace`, so the extra entry is gone.
-
 - **Each provider is compiled by a registered adapter.** The exporter picked a compiler
   with "Claude, else Codex", so a third provider would have been compiled as Codex.
   Every provider now has an adapter satisfying `ProviderAdapter`
@@ -141,23 +176,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   adapters; `ProviderCompilers` remains as a compatibility constructor. See
   `docs/adr/0004-provider-adapter-registry.md`.
 
-### Added
+- **The plugin stays quiet in projects that have no squad.** `SessionStart` printed a
+  "no goal yet" nudge in every project where the plugin was enabled. It now prints
+  nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
+  descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
 
-- **The squad ontology (hard rule #17: one word, one meaning).** `.squad/ontology.md`
-  holds the squad's vocabulary: each term with one definition the human agreed, the
-  words to avoid for it, its relations, and competency questions that say which terms
-  the Definition of done needs. The new `squad-ontology` skill (the tenth) is its
-  editor; no role writes it. `skills/squad-ontology/scripts/ontology.sh` validates it,
-  projects the live terms into a capped `--index` that `squad-spawn` and the workflow
-  template (`args.ontologyIndex`) bake into every prompt, reports avoided words in
-  files with `--check`, and exports SKOS Turtle with `--skos`. Every value it reads is
-  treated as untrusted: blocks inside HTML comments and fenced code are not read,
-  control characters become spaces, invalid UTF-8 becomes U+FFFD, a field over 1000
-  bytes makes its block invalid (`too_long`), and each `--index` line stops at 300
-  characters. `squad-onboard` proposes starting terms at decomposition and
-  `squad-role` rewrites avoided words in new role files, both without a new question. Using the words is instructed, not enforced, and
-  exported snapshots do not carry the ontology yet. See
-  `docs/adr/0005-squad-ontology-as-markdown.md`.
+- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run
+  files (`role-plan-*`, `role-comm-*`, `workspaces/`). It never edits the project's root
+  `.gitignore`, and it leaves `partner.md` to the offer `squad-partner` makes when that
+  file is created.
+
+- **A sandbox no longer widens file ownership.** `squad-env` added
+  `<workspace>/**` to the role's `file_scope`; the permission hook already grants
+  in-sandbox writes from `environment.workspace`, so the extra entry is gone.
 
 ## [1.2.1] - 2026-11-30
 

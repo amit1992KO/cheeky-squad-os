@@ -142,6 +142,19 @@ Ship the thing.'
   [ -z "$output" ]
 }
 
+@test "a Claude-owned manifest that also selects Hermes and OpenClaw still emits" {
+  publish_goal 'Four-provider goal.'
+  publish_manifest '{"schema_version":2,"squad":{"id":"portable.demo","name":"Demo"},"execution_mode":"one-time","destination":"project","providers":["claude","codex","hermes","openclaw"],"runtime_owner":"claude","export_version":"1.1.0"}'
+  run_hook
+  [ "$status" -eq 0 ]
+  [[ "$(ctx)" == *"Four-provider goal."* ]] || false
+
+  publish_manifest '{"schema_version":2,"squad":{"id":"portable.demo","name":"Demo"},"execution_mode":"one-time","destination":"project","providers":["hermes"],"runtime_owner":"none","export_version":"1.1.0"}'
+  run_hook
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
 @test "malformed or unknown adjacent manifest defers instead of using legacy goal" {
   publish_goal 'Legacy fallback must not leak.'
   publish_manifest '{not-json'

@@ -1,7 +1,7 @@
 # Portable squad exports
 
 The exporter turns an authored squad into a content-addressed, vendored snapshot for
-Claude Code, Codex, or both. Export does not create roles and does not change execution
+Claude Code, Codex, Hermes Agent, OpenClaw, or any combination of them. Export does not create roles and does not change execution
 cadence. It is an `export` verb on the lifecycle skill that already owns the roster.
 
 ## Contract in one diagram
@@ -12,7 +12,7 @@ flowchart LR
   V2["roster v2"] --> VALIDATE["contract validation"]
   MIGRATE --> VALIDATE
   MANIFEST["manifest v2"] --> VALIDATE
-  VALIDATE --> ADAPTERS["Claude and Codex adapters"]
+  VALIDATE --> ADAPTERS["provider adapters"]
   ADAPTERS --> PLAN["complete write/delete plan + plan ID"]
   PLAN --> CONFIRM{"matching confirmation?"}
   CONFIRM -->|no| STOP["stop without writes"]
@@ -50,10 +50,16 @@ provider adapters.
 - `squad.id` is the stable namespace used in discoverable role IDs and receipts.
 - `execution_mode` remains `one-time`, `multi-use`, or `evergreen`.
 - `destination` is `session`, `project`, `user`, or `plugin`.
-- `providers` selects one or both first-class outputs.
+- `providers` selects one or more of `claude`, `codex`, `hermes`, and `openclaw`.
 - `runtime_owner` must be selected in `providers`; exactly one provider owns shared
-  lifecycle behavior so dual-provider packages do not register duplicate runtimes.
+  lifecycle behavior so dual-provider packages do not register duplicate runtimes. Only
+  `claude` and `codex` can own it. A manifest that selects only `hermes` and `openclaw`
+  sets `runtime_owner` to `none`.
 - `export_version` identifies the snapshot format and generated package version.
+- Every string in a manifest or roster is one line: no line break, control character,
+  or Unicode line or paragraph separator. Names and purposes are written into generated
+  prompts and guides, where a line break could start a forged heading. Both the parser
+  and the schemas reject one.
 
 The canonical schema is [schemas/manifest.schema.json](../schemas/manifest.schema.json).
 
@@ -141,7 +147,10 @@ It rejects a home directory, a filesystem root, symlink components, and paths ou
 the selected repository.
 
 Claude agents mount under `.claude/agents/`. Codex agents mount under `.codex/agents/`
-and Codex skills under `.agents/skills/`. All discoverable IDs are squad-namespaced.
+and Codex skills under `.agents/skills/`. Hermes skills mount under `.hermes/skills/`;
+the project must then be trusted with `hermes skills trust`. OpenClaw has no project
+location, so a project export selecting `openclaw` fails. All discoverable IDs are
+squad-namespaced.
 
 ### User
 
@@ -163,6 +172,12 @@ squad-export apply \
 Every artifact is namespaced, and the receipt lives in the namespaced user installation.
 User scope is never inferred and never the default.
 
+Hermes skills go to `~/.hermes/skills/`. OpenClaw skills go to `~/.openclaw/skills/` and
+each role's `AGENTS.md` to `~/.openclaw/workspace-<role id>/`. Neither export edits a
+shared configuration file: each lead skill carries a `references/ACTIVATION.md` with the
+manual steps, including the `openclaw.json` entries to paste for optional role agents. See
+the [Hermes](providers/hermes.md) and [OpenClaw](providers/openclaw.md) guides.
+
 ### Plugin
 
 The target must be an existing, explicit, creator-selected directory that is neither a
@@ -179,6 +194,10 @@ The command stops after generation. It never registers, installs, enables, publi
 or submits the package. Codex activation is explicitly two steps: register the generated
 directory with `codex plugin marketplace add`, then install the namespaced selector with
 `codex plugin add <plugin>@<marketplace>`. See the provider guides for exact commands.
+
+Hermes Agent and OpenClaw have no plugin export: their packages are Python and
+TypeScript plugins, which a skills-only squad does not fit. Selecting either with
+`"destination": "plugin"` fails before any write.
 
 ## Validate
 

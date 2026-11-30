@@ -99,7 +99,7 @@ manifest_allows_claude_runtime() {
     (.squad.name | type == "string" and length > 0) and
     (.execution_mode == "one-time" or .execution_mode == "multi-use" or .execution_mode == "evergreen") and
     (.destination == "session" or .destination == "project" or .destination == "user" or .destination == "plugin") and
-    (.providers | type == "array" and length > 0 and all(. == "claude" or . == "codex") and length == (unique | length)) and
+    (.providers | type == "array" and length > 0 and all(. == "claude" or . == "codex" or . == "hermes" or . == "openclaw") and length == (unique | length)) and
     .runtime_owner == "claude" and
     (.providers | index("claude") != null) and
     (.export_version | type == "string" and test("^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(?:-[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?(?:\\+[0-9A-Za-z-]+(?:\\.[0-9A-Za-z-]+)*)?$"))

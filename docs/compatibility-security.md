@@ -1,7 +1,8 @@
 # Compatibility and security
 
-Squad OS treats Claude Code and Codex as first-class outputs without pretending
-their runtimes have identical control surfaces.
+Squad OS treats Claude Code and Codex as first-class outputs, and exports to Hermes Agent
+and OpenClaw as skill-based targets, without pretending their runtimes have identical
+control surfaces.
 
 ## Enforcement labels
 
@@ -41,6 +42,26 @@ index, the `PermissionRequest` hook mechanically limits automatic approval of a 
 write to `.squad/ontology.md` (it defers to the human), and using the defined words is
 **instructional**: no runtime blocks a role from writing an avoided word.
 
+### Hermes Agent and OpenClaw
+
+Both targets install skills, not agent files, and neither supports the `plugin`
+destination. Their formats were established from source, not from a running CLI; see
+[the format research](research/2026-11-hermes-openclaw-formats.md).
+
+| Capability | Hermes project/user | OpenClaw user |
+| --- | --- | --- |
+| Namespaced role discovery | Mechanically enforced by compiler/path validation; `-seat-` skill names never collide with Codex skills in Hermes's shared project tier | Mechanically enforced by compiler/path validation |
+| Required skill fields | Mechanically enforced: `SKILL.md` frontmatter `name` matches its directory and has a `description` | Same, plus each role workspace `AGENTS.md` within OpenClaw's 20000-character bootstrap limit |
+| Tool/capability mapping | Instructional: `delegate_task` children inherit the parent's toolsets | Read-only roles: mechanically enforced by OpenClaw's tool policy for the five denied tools (`exec`, `process`, `write`, `edit`, `apply_patch`) once the human adds the printed `agents.entries`; instructional otherwise, and for any other tool |
+| Per-role model | Unsupported: one global `delegation.model` | Unsupported |
+| File ownership boundary | Instructional | Instructional |
+| Concurrent mutating dispatch | Unsupported by squad policy; dispatched sequentially | Unsupported by squad policy; dispatched sequentially |
+| File-scope auto-approval gate | Unsupported | Unsupported |
+| Shared lifecycle hooks | Unsupported; never a valid `runtime_owner` | Unsupported; never a valid `runtime_owner` |
+| Shared configuration files | Never written; project skills load after the human runs `hermes skills trust` | Never written; the `openclaw.json` snippet is printed for the human |
+| Squad vocabulary (hard rule #17) | Unsupported: snapshots carry no `.squad/ontology.md` and bake no vocabulary section | Unsupported, same |
+| Receipt-based removal | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
+
 ## Destination boundary matrix
 
 | Destination | Target requirement | Confirmation | Filesystem guarantee |
@@ -74,6 +95,10 @@ A dual-provider manifest selects one `runtime_owner`. The owner may carry the sh
 lifecycle implementation; the non-owner compiles discovery and dispatch artifacts only.
 This prevents two adapters from reacting to the same lifecycle event or making duplicate
 writes.
+
+Only Claude and Codex may own the runtime. Hermes Agent and OpenClaw register no Squad OS
+lifecycle hooks, so a manifest naming either as `runtime_owner` is rejected; a manifest
+that selects only those two names `runtime_owner: "none"`.
 
 Runtime ownership does not make provider permissions portable. A Claude hook cannot be
 claimed as Codex enforcement, and a Codex sandbox setting cannot be claimed as a Claude
@@ -116,6 +141,12 @@ CLIs may impose their own platform, authentication, model, or feature availabili
   [Plugins reference](https://code.claude.com/docs/en/plugins-reference)
 - Codex standalone plugin structure:
   [Build plugins](https://developers.openai.com/plugins/build/plugins)
+- Hermes Agent skills and delegation:
+  [Skills](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills),
+  [Delegation](https://hermes-agent.nousresearch.com/docs/user-guide/features/delegation)
+- OpenClaw skills and agents:
+  [Skills](https://docs.openclaw.ai/tools/skills),
+  [Multi-agent](https://docs.openclaw.ai/concepts/multi-agent)
 
 Generated Codex packages include a local marketplace whose source is constrained to the
 vendored `./plugins/<squad-namespace>` directory. Export validation checks that path and the

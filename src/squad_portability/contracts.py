@@ -7,6 +7,7 @@ know where a provider discovers agents; provider adapters consume them later.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -39,6 +40,16 @@ class ExecutionMode(StrEnum):
     EVERGREEN = "evergreen"
 
 
+_LINE_BREAKING = frozenset({"Cc", "Zl", "Zp"})
+"""Unicode categories no manifest or roster string may contain.
+
+Every string in these documents is written into generated prompts, skills and guides.
+A control character (``Cc`` includes newline, carriage return and tab) or a Unicode
+line or paragraph separator (``Zl``, ``Zp``) inside a name or a purpose could start a
+forged heading or close a code fence there, so the contract admits single lines only.
+"""
+
+
 class Destination(StrEnum):
     """Where a compiled snapshot may be made available."""
 
@@ -51,13 +62,27 @@ class Destination(StrEnum):
 class Provider(StrEnum):
     CLAUDE = "claude"
     CODEX = "codex"
+    HERMES = "hermes"
+    OPENCLAW = "openclaw"
 
 
 class RuntimeOwner(StrEnum):
-    """The one selected provider allowed to own shared lifecycle runtime."""
+    """The one selected provider allowed to own shared lifecycle runtime.
+
+    Only a provider that can carry the Squad OS lifecycle may own it. ``NONE`` is
+    for an export whose selected providers include no such provider.
+    """
 
     CLAUDE = "claude"
     CODEX = "codex"
+    NONE = "none"
+
+
+_RUNTIME_OWNERS = frozenset({Provider.CLAUDE, Provider.CODEX})
+"""Providers that may be named ``runtime_owner``."""
+
+_NO_LIFECYCLE_RUNTIME = {Provider.HERMES: "Hermes Agent", Provider.OPENCLAW: "OpenClaw"}
+"""Providers that register no Squad OS lifecycle hooks and so can never own the runtime."""
 
 
 class Capability(StrEnum):
@@ -111,6 +136,10 @@ def _string(value: object, path: str, *, nonempty: bool = True) -> str:
     if not isinstance(value, str) or (nonempty and not value.strip()):
         qualifier = "a non-empty string" if nonempty else "a string"
         raise ContractError(f"{path} must be {qualifier}")
+    if any(unicodedata.category(character) in _LINE_BREAKING for character in value):
+        raise ContractError(
+            f"{path} must be one line of text: it contains a line break or control character"
+        )
     return value
 
 
@@ -223,7 +252,16 @@ class SquadManifest:
             raise ContractError("providers must contain at least one provider")
         if len(self.providers) != len(set(self.providers)):
             raise ContractError("providers must not contain duplicates")
-        if Provider(self.runtime_owner.value) not in self.providers:
+        capable = sorted(
+            provider.value for provider in self.providers if provider in _RUNTIME_OWNERS
+        )
+        if self.runtime_owner is RuntimeOwner.NONE:
+            if capable:
+                raise ContractError(
+                    "runtime_owner none is only valid when no selected provider can own the "
+                    f"shared lifecycle runtime; choose one of: {', '.join(capable)}"
+                )
+        elif Provider(self.runtime_owner.value) not in self.providers:
             raise ContractError("runtime_owner must be one of the selected providers")
         if not _SEMVER_PATTERN.fullmatch(self.export_version):
             raise ContractError("export_version must be semantic version text")
@@ -250,6 +288,15 @@ class SquadManifest:
             Provider(_enum_member(Provider, item, f"manifest.providers[{index}]").value)
             for index, item in enumerate(_array(data.get("providers"), "manifest.providers"))
         )
+        owner = data.get("runtime_owner")
+        hookless = next((item for item in _NO_LIFECYCLE_RUNTIME if item.value == owner), None)
+        if hookless is not None:
+            raise ContractError(
+                f"manifest.runtime_owner cannot be {hookless.value}: "
+                f"{_NO_LIFECYCLE_RUNTIME[hookless]} has no Squad OS lifecycle hooks, so it "
+                "can never own the shared runtime; choose claude or codex when selected, "
+                "otherwise none"
+            )
         return cls(
             squad=SquadIdentity.from_dict(data.get("squad")),
             execution_mode=ExecutionMode(

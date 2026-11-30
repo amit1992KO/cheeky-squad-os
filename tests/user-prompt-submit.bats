@@ -49,6 +49,14 @@ publish_plugin_snapshot() {
   [[ "$(context)" == *"Keep the legacy outcome in scope."* ]]
 }
 
+@test "a Claude-owned manifest that also selects Hermes and OpenClaw still reminds" {
+  publish_goal 'Four-provider outcome.'
+  publish_manifest '{"schema_version":2,"squad":{"id":"portable.demo","name":"Demo"},"execution_mode":"one-time","destination":"project","providers":["claude","codex","hermes","openclaw"],"runtime_owner":"claude","export_version":"1.1.0"}'
+  run_hook
+  [ "$status" -eq 0 ]
+  [[ "$(context)" == *"Four-provider outcome."* ]] || false
+}
+
 @test "Codex-owned, malformed, and unknown project manifests defer" {
   publish_goal 'LIVE GOAL MUST NOT LEAK.'
   publish_manifest '{"schema_version":2,"squad":{"id":"portable.demo","name":"Demo"},"execution_mode":"one-time","destination":"project","providers":["claude","codex"],"runtime_owner":"codex","export_version":"1.1.0"}'
