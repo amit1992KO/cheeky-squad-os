@@ -35,13 +35,13 @@ from squad_portability.exporter import (
     ApplyResult,
     PathState,
     PreparedWrite,
-    _assert_preconditions,
-    _atomic_apply,
-    _capture_state,
-    _context_snapshot,
-    _reject_abandoned_transactions,
-    _source_hash_from_hashes,
-    _target_path,
+    assert_preconditions,
+    atomic_apply,
+    capture_state,
+    context_snapshot,
+    reject_abandoned_transactions,
+    source_hash_from_hashes,
+    target_path,
 )
 from squad_portability.json_io import pretty_json, sha256_bytes
 from squad_portability.layout import relative_path
@@ -590,7 +590,7 @@ def _render_guide(dispatch: Mapping[str, object], agent: Provider) -> bytes:
 
 
 def _load_ledger(root: Path) -> tuple[dict[str, str], PathState]:
-    state = _capture_state(root, _LEDGER)
+    state = capture_state(root, _LEDGER)
     if state.kind == "missing":
         return {}, state
     try:
@@ -646,9 +646,9 @@ def plan_orca_dispatch(
         raise ExportError(
             f"Orca workers would run {selected.value}, which the manifest does not select"
         )
-    root = _target_path(Destination.PROJECT, target_root, None)
+    root = target_path(Destination.PROJECT, target_root, None)
     assert root is not None
-    _reject_abandoned_transactions(root)
+    reject_abandoned_transactions(root)
     roles = roster.active_roles()
     if not roles:
         raise ExportError("the roster has no active roles to dispatch")
@@ -660,7 +660,7 @@ def plan_orca_dispatch(
     template = _load_template(runtime_root)
     base_branch = _base_branch(root)
 
-    context = _context_snapshot(roster, root if source_root is None else source_root)
+    context = context_snapshot(roster, root if source_root is None else source_root)
     index = json.loads(context.index)
     bodies = {path: content.decode("utf-8") for path, content in context.files}
     if index["squad_goal"]["status"] != "included":
@@ -758,7 +758,7 @@ def plan_orca_dispatch(
     deletes: list[str] = []
     preconditions: dict[str, PathState] = {_LEDGER: ledger_state}
     for path, content in sorted(desired.items()):
-        state = ledger_state if path == _LEDGER else _capture_state(root, path)
+        state = ledger_state if path == _LEDGER else capture_state(root, path)
         preconditions[path] = state
         if path != _LEDGER and state.kind == "file":
             if path not in owned:
@@ -770,7 +770,7 @@ def plan_orca_dispatch(
     for path, digest in sorted(owned.items()):
         if path in desired:
             continue
-        state = _capture_state(root, path)
+        state = capture_state(root, path)
         preconditions[path] = state
         if state.kind == "missing":
             continue
@@ -781,7 +781,7 @@ def plan_orca_dispatch(
     plan = build_export_plan(
         manifest=manifest,
         target_root=str(root),
-        source_sha256=_source_hash_from_hashes(
+        source_sha256=source_hash_from_hashes(
             manifest,
             roster,
             {path: sha256_bytes(content) for path, content in desired.items()},
@@ -811,13 +811,13 @@ def apply_orca_dispatch(prepared: PreparedDispatch, *, confirmed_plan_id: str) -
         raise ExportError("prepared dispatch bytes do not match the confirmed plan")
     if not hmac.compare_digest(confirmed_plan_id, prepared.plan.plan_id):
         raise ExportError("confirmed plan ID does not match the prepared Orca dispatch plan")
-    root = _target_path(Destination.PROJECT, Path(prepared.plan.target_root), None)
+    root = target_path(Destination.PROJECT, Path(prepared.plan.target_root), None)
     assert root is not None
-    _reject_abandoned_transactions(root)
-    _assert_preconditions(root, prepared.preconditions)
+    reject_abandoned_transactions(root)
+    assert_preconditions(root, prepared.preconditions)
     writes = prepared.write_map()
     deletes = tuple(item.path for item in prepared.plan.deletes)
-    _atomic_apply(root, writes, deletes, set(), None)
+    atomic_apply(root, writes, deletes, set(), None)
     return ApplyResult(
         plan_id=prepared.plan.plan_id,
         written=tuple(sorted(writes)),
