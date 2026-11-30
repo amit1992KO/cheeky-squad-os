@@ -1,0 +1,306 @@
+{
+  "deletes": [],
+  "destination": "plugin",
+  "providers": [
+    "claude",
+    "codex"
+  ],
+  "session_prompt_sha256": null,
+  "writes": [
+    {
+      "executable": false,
+      "path": ".agents/plugins/marketplace.json",
+      "sha256": "1067e6d5d23246e42b9d8928d2f63f4676d91c1a2cb604623ab60d71d27ed54a"
+    },
+    {
+      "executable": false,
+      "path": ".claude-plugin/plugin.json",
+      "sha256": "f867ce70a78631feb77b2146a58d6271c5619edc39732ae3bb8a814eb2cfa216"
+    },
+    {
+      "executable": false,
+      "path": ".codex-plugin/plugin.json",
+      "sha256": "2c479e9fdc16c5d75ac059df8b09d728da31222e05aa2e0bba35871f1ca64609"
+    },
+    {
+      "executable": false,
+      "path": ".squad/context/index.json",
+      "sha256": "23564b991b5aa7273af81ed627235b888d67ea56a7c0a00b9c422a2cfee2f582"
+    },
+    {
+      "executable": false,
+      "path": ".squad/context/roles/evidence-reader.md",
+      "sha256": "d0933557aa103a1d2b462909bf0800fd74ccf245dc327dea9ca051f81e843108"
+    },
+    {
+      "executable": false,
+      "path": ".squad/context/roles/report-writer.md",
+      "sha256": "b48509fc9c011577346412b8f8b54db9b94286e12626732eb0f6d4bcc4cd1fbb"
+    },
+    {
+      "executable": false,
+      "path": ".squad/context/squad-goal.md",
+      "sha256": "a2d7fa6f15731fc611e6d97316e1f2660be75c1f9f84bfb068dcc9217013b376"
+    },
+    {
+      "executable": false,
+      "path": ".squad/export-receipt.json",
+      "sha256": "ef1fe1cd1cca59191c8af2a6e2db20f35c294a5def21b22d07981416daa0f31c"
+    },
+    {
+      "executable": false,
+      "path": ".squad/manifest.json",
+      "sha256": "c9441ffee862c3c65f0f806fa57a9ee90bb8269983645d8e49b2b36dabbe05e0"
+    },
+    {
+      "executable": false,
+      "path": ".squad/provider-role-map.json",
+      "sha256": "f6374c4ea8c88ce76971db8194f9088573adad40dd9980b157122743030bee9d"
+    },
+    {
+      "executable": false,
+      "path": ".squad/roster.json",
+      "sha256": "384d6b968b7d5b8fe98f5d121277db535434cd51fd3880e88a1c491ba30b3f1a"
+    },
+    {
+      "executable": false,
+      "path": "ACTIVATION.md",
+      "sha256": "daed168a0a357cde47b1bcb6bc6bcc807eea4e70d76621ffcf1b48fff1c416c3"
+    },
+    {
+      "executable": false,
+      "path": "LICENSE",
+      "sha256": "ca2638b211f838eb4cb413ccb9b594dadc476de0a79c76f13cd7665b44d4334b"
+    },
+    {
+      "executable": false,
+      "path": "README.md",
+      "sha256": "1d19f5e8e78d741539fc54419d325076ef5614bdfdfebeb7d04de1b3b2d57dc3"
+    },
+    {
+      "executable": false,
+      "path": "agents/acme-dportability-hdemo--evidence-reader.md",
+      "sha256": "5484707e17b04b37c3b88896ce31f620944fdb689050a19d22cda8d90a4ee510"
+    },
+    {
+      "executable": false,
+      "path": "agents/acme-dportability-hdemo--report-writer.md",
+      "sha256": "a5aba57a0ba277dea6a30455c6901833123851da6ec8424b9e09e49383c8f89e"
+    },
+    {
+      "executable": false,
+      "path": "commands/squad-workflow.md",
+      "sha256": "930aee30f2c26e6fcf584c5c9289c092c74d0024c454afc79c4865b3722615b4"
+    },
+    {
+      "executable": true,
+      "path": "hooks/permission-request.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": true,
+      "path": "hooks/session-start.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": true,
+      "path": "hooks/user-prompt-submit.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/.codex-plugin/plugin.json",
+      "sha256": "2c479e9fdc16c5d75ac059df8b09d728da31222e05aa2e0bba35871f1ca64609"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/LICENSE",
+      "sha256": "ca2638b211f838eb4cb413ccb9b594dadc476de0a79c76f13cd7665b44d4334b"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/roles/acme-dportability-hdemo--evidence-reader.md",
+      "sha256": "a4fb2dae317d649a7940b501191b9108b4f4ccc1ea97ed729205ae54dc1afbe1"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/roles/acme-dportability-hdemo--report-writer.md",
+      "sha256": "f77df355dd18cc84a5e0545580b9195feebf9955256fd274ff1cba9aef53f186"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/runtime/commands/squad-workflow.md",
+      "sha256": "930aee30f2c26e6fcf584c5c9289c092c74d0024c454afc79c4865b3722615b4"
+    },
+    {
+      "executable": true,
+      "path": "plugins/acme-dportability-hdemo/runtime/hooks/permission-request.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": true,
+      "path": "plugins/acme-dportability-hdemo/runtime/hooks/session-start.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": true,
+      "path": "plugins/acme-dportability-hdemo/runtime/hooks/user-prompt-submit.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/runtime/skills/squad-roster/SKILL.md",
+      "sha256": "402a41dc838f59ed6ffc36a29edb39c55d7a325b6aa9f7e75b637ff15d46c756"
+    },
+    {
+      "executable": true,
+      "path": "plugins/acme-dportability-hdemo/runtime/skills/squad-roster/scripts/export.sh",
+      "sha256": "6fd817db6f311109a3b90fa8258c1e5f78fbb9988fb8126ff3dbb51239444176"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/runtime/templates/role-plan.md",
+      "sha256": "7640d29af4c59a1b01bebc17c89df2fdc3deb84e78f97954eb784475f6a5067a"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/skills/acme-dportability-hdemo-role-evidence-hreader/SKILL.md",
+      "sha256": "3b3582829d74e61a5b9b1102ab01c1036ad2e16f77ec248de8f01db64bb96b42"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/skills/acme-dportability-hdemo-role-report-hwriter/SKILL.md",
+      "sha256": "084aa159c93532bf5896079a72edad0ed5faf827d0cc1e50cc9c7b91d5143cf0"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/skills/acme-dportability-hdemo-squad-dispatch/SKILL.md",
+      "sha256": "87a6e3b0ed75781a6693b135bf814eb7933ae81be397b4ec0a933e3316d1f900"
+    },
+    {
+      "executable": false,
+      "path": "roles/acme-dportability-hdemo--evidence-reader.md",
+      "sha256": "a4fb2dae317d649a7940b501191b9108b4f4ccc1ea97ed729205ae54dc1afbe1"
+    },
+    {
+      "executable": false,
+      "path": "roles/acme-dportability-hdemo--report-writer.md",
+      "sha256": "f77df355dd18cc84a5e0545580b9195feebf9955256fd274ff1cba9aef53f186"
+    },
+    {
+      "executable": false,
+      "path": "runtime/commands/squad-workflow.md",
+      "sha256": "930aee30f2c26e6fcf584c5c9289c092c74d0024c454afc79c4865b3722615b4"
+    },
+    {
+      "executable": true,
+      "path": "runtime/hooks/permission-request.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": true,
+      "path": "runtime/hooks/session-start.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": true,
+      "path": "runtime/hooks/user-prompt-submit.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": false,
+      "path": "runtime/skills/squad-roster/SKILL.md",
+      "sha256": "402a41dc838f59ed6ffc36a29edb39c55d7a325b6aa9f7e75b637ff15d46c756"
+    },
+    {
+      "executable": true,
+      "path": "runtime/skills/squad-roster/scripts/export.sh",
+      "sha256": "6fd817db6f311109a3b90fa8258c1e5f78fbb9988fb8126ff3dbb51239444176"
+    },
+    {
+      "executable": false,
+      "path": "runtime/templates/role-plan.md",
+      "sha256": "7640d29af4c59a1b01bebc17c89df2fdc3deb84e78f97954eb784475f6a5067a"
+    },
+    {
+      "executable": false,
+      "path": "shared/manifest.json",
+      "sha256": "c9441ffee862c3c65f0f806fa57a9ee90bb8269983645d8e49b2b36dabbe05e0"
+    },
+    {
+      "executable": false,
+      "path": "shared/roster.json",
+      "sha256": "384d6b968b7d5b8fe98f5d121277db535434cd51fd3880e88a1c491ba30b3f1a"
+    },
+    {
+      "executable": false,
+      "path": "shared/runtime/LICENSE",
+      "sha256": "ca2638b211f838eb4cb413ccb9b594dadc476de0a79c76f13cd7665b44d4334b"
+    },
+    {
+      "executable": false,
+      "path": "shared/runtime/commands/squad-workflow.md",
+      "sha256": "930aee30f2c26e6fcf584c5c9289c092c74d0024c454afc79c4865b3722615b4"
+    },
+    {
+      "executable": true,
+      "path": "shared/runtime/hooks/permission-request.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": true,
+      "path": "shared/runtime/hooks/session-start.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": true,
+      "path": "shared/runtime/hooks/user-prompt-submit.sh",
+      "sha256": "306c6ca7407560340797866e077e053627ad409277d1b9da58106fce4cf717cb"
+    },
+    {
+      "executable": false,
+      "path": "shared/runtime/skills/squad-roster/SKILL.md",
+      "sha256": "402a41dc838f59ed6ffc36a29edb39c55d7a325b6aa9f7e75b637ff15d46c756"
+    },
+    {
+      "executable": true,
+      "path": "shared/runtime/skills/squad-roster/scripts/export.sh",
+      "sha256": "6fd817db6f311109a3b90fa8258c1e5f78fbb9988fb8126ff3dbb51239444176"
+    },
+    {
+      "executable": false,
+      "path": "shared/runtime/templates/role-plan.md",
+      "sha256": "7640d29af4c59a1b01bebc17c89df2fdc3deb84e78f97954eb784475f6a5067a"
+    },
+    {
+      "executable": false,
+      "path": "skills/acme-dportability-hdemo-role-evidence-hreader/SKILL.md",
+      "sha256": "3b3582829d74e61a5b9b1102ab01c1036ad2e16f77ec248de8f01db64bb96b42"
+    },
+    {
+      "executable": false,
+      "path": "skills/acme-dportability-hdemo-role-report-hwriter/SKILL.md",
+      "sha256": "084aa159c93532bf5896079a72edad0ed5faf827d0cc1e50cc9c7b91d5143cf0"
+    },
+    {
+      "executable": false,
+      "path": "skills/acme-dportability-hdemo-squad-dispatch/SKILL.md",
+      "sha256": "87a6e3b0ed75781a6693b135bf814eb7933ae81be397b4ec0a933e3316d1f900"
+    },
+    {
+      "executable": false,
+      "path": "skills/squad-roster/SKILL.md",
+      "sha256": "402a41dc838f59ed6ffc36a29edb39c55d7a325b6aa9f7e75b637ff15d46c756"
+    },
+    {
+      "executable": true,
+      "path": "skills/squad-roster/scripts/export.sh",
+      "sha256": "6fd817db6f311109a3b90fa8258c1e5f78fbb9988fb8126ff3dbb51239444176"
+    },
+    {
+      "executable": false,
+      "path": "templates/role-plan.md",
+      "sha256": "7640d29af4c59a1b01bebc17c89df2fdc3deb84e78f97954eb784475f6a5067a"
+    }
+  ]
+}
