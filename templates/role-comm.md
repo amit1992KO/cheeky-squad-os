@@ -2,8 +2,9 @@
 # Hand-off manifest template — the structured worker↔worker communication channel
 #
 # A role writes one of these when a deliverable is ready for a downstream role.
-# Path convention (enforced by file_scope — squad-role registers each role's
-# outbox glob `.squad/role-comm-<name>--*` automatically):
+# Path convention (the permission hook grants each role its own outbox,
+# `.squad/role-comm-<name>--*`, once its engagement record exists; the outbox
+# is never part of a role's file_scope):
 #
 #   .squad/role-comm-<from>--<to>.md
 #

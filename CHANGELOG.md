@@ -86,9 +86,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   "no goal yet" nudge in every project where the plugin was enabled. It now prints
   nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
   descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
-- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run and private
-  files (`partner.md`, `role-plan-*`, `role-comm-*`, `workspaces/`). The project's root
-  `.gitignore` is never edited.
+- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run
+  files (`role-plan-*`, `role-comm-*`, `workspaces/`). It never edits the project's root
+  `.gitignore`, and it leaves `partner.md` to the offer `squad-partner` makes when that
+  file is created.
 - **A sandbox no longer widens file ownership.** `squad-env` added
   `<workspace>/**` to the role's `file_scope`; the permission hook already grants
   in-sandbox writes from `environment.workspace`, so the extra entry is gone.
