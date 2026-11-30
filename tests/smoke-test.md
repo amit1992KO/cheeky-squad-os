@@ -1,4 +1,4 @@
-# Smoke test — cheeky-squad-os end-to-end
+# Smoke test — Squad OS end-to-end
 
 Copy-pasteable manual verification. Part I exercises portable Claude/Codex exports in
 temporary homes and package directories. Part II exercises every lifecycle skill, every
@@ -29,7 +29,7 @@ dispute produces.
 
 ## Part I — portable export smoke
 
-Run this part from the cheeky-squad-os checkout. It uses the canonical dual-provider
+Run this part from the Squad OS checkout. It uses the canonical dual-provider
 fixture, creates only temporary directories, and never writes to your real home.
 
 ### Prerequisites
@@ -93,7 +93,7 @@ find "$SQUAD_SMOKE_ROOT/project/.agents/skills" -type f -name 'SKILL.md' -print
 squad-export validate \
   --target "$SQUAD_SMOKE_ROOT/project" \
   --destination project \
-  --squad-id cheeky.portability-demo
+  --squad-id acme.portability-demo
 ```
 
 Expected: two namespaced active roles for each provider, two Codex role skills, canonical
@@ -139,10 +139,10 @@ plan/apply to that exact directory. Expected package contents:
 
 - `.claude-plugin/plugin.json` and namespaced Claude agents;
 - `.codex-plugin/plugin.json`, `.agents/plugins/marketplace.json`, a matching installable
-  `plugins/cheeky-dportability-hdemo/` package, packaged role skills/prompts, and sequential
+  `plugins/acme-dportability-hdemo/` package, packaged role skills/prompts, and sequential
   dispatcher;
 - canonical manifest/roster, activation instructions, license, shared runtime, receipt;
-- no dependency importing `cheeky_squad_portability` from generated runtime.
+- no dependency importing `squad_portability` from generated runtime.
 
 Run `squad-export validate` for destination `plugin`. Validate the Claude manifest with
 the installed Claude CLI, then launch it from the package using Claude’s temporary local
@@ -158,10 +158,10 @@ env CODEX_HOME="$SQUAD_SMOKE_ROOT/codex-home" \
   codex plugin marketplace add "$SQUAD_SMOKE_ROOT/plugin" --json
 env CODEX_HOME="$SQUAD_SMOKE_ROOT/codex-home" \
   codex plugin add \
-  cheeky-dportability-hdemo@cheeky-dportability-hdemo --json
+  acme-dportability-hdemo@acme-dportability-hdemo --json
 ```
 
-Expected: the first result names marketplace `cheeky-dportability-hdemo`; the second
+Expected: the first result names marketplace `acme-dportability-hdemo`; the second
 reports the same namespaced plugin ID and an installed path under the temporary Codex home.
 Confirm plugin skill discovery and invoke its prompt-baked dispatcher with a read-only
 request. Inspect the dispatch prompt and prove the report writer is labeled
@@ -172,9 +172,9 @@ Remove both isolated activation records before leaving the smoke:
 ```bash
 env CODEX_HOME="$SQUAD_SMOKE_ROOT/codex-home" \
   codex plugin remove \
-  cheeky-dportability-hdemo@cheeky-dportability-hdemo --json
+  acme-dportability-hdemo@acme-dportability-hdemo --json
 env CODEX_HOME="$SQUAD_SMOKE_ROOT/codex-home" \
-  codex plugin marketplace remove cheeky-dportability-hdemo --json
+  codex plugin marketplace remove acme-dportability-hdemo --json
 ```
 
 Stop after local activation. This release smoke must not publish, submit, globally
@@ -223,7 +223,7 @@ git add . && git commit -q -m "init"
 From a fresh session in `~/tmp/squad-smoke`:
 
 ```
-/cheeky-squad-os:squad-partner
+/squad-os:squad-partner
 ```
 
 There's no prior conversation to draft from, so expect a near-empty draft and
@@ -267,8 +267,8 @@ it.
 From the directory containing this repo's checkout:
 
 ```
-/plugin marketplace add /absolute/path/to/cheeky-squad-os
-/plugin install cheeky-squad-os@cheeky-squad-os
+/plugin marketplace add /absolute/path/to/squad-os
+/plugin install squad-os@squad-os
 ```
 
 **Verify:**
@@ -277,7 +277,7 @@ From the directory containing this repo's checkout:
 /plugin list
 ```
 
-Should show `cheeky-squad-os@cheeky-squad-os` as installed. The plugin's
+Should show `squad-os@squad-os` as installed. The plugin's
 three hooks should be wired (confirm with `/hooks`); all nine skills should
 be visible in your skill listing (`squad-onboard`, `squad-goal`,
 `squad-role`, `squad-env`, `squad-spawn`, `squad-roster`, `squad-verify`,
@@ -294,7 +294,7 @@ What's our squad goal?
 ```
 
 **Expected:** Claude responds with something like *"No squad goal set — run
-/cheeky-squad-os:squad-onboard."* This text comes from the `SessionStart`
+/squad-os:squad-onboard."* This text comes from the `SessionStart`
 hook injecting `additionalContext`. If Claude says *"I don't know"* or
 *"there is no squad"*, the hook didn't fire — check `/hooks` and the plugin
 install.
@@ -318,7 +318,7 @@ reproduced them back to you.
 In the same session:
 
 ```
-/cheeky-squad-os:squad-onboard
+/squad-os:squad-onboard
 ```
 
 Use this input when asked *"Do you have a goal?"*:
@@ -438,7 +438,7 @@ Should show:
 If a role got a sandbox in Step 4:
 
 ```
-/cheeky-squad-os:squad-env
+/squad-os:squad-env
 ```
 
 `squad-env` should materialize the sandbox and report any uncontainable needs:
@@ -459,7 +459,7 @@ scaffolded subdirs. Any missing system tool / MCP server is surfaced as a
 In the same session:
 
 ```
-/cheeky-squad-os:squad-spawn
+/squad-os:squad-spawn
 ```
 
 **To manufacture a real escalation and a real belief conflict for Steps 7
@@ -480,7 +480,7 @@ add this in the same message:
   gets baked into every role's prompt this dispatch. You can see what it
   would print directly:
   ```
-  bash /path/to/cheeky-squad-os/skills/squad-world/scripts/world.sh --index
+  bash /path/to/squad-os/skills/squad-world/scripts/world.sh --index
   ```
   Run from `~/tmp/squad-smoke` — the script resolves `.squad/world/`
   project-relative. If `.squad/world/` doesn't exist yet and no research
@@ -582,7 +582,7 @@ a role can open an escalation but never close one.
 In the same session:
 
 ```
-/cheeky-squad-os:squad-verify
+/squad-os:squad-verify
 ```
 
 `squad-verify` should:
@@ -648,7 +648,7 @@ the goal is met (hard rule #10).
 Seed a conflicting belief as yourself:
 
 ```
-/cheeky-squad-os:squad-world
+/squad-os:squad-world
 ```
 
 Say something like: *"The README's tone should read friendlier and more
@@ -681,7 +681,7 @@ cat .squad/world/claims-user.md            # your ruling, live, Source names the
 cat .squad/world/claims-readme-auditor.md  # the original block — Status: superseded, still on disk, never deleted
 ```
 
-Re-run `/cheeky-squad-os:squad-world` and ask to inspect. The `readme-tone`
+Re-run `/squad-os:squad-world` and ask to inspect. The `readme-tone`
 key should no longer appear under "Disputed keys" — only one `live` block
 remains, under `claims-user.md` — and the run's summary `conflicts` count
 should read `0`.
@@ -706,7 +706,7 @@ input through it manually:
 
 ```
 echo '{"agent_type":"readme-auditor","tool_name":"Write","tool_input":{"file_path":"'$(pwd)'/reports/readme/audit.md"}}' \
-  | /path/to/cheeky-squad-os/hooks/permission-request.sh
+  | /path/to/squad-os/hooks/permission-request.sh
 ```
 
 Should print a JSON allow decision. If it prints nothing, the hook is
@@ -780,5 +780,5 @@ plugin's v1.0 surface is exercised end-to-end. Negative-path coverage
 
 ```
 rm -rf ~/tmp/squad-smoke
-/plugin uninstall cheeky-squad-os@cheeky-squad-os   # optional; leaves plugin available
+/plugin uninstall squad-os@squad-os   # optional; leaves plugin available
 ```

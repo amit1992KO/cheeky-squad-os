@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# user-prompt-submit.sh — cheeky-squad-os UserPromptSubmit hook
+# user-prompt-submit.sh — Squad OS UserPromptSubmit hook
 #
 # Fires on every user prompt in the main session. Appends a one-line context
 # tag reminding the model what the squad goal is, so drift is visible.

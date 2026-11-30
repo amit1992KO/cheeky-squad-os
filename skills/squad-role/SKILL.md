@@ -33,7 +33,7 @@ shape, stop and offer that migration instead of dropping data.
 
 ## Preflight
 
-1. Read `.squad/goal.md`. If absent: refuse with *"No squad goal set. Run `/cheeky-squad-os:squad-onboard` first."*
+1. Read `.squad/goal.md`. If absent: refuse with *"No squad goal set. Run `/squad-os:squad-onboard` first."*
 2. Read `.squad/roster.json` if it exists. Canonicalize a legacy roster in memory through `squad-roster`; do not rewrite it merely because it is legacy. Note existing role IDs — the new role must not collide. **Count active roles (`active: true`).** If the count is already 5 (hard rule #16, `MAX_ACTIVE_ROLES`), refuse to start Q1: print the active roster (id + purpose, one line each) and suggest consolidating two roles into one or deactivating one via `squad-roster` first — *"A squad that needs a sixth seat needs a better decomposition, not a bigger roster."* Deactivated roles don't count toward the cap; an over-cap legacy roster (more than 5 active roles from before this rule existed) is grandfathered — it keeps working, but this refusal still blocks any *new* addition until the active count drops under 5.
 3. Note the squad's mode (`one-time`, `multi-use`, `evergreen`). It affects the `isolation` field decision below.
 4. If `.squad/world/claims-research.md` exists, read it. It holds domain-research findings the human gated during `squad-onboard` (Grade `confirmed` or `reported` only — `world.sh` rejects anything else from that file). Feed it into **Derive stop conditions** below. Absent file → this source is simply skipped; nothing about the rest of this flow changes. A squad that never ran research looks identical to one running a version of this plugin that never shipped the feature.
@@ -116,7 +116,7 @@ Most roles benefit from a sandbox — a private workspace dir with scaffolded fo
 
 *"Should this role get a provisioned sandbox (a private `.squad/workspaces/<name>/` it works inside, with the reference material and tools it needs prepared up front)? Yes for most working roles; no for a trivial one-shot."*
 
-Record the answer; nothing is written yet. If **yes**, the role's workspace is `.squad/workspaces/<name>/`: substitute the canonical "Your workspace (sandbox)" section for `{{workspace_block}}` with that path, and Register step 6 hands the registered role to `/cheeky-squad-os:squad-env`, which derives and writes the `environment` block and provisions the sandbox. The hook grants the role's in-sandbox writes from `environment.workspace`, so `file_scope` stays as Q3 set it.
+Record the answer; nothing is written yet. If **yes**, the role's workspace is `.squad/workspaces/<name>/`: substitute the canonical "Your workspace (sandbox)" section for `{{workspace_block}}` with that path, and Register step 6 hands the registered role to `/squad-os:squad-env`, which derives and writes the `environment` block and provisions the sandbox. The hook grants the role's in-sandbox writes from `environment.workspace`, so `file_scope` stays as Q3 set it.
 
 If **no**, omit `{{workspace_block}}` entirely and leave the `environment` field off the roster entry.
 
@@ -354,7 +354,7 @@ Build the system prompt body from these answers. The template lives at `${CLAUDE
   Never write `resolved`, `resolution:`, or anything that closes your own
   escalation, anywhere, on this or any file — that ruling belongs to the
   human alone, recorded later in `.squad/verification.md` by
-  `/cheeky-squad-os:squad-verify`, never by you (hard rule #10). A role
+  `/squad-os:squad-verify`, never by you (hard rule #10). A role
   that could clear its own escalation could mint the verdict.
   ```
 
@@ -510,7 +510,7 @@ all of this role's files here, in this order:
    step 2 and regenerates `roster.md`. If it refuses, delete the files steps 2–4 created
    in this run, report the refusal, and stop: a role exists only once its roster entry
    does.
-6. **Environment (Q7 yes only).** Invoke `/cheeky-squad-os:squad-env` for this role,
+6. **Environment (Q7 yes only).** Invoke `/squad-os:squad-env` for this role,
    passing any capability-gap fix from Q8 step 5. Its preflight needs the registered
    role and its role-goal file, which steps 3 and 5 just wrote. It writes the
    `environment` block through `squad-roster` and provisions the sandbox.

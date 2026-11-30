@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from cheeky_squad_portability.contracts import (
+from squad_portability.contracts import (
     ClaudeOverride,
     Environment,
     EnvironmentContext,
@@ -19,7 +19,7 @@ from cheeky_squad_portability.contracts import (
     Roster,
     normalize_capabilities,
 )
-from cheeky_squad_portability.errors import ContractError
+from squad_portability.errors import ContractError
 
 _TOOL_CAPABILITIES = {
     "Bash": "shell.execute",

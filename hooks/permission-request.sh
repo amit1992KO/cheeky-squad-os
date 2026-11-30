@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# permission-request.sh — cheeky-squad-os PermissionRequest hook
+# permission-request.sh — Squad OS PermissionRequest hook
 #
 # Fires when Claude Code is about to prompt for permission on a tool call.
 # If the call comes from a registered subagent (agent_type set on the hook

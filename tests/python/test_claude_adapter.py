@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from cheeky_squad_portability.adapters.claude import (
+from squad_portability.adapters.claude import (
     claude_role_id,
     compile_claude_agents,
     compile_claude_plugin,
 )
-from cheeky_squad_portability.contracts import (
+from squad_portability.contracts import (
     Destination,
     ExecutionMode,
     OnboardedSkill,
@@ -22,13 +22,13 @@ from cheeky_squad_portability.contracts import (
     RuntimeOwner,
     SquadManifest,
 )
-from cheeky_squad_portability.errors import ContractError
-from cheeky_squad_portability.namespace import provider_namespace
+from squad_portability.errors import ContractError
+from squad_portability.namespace import provider_namespace
 
 ROOT = Path(__file__).parents[2]
 PORTABLE = ROOT / "tests" / "fixtures" / "portable"
 GOLDEN = ROOT / "tests" / "fixtures" / "providers" / "claude"
-NAMESPACE = "cheeky-dportability-hdemo"
+NAMESPACE = "acme-dportability-hdemo"
 READER_ID = f"{NAMESPACE}--evidence-reader"
 WRITER_ID = f"{NAMESPACE}--report-writer"
 

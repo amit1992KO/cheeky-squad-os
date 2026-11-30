@@ -1,6 +1,6 @@
 {
   "author": {
-    "name": "cheeky-squad-os export"
+    "name": "squad-os export"
   },
   "description": "Canonical dual-provider fixture",
   "interface": {
@@ -13,7 +13,7 @@
     "defaultPrompt": [
       "Dispatch the packaged Portability demo squad"
     ],
-    "developerName": "cheeky-squad-os",
+    "developerName": "squad-os",
     "displayName": "Portability demo",
     "longDescription": "Canonical dual-provider fixture",
     "shortDescription": "Canonical dual-provider fixture"
@@ -24,7 +24,7 @@
     "prompt-baked-roles"
   ],
   "license": "MIT",
-  "name": "cheeky-dportability-hdemo",
+  "name": "acme-dportability-hdemo",
   "skills": "./skills/",
   "version": "1.2.0"
 }

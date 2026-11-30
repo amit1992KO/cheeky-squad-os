@@ -7,8 +7,8 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 
-from cheeky_squad_portability.contracts import Destination
-from cheeky_squad_portability.json_io import JsonValue, pretty_json
+from squad_portability.contracts import Destination
+from squad_portability.json_io import JsonValue, pretty_json
 
 
 class ReceiptError(ValueError):

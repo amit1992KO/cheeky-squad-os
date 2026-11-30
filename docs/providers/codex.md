@@ -64,7 +64,7 @@ For project/user role identifiers, inspect the export plan and the generated
 The repository's base `.codex-plugin/plugin.json` is validated as a plugin manifest, but
 the source checkout is not itself advertised as a local marketplace: a marketplace source
 must point to `./plugins/<plugin-name>`, not back to `./`. Generate a standalone export or
-place a copied checkout at `plugins/cheeky-squad-os` in a deliberately managed personal
+place a copied checkout at `plugins/squad-os` in a deliberately managed personal
 marketplace when testing the base plugin.
 
 ## Sequential mutation policy

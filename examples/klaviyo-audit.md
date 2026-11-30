@@ -4,20 +4,20 @@
 > roster vocabulary. Version 1.1 accepts it through deterministic in-memory migration;
 > see [portable-export.md](portable-export.md) for a provider-neutral v2 export.
 
-A walkthrough of using **cheeky-squad-os** to spin up a bespoke three-role squad for a one-week Klaviyo audit. This is agentic business infrastructure work — not engineering — and the squad is generated specifically for this goal. No generic team applied. Section 2 also walks guided domain research end to end: both human gates, one question the human cuts and one they add, one finding that comes back unanswered, a grade the human downgrades and a finding they drop, and the delta line that changes the decomposition before a single role is proposed. Section 10 shows the founder's `.squad/partner.md` — on file since her very first session with the plugin — changing three decisions a role made in this same run, without adding a single new file or metric.
+A walkthrough of using **Squad OS** to spin up a bespoke three-role squad for a one-week Klaviyo audit. This is agentic business infrastructure work — not engineering — and the squad is generated specifically for this goal. No generic team applied. Section 2 also walks guided domain research end to end: both human gates, one question the human cuts and one they add, one finding that comes back unanswered, a grade the human downgrades and a finding they drop, and the delta line that changes the decomposition before a single role is proposed. Section 10 shows the founder's `.squad/partner.md` — on file since her very first session with the plugin — changing three decisions a role made in this same run, without adding a single new file or metric.
 
 ---
 
 ## 1. The user's intent
 
-A Shopify + Klaviyo brand owner runs a mid-size DTC store. Email used to drive 28% of revenue. Over the last six months it has flatlined around 19%. The owner has the gut feeling that the flows are leaking — wrong timing, wrong segments, maybe deliverability — but doesn't know where. She has one week before her board call. She installs `cheeky-squad-os` and opens Claude Code.
+A Shopify + Klaviyo brand owner runs a mid-size DTC store. Email used to drive 28% of revenue. Over the last six months it has flatlined around 19%. The owner has the gut feeling that the flows are leaking — wrong timing, wrong segments, maybe deliverability — but doesn't know where. She has one week before her board call. She installs `squad-os` and opens Claude Code.
 
 ---
 
-## 2. Onboarding (`/cheeky-squad-os:squad-onboard`)
+## 2. Onboarding (`/squad-os:squad-onboard`)
 
 ```text
-User: /cheeky-squad-os:squad-onboard
+User: /squad-os:squad-onboard
 
 squad-onboard: Do you have a goal?
 
@@ -204,7 +204,7 @@ file itself and the three decisions it changed.
 
 ---
 
-## 4. Role generation (`/cheeky-squad-os:squad-role`, one role at a time)
+## 4. Role generation (`/squad-os:squad-role`, one role at a time)
 
 ### Role 1: `klaviyo-data-puller`
 
@@ -432,10 +432,10 @@ Note there is no dependency field in the roster — ordering is not roster data.
 
 ---
 
-## 6. Spawn (`/cheeky-squad-os:squad-spawn`)
+## 6. Spawn (`/squad-os:squad-spawn`)
 
 ```text
-User: /cheeky-squad-os:squad-spawn
+User: /squad-os:squad-spawn
 
 squad-spawn: Mode = one-time. Preflight passed — goal, roster, all
 three agent files and all three .squad/role-goal-*.md files present.
@@ -685,7 +685,7 @@ this role cannot reach.
 `compliance-checker` and `report-writer` are held back — their role goals'
 Hand-offs say they consume `klaviyo-data-puller`'s artifacts, and the
 deliverability data never landed. Running
-`/cheeky-squad-os:squad-verify` against the goal's Definition of done:
+`/squad-os:squad-verify` against the goal's Definition of done:
 
 ```markdown
 ---
@@ -805,7 +805,7 @@ with an audit trail of exactly what went wrong and who signed off on the fix.
 ## 10. The partner model — three decisions it changed
 
 This founder already has `.squad/partner.md` on disk, written in her very
-first `cheeky-squad-os` session — `squad-onboard` read it silently this time,
+first `squad-os` session — `squad-onboard` read it silently this time,
 no new question, no re-confirmation. Its standing constraint became the last,
 inline-attributed bullet of the goal's Out of scope in section 3, and its full
 body rode every spawn prompt in sections 6 and 9 alongside the goal and role

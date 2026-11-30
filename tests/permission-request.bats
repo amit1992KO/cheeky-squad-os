@@ -577,16 +577,16 @@ JSON
 
 @test "portable v2: exact namespaced agent maps to canonical role ownership" {
   cat > "$PROJECT_DIR/.squad/manifest.json" <<'JSON'
-{"schema_version":2,"squad":{"id":"cheeky.portability-demo","name":"Portability demo"},"execution_mode":"one-time","destination":"project","providers":["claude","codex"],"runtime_owner":"claude","export_version":"1.1.0"}
+{"schema_version":2,"squad":{"id":"acme.portability-demo","name":"Portability demo"},"execution_mode":"one-time","destination":"project","providers":["claude","codex"],"runtime_owner":"claude","export_version":"1.1.0"}
 JSON
   cat > "$PROJECT_DIR/.squad/roster.json" <<'JSON'
 {"schema_version":2,"squad_goal_ref":".squad/goal.md","execution_mode":"one-time","roles":[{"id":"report-writer","purpose":"Write report","description":"Write report","file_ownership":{"include":["reports/final/**"],"exclude":[]},"capabilities":["filesystem.write"],"reasoning":{"profile":"balanced","effort":"inherit"},"active":true}]}
 JSON
   cat > "$PROJECT_DIR/.squad/provider-role-map.json" <<'JSON'
-{"schema_version":1,"roles":{"cheeky-dportability-hdemo--report-writer":"report-writer"}}
+{"schema_version":1,"roles":{"acme-dportability-hdemo--report-writer":"report-writer"}}
 JSON
   publish_record report-writer
-  run_hook '{"agent_type":"cheeky-dportability-hdemo--report-writer","tool_name":"Write","tool_input":{"file_path":"reports/final/report.md"}}'
+  run_hook '{"agent_type":"acme-dportability-hdemo--report-writer","tool_name":"Write","tool_input":{"file_path":"reports/final/report.md"}}'
   [ "$status" -eq 0 ]
   printf '%s' "$output" | jq -e '.hookSpecificOutput.decision.behavior == "allow"'
   run_hook '{"agent_type":"other-squad--report-writer","tool_name":"Write","tool_input":{"file_path":"reports/final/report.md"}}'
@@ -637,7 +637,7 @@ JSON
 
 @test "portable v2: a Codex-owned manifest makes the Claude hook defer" {
   cat > "$PROJECT_DIR/.squad/manifest.json" <<'JSON'
-{"schema_version":2,"squad":{"id":"cheeky.portability-demo","name":"Portability demo"},"execution_mode":"one-time","destination":"project","providers":["claude","codex"],"runtime_owner":"codex","export_version":"1.1.0"}
+{"schema_version":2,"squad":{"id":"acme.portability-demo","name":"Portability demo"},"execution_mode":"one-time","destination":"project","providers":["claude","codex"],"runtime_owner":"codex","export_version":"1.1.0"}
 JSON
   cat > "$PROJECT_DIR/.squad/roster.json" <<'JSON'
 {"schema_version":2,"squad_goal_ref":".squad/goal.md","execution_mode":"one-time","roles":[{"id":"report-writer","purpose":"Write report","description":"Write report","file_ownership":{"include":["reports/**"],"exclude":[]},"capabilities":["filesystem.write"],"reasoning":{"profile":"balanced","effort":"inherit"},"active":true}]}
@@ -652,7 +652,7 @@ JSON
   cat > "$PROJECT_DIR/.squad/manifest.json" <<'JSON'
 {
   "schema_version": 2,
-  "squad": {"id": "cheeky.portability-demo", "name": "Portability demo"},
+  "squad": {"id": "acme.portability-demo", "name": "Portability demo"},
   "execution_mode": "one-time",
   "destination": "project",
   "providers": ["claude", "codex"],
@@ -682,15 +682,15 @@ JSON
 }
 JSON
   cat > "$PROJECT_DIR/.squad/provider-role-map.json" <<'JSON'
-{"schema_version":1,"roles":{"cheeky-dportability-hdemo--report-writer":"report-writer"}}
+{"schema_version":1,"roles":{"acme-dportability-hdemo--report-writer":"report-writer"}}
 JSON
   publish_record report-writer
 
-  run_hook '{"agent_type":"cheeky-dportability-hdemo--report-writer","tool_name":"Write","tool_input":{"file_path":"reports/public/report.md"}}'
+  run_hook '{"agent_type":"acme-dportability-hdemo--report-writer","tool_name":"Write","tool_input":{"file_path":"reports/public/report.md"}}'
   [ "$status" -eq 0 ]
   printf '%s' "$output" | jq -e '.hookSpecificOutput.decision.behavior == "allow"'
 
-  run_hook '{"agent_type":"cheeky-dportability-hdemo--report-writer","tool_name":"Write","tool_input":{"file_path":"reports/private/secret.md"}}'
+  run_hook '{"agent_type":"acme-dportability-hdemo--report-writer","tool_name":"Write","tool_input":{"file_path":"reports/private/secret.md"}}'
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }
@@ -699,7 +699,7 @@ JSON
   cat > "$PROJECT_DIR/.squad/manifest.json" <<'JSON'
 {
   "schema_version": 2,
-  "squad": {"id": "cheeky.portability-demo", "name": "Portability demo"},
+  "squad": {"id": "acme.portability-demo", "name": "Portability demo"},
   "execution_mode": "one-time",
   "destination": "project",
   "providers": ["claude", "codex"],
@@ -736,15 +736,15 @@ JSON
 }
 JSON
   cat > "$PROJECT_DIR/.squad/provider-role-map.json" <<'JSON'
-{"schema_version":1,"roles":{"cheeky-dportability-hdemo--report-writer":"report-writer"}}
+{"schema_version":1,"roles":{"acme-dportability-hdemo--report-writer":"report-writer"}}
 JSON
   publish_record report-writer
 
-  run_hook '{"agent_type":"cheeky-dportability-hdemo--report-writer","tool_name":"Bash","tool_input":{"command":"touch .squad/world/claims-report-writer.md"}}'
+  run_hook '{"agent_type":"acme-dportability-hdemo--report-writer","tool_name":"Bash","tool_input":{"command":"touch .squad/world/claims-report-writer.md"}}'
   [ "$status" -eq 0 ]
   printf '%s' "$output" | jq -e '.hookSpecificOutput.decision.behavior == "allow"'
 
-  run_hook '{"agent_type":"cheeky-dportability-hdemo--report-writer","tool_name":"Bash","tool_input":{"command":"touch .squad/world/claims-other.md"}}'
+  run_hook '{"agent_type":"acme-dportability-hdemo--report-writer","tool_name":"Bash","tool_input":{"command":"touch .squad/world/claims-other.md"}}'
   [ "$status" -eq 0 ]
   [ -z "$output" ]
 }

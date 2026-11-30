@@ -42,8 +42,8 @@ shape, stop and offer that migration instead of dropping data.
 
 ## Preflight — refuse if not ready
 
-1. Read `.squad/goal.md`. If absent: refuse with *"No squad goal set. Run `/cheeky-squad-os:squad-onboard` first."* and stop.
-2. Read `.squad/roster.json`. If absent or no `active: true` roles: refuse with *"No active roles. Run `/cheeky-squad-os:squad-role` first."* and stop.
+1. Read `.squad/goal.md`. If absent: refuse with *"No squad goal set. Run `/squad-os:squad-onboard` first."* and stop.
+2. Read `.squad/roster.json`. If absent or no `active: true` roles: refuse with *"No active roles. Run `/squad-os:squad-role` first."* and stop.
 3. For each active role, read `.squad/role-goal-<role>.md` (its slice of the goal) — you derive the environment from it. Every role you provision is already registered: `squad-role` calls you only after its Register step has written the roster entry and the role-goal file. When it names one role, work on that role alone.
 
 ## Step 1 — Derive an environment for each role that lacks one

@@ -10,7 +10,7 @@ import pytest
 
 ROOT = Path(__file__).parents[2]
 ROSTER_SKILL = ROOT / "skills" / "squad-roster" / "SKILL.md"
-INVOCATION = 'PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m cheeky_squad_portability.cli'
+INVOCATION = 'PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m squad_portability.cli'
 
 
 def test_cli_runs_as_a_module_from_the_plugin_source_tree(tmp_path: Path) -> None:
@@ -20,7 +20,7 @@ def test_cli_runs_as_a_module_from_the_plugin_source_tree(tmp_path: Path) -> Non
     env = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
     for args in (["--help"], ["plan", "--help"], ["validate", "--help"]):
         result = subprocess.run(
-            [sys.executable, "-m", "cheeky_squad_portability.cli", *args],
+            [sys.executable, "-m", "squad_portability.cli", *args],
             cwd=tmp_path,
             env=env,
             capture_output=True,
@@ -64,7 +64,7 @@ def test_an_unsupported_python_gets_one_line_saying_what_to_install(tmp_path: Pa
         pytest.skip("no Python older than 3.11 on this machine")
 
     result = subprocess.run(
-        [older, "-m", "cheeky_squad_portability.cli", "--help"],
+        [older, "-m", "squad_portability.cli", "--help"],
         cwd=tmp_path,
         env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
         capture_output=True,

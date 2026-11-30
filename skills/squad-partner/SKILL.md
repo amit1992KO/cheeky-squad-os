@@ -17,7 +17,7 @@ allowed-tools: [Read, Write, Edit, Bash]
 
 # squad-partner
 
-Every other skill in this plugin writes what a role or a flow decided. `squad-world`'s `claims-user.md` is the human authoring their own beliefs about the world; this skill is the human authoring the brief on *themselves* — the second and last place in cheeky-squad-os where the human is the artifact's own author, not a delegate acting for them (`CONTRIBUTING.md`'s skill-count rule).
+Every other skill in this plugin writes what a role or a flow decided. `squad-world`'s `claims-user.md` is the human authoring their own beliefs about the world; this skill is the human authoring the brief on *themselves* — the second and last place in Squad OS where the human is the artifact's own author, not a delegate acting for them (`CONTRIBUTING.md`'s skill-count rule).
 
 `.squad/partner.md` is the plugin's answer to desideratum 1, "You understand me" (Collins et al. §2.3): the human's decide-vs-ask line, the constraints that bind every squad in this project, and the beliefs of theirs a role should check rather than inherit.
 

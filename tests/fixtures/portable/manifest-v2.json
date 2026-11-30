@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "squad": {
-    "id": "cheeky.portability-demo",
+    "id": "acme.portability-demo",
     "name": "Portability demo",
     "description": "Canonical dual-provider fixture"
   },

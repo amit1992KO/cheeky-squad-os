@@ -112,7 +112,7 @@ operates two, has an execution skill for one, and a declared gap for the other.
 Run from the repository root:
 
 ```bash
-python3 -c "import json,sys; sys.path.insert(0,'src'); from cheeky_squad_portability.contracts import Roster; Roster.from_dict(json.load(open('examples/full-funnel-agency/roster.json'))); print('roster valid')"
+python3 -c "import json,sys; sys.path.insert(0,'src'); from squad_portability.contracts import Roster; Roster.from_dict(json.load(open('examples/full-funnel-agency/roster.json'))); print('roster valid')"
 ```
 
 Expected output:

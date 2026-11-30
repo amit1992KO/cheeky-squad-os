@@ -4,7 +4,7 @@
 > roster vocabulary. Version 1.1 accepts it through deterministic in-memory migration;
 > see [portable-export.md](portable-export.md) for a provider-neutral v2 export.
 
-A recurring operational agent built with `cheeky-squad-os`. Three bespoke roles, one
+A recurring operational agent built with `squad-os`. Three bespoke roles, one
 durable cadence, one Monday-morning artifact.
 
 ## 1. The user's intent
@@ -22,7 +22,7 @@ wants the brief in her inbox-equivalent — a markdown file she opens with coffe
 ## 2. Onboarding (squad-onboard)
 
 ```
-> /cheeky-squad-os:squad-onboard
+> /squad-os:squad-onboard
 
 squad-onboard:
   Do you have a goal?
@@ -61,7 +61,7 @@ squad-onboard:
     - signal-analyst       — diffs this week vs prior week, names what changed
     - summariser           — writes the 1-page founder-readable brief
 
-  Writing goal.md. Run /cheeky-squad-os:squad-role next, three times.
+  Writing goal.md. Run /squad-os:squad-role next, three times.
 ```
 
 ## 3. Goal saved — `.squad/goal.md`
@@ -123,7 +123,7 @@ back in roadmap, pricing, and positioning calls that week.
 ### Role 1 — `competitor-scraper` (full transcript)
 
 ```
-> /cheeky-squad-os:squad-role
+> /squad-os:squad-role
 
 squad-role:
   Reading .squad/goal.md ... mode is evergreen. I'll generate a role
@@ -251,7 +251,7 @@ outside `intel/competitors/raw/**`.
 ### Role 2 — `signal-analyst` (brief)
 
 ```
-> /cheeky-squad-os:squad-role
+> /squad-os:squad-role
 > signal-analyst
 
 squad-role:
@@ -281,7 +281,7 @@ File scope (mirrors `.squad/roster.json`):
 ### Role 3 — `summariser` (brief)
 
 ```
-> /cheeky-squad-os:squad-role
+> /squad-os:squad-role
 > summariser
 
 squad-role:
@@ -360,7 +360,7 @@ purpose and role-goal hand-offs, and the dispatcher honors it at spawn time.
 ## 6. Spawn (squad-spawn) — Evergreen path
 
 ```
-> /cheeky-squad-os:squad-spawn
+> /squad-os:squad-spawn
 
 squad-spawn:
   Reading .squad/goal.md ... mode is EVERGREEN.
@@ -378,7 +378,7 @@ squad-spawn:
   │                                                                         │
   │ Copy and run:                                                           │
   │                                                                         │
-  │     /loop 1w dispatch the cheeky-squad-os squad against the current goal│
+  │     /loop 1w dispatch the Squad OS squad against the current goal│
   │                                                                         │
   │ Good for: a 2-week pilot before you commit to durable infra.            │
   └─────────────────────────────────────────────────────────────────────────┘
@@ -397,7 +397,7 @@ squad-spawn:
   │        (CLI: `claude routines create`, or your dashboard)               │
   │   3. Create a routine with:                                             │
   │        - Schedule: 0 9 * * 1     (Mondays at 9am local)                 │
-  │        - Prompt:   "dispatch the cheeky-squad-os squad against           │
+  │        - Prompt:   "dispatch the Squad OS squad against           │
   │                     .squad/goal.md"                                     │
   │        - Repository: <git remote URL of this project>                   │
   │   4. Save the routine ID somewhere you'll see it (e.g. append to        │
@@ -421,7 +421,7 @@ squad-spawn:
   │        - Name:      "Weekly competitive intel"                          │
   │        - Schedule:  Weekly, Monday, 09:00                               │
   │        - Project:   <this project>                                      │
-  │        - Prompt:    "dispatch the cheeky-squad-os squad against          │
+  │        - Prompt:    "dispatch the Squad OS squad against          │
   │                      .squad/goal.md"                                    │
   │   4. Save. The task fires next Monday at 9am.                           │
   │                                                                         │
@@ -436,7 +436,7 @@ squad-spawn:
 squad-spawn:
   Good. Run this now:
 
-      /loop 1w dispatch the cheeky-squad-os squad against the current goal
+      /loop 1w dispatch the Squad OS squad against the current goal
 
   When it fires, the squad will run in this order:
       competitor-scraper -> signal-analyst -> summariser
@@ -445,14 +445,14 @@ squad-spawn:
 ```
 
 ```
-> /loop 1w dispatch the cheeky-squad-os squad against the current goal
+> /loop 1w dispatch the Squad OS squad against the current goal
 
 /loop registered.
   Task ID:       loop-7f3a2c
   Interval:      1 week
   Next fire:     2026-06-01 09:00 local
   Expires:       2026-06-03 (7-day max — re-register before then)
-  Prompt:        "dispatch the cheeky-squad-os squad against the current goal"
+  Prompt:        "dispatch the Squad OS squad against the current goal"
 ```
 
 ## 7. First Monday — the first iteration
@@ -566,7 +566,7 @@ manual 90-minute loop is gone; the brief is the loop now.
   trail you can grep through six months later when you ask "when did
   ServiceTitan first lead with AI?"
 - **"Run complete" is a summary, not a verdict.** The goal carries a
-  per-iteration Definition of done; `/cheeky-squad-os:squad-verify` checks it
+  per-iteration Definition of done; `/squad-os:squad-verify` checks it
   (file written by 9am? ≤3 bullets per competitor? deltas explicit? "so what"
   line present?) and writes `.squad/verification.md`. Synthesis summarizes;
   verification decides.

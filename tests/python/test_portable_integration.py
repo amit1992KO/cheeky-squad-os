@@ -10,20 +10,20 @@ from pathlib import Path
 
 import pytest
 
-from cheeky_squad_portability.adapters import (
+from squad_portability.adapters import (
     compile_claude_agents,
     compile_claude_plugin,
     compile_codex_agents,
     compile_codex_plugin,
     compile_codex_skills,
 )
-from cheeky_squad_portability.contracts import (
+from squad_portability.contracts import (
     Destination,
     EnvironmentContext,
     Roster,
     SquadManifest,
 )
-from cheeky_squad_portability.exporter import (
+from squad_portability.exporter import (
     ExportError,
     ProviderCompilers,
     apply_export,
@@ -31,9 +31,9 @@ from cheeky_squad_portability.exporter import (
     plan_uninstall_export,
     validate_installed_export,
 )
-from cheeky_squad_portability.migration import load_roster
-from cheeky_squad_portability.namespace import provider_namespace
-from cheeky_squad_portability.runtime import collect_runtime_files
+from squad_portability.migration import load_roster
+from squad_portability.namespace import provider_namespace
+from squad_portability.runtime import collect_runtime_files
 
 ROOT = Path(__file__).parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "portable"
@@ -245,7 +245,7 @@ def test_real_plugin_is_vendored_and_never_installed(tmp_path: Path) -> None:
     }
     assert list(fresh_home.iterdir()) == []
     assert not any(
-        b"cheeky_squad_portability" in path.read_bytes()
+        b"squad_portability" in path.read_bytes()
         for path in target.rglob("*")
         if path.is_file() and path.suffix in {".py", ".sh"}
     )
@@ -318,7 +318,7 @@ def test_plugin_redacts_private_provisioning_and_snapshots_only_authored_context
 
 def test_malformed_receipt_blocks_plan_and_uninstall(tmp_path: Path) -> None:
     target = _repository(tmp_path / "project")
-    receipt = target / ".squad/exports/cheeky-dportability-hdemo/export-receipt.json"
+    receipt = target / ".squad/exports/acme-dportability-hdemo/export-receipt.json"
     receipt.parent.mkdir(parents=True)
     receipt.write_text("not-json", encoding="utf-8")
     manifest = _manifest(Destination.PROJECT)

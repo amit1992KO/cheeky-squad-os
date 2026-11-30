@@ -1,10 +1,10 @@
 {
-  "name": "cheeky-squad-os",
-  "displayName": "cheeky-squad-os",
+  "name": "squad-os",
+  "displayName": "Squad OS",
   "description": "Ship the discipline, not the team. Generate and export bespoke, provider-neutral squads for Claude Code and Codex.",
   "version": "1.2.1",
   "author": {
-    "name": "cheeky-amit"
+    "name": "amit1992KO"
   },
   "license": "MIT",
   "keywords": [

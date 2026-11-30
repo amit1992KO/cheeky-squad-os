@@ -1,9 +1,27 @@
 # Changelog
 
-All notable changes to cheeky-squad-os are documented here.
+All notable changes to Squad OS are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
 ## [Unreleased]
+
+### Changed (breaking)
+
+- **The product is now Squad OS.** The plugin and marketplace ID is `squad-os`, the
+  commands are `/squad-os:squad-*`, and the repository is `amit1992KO/squad-os`. To
+  move an existing install:
+
+  ```text
+  /plugin uninstall cheeky-squad-os@cheeky-squad-os
+  /plugin marketplace add amit1992KO/squad-os
+  /plugin install squad-os@squad-os
+  ```
+
+  A project's `.squad/` directory, its exported snapshots and the `squad-export`
+  command are unchanged. The Python package is `squad_portability` (was
+  `cheeky_squad_portability`), so if you installed the exporter from a checkout, run
+  `python3 -m pip install -e .` again or `squad-export` will fail to import. Entries below this one keep the name they were written
+  under. See `docs/adr/0003-rename-to-squad-os.md`.
 
 ### Fixed
 
@@ -14,7 +32,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   the agent file and the roster entry, and `squad-env` runs after it.
 - **Export works from a plugin install.** `squad-roster` called a `squad-export` command
   the plugin never puts on PATH. It now runs
-  `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m cheeky_squad_portability.cli`.
+  `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m squad_portability.cli`.
   On a Python older than 3.11 (stock macOS ships 3.9) the exporter answers with one line
   naming the interpreter it found, in place of an `ImportError` traceback.
 - **Role prompts no longer point at files the project does not have.** The prompts

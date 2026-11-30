@@ -1,8 +1,8 @@
-# cheeky-squad-os contributor guide
+# Squad OS contributor guide
 
 ## Product contract
 
-cheeky-squad-os generates a bespoke squad from a goal, then exports an immutable,
+Squad OS generates a bespoke squad from a goal, then exports an immutable,
 self-contained snapshot for Claude Code, Codex, or both. Execution cadence
 (`one-time`, `multi-use`, `evergreen`) and export destination (`session`, `project`,
 `user`, `plugin`) are independent choices.

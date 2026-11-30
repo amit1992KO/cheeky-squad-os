@@ -39,14 +39,14 @@ from the projected references rather than inventing filename conventions.
 
 ## Preflight — refuse if not ready
 
-1. Read `.squad/goal.md`. If absent: refuse with *"No squad goal set. Run `/cheeky-squad-os:squad-onboard` first."* and stop.
-2. Read `.squad/roster.json`. If absent or `roles` array is empty: refuse with *"Roster is empty. Run `/cheeky-squad-os:squad-role` to generate at least one role."* and stop.
+1. Read `.squad/goal.md`. If absent: refuse with *"No squad goal set. Run `/squad-os:squad-onboard` first."* and stop.
+2. Read `.squad/roster.json`. If absent or `roles` array is empty: refuse with *"Roster is empty. Run `/squad-os:squad-role` to generate at least one role."* and stop.
 3. For each active projected role, require a declared role-goal reference and Claude `agent_file`, then verify both exact paths exist. Do not substitute `.squad/role-goal-<identifier>.md` or `.claude/agents/<identifier>.md` when a declared reference is absent. If any reference or file is missing, print the exact gaps and ask the user to re-run `squad-role` for those roles.
 4. Read the exact projected role-goal reference for each active role.
 5. Note the squad's mode from `goal.md` frontmatter and require it to match the projected roster cadence.
-6. **Provision environments.** If any active role has an `environment` block, run `/cheeky-squad-os:squad-env` (or directly `${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh .squad/roster.json .squad/goal.md`) **before** dispatching. This builds each role's sandbox and surfaces any `global_needs` for the user to approve. Do not dispatch a role whose sandbox could not be provisioned (the summary's `errors` > 0) — fix the `environment` first. Roles with no `environment` block skip this.
+6. **Provision environments.** If any active role has an `environment` block, run `/squad-os:squad-env` (or directly `${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh .squad/roster.json .squad/goal.md`) **before** dispatching. This builds each role's sandbox and surfaces any `global_needs` for the user to approve. Do not dispatch a role whose sandbox could not be provisioned (the summary's `errors` > 0) — fix the `environment` first. Roles with no `environment` block skip this.
 7. **Clear the hand-off channel (staleness).** Manifests under `.squad/role-comm-*.md` are per-engagement working state. If any exist from a prior run, delete them before dispatching — baking them would feed roles stale hand-offs (the deliverables they referenced live on in committed `file_scope` paths; only the routing note is discarded). **Exception:** keep them when this dispatch is an explicit follow-on stage consuming a previous run's hand-offs (the user says so, or the previous run's synthesis planned this stage). In Evergreen mode, every iteration is a fresh engagement — clear at the start of each.
-8. **Clear engagement records — dispatched roles only.** Delete `.squad/role-plan-<role.name>.md` for each role you are about to dispatch **in this invocation**, and only those, before dispatching. This is narrower than step 7's blanket clear: a parallel dispatch — say, `squad-role` just registered one new teammate and you're dispatching only that role — must never delete a currently-running role's record just because it shares the roster. **Exception, same as step 7:** keep a role's record when this dispatch is an explicit follow-on stage for that role (the `--chain` case at the `/cheeky-squad-os:squad-workflow` command, or the equivalent explicit continuation on this path) — the record still describes the still-current engagement. In Evergreen mode, clear at the start of each iteration, for the role(s) that iteration dispatches.
+8. **Clear engagement records — dispatched roles only.** Delete `.squad/role-plan-<role.name>.md` for each role you are about to dispatch **in this invocation**, and only those, before dispatching. This is narrower than step 7's blanket clear: a parallel dispatch — say, `squad-role` just registered one new teammate and you're dispatching only that role — must never delete a currently-running role's record just because it shares the roster. **Exception, same as step 7:** keep a role's record when this dispatch is an explicit follow-on stage for that role (the `--chain` case at the `/squad-os:squad-workflow` command, or the equivalent explicit continuation on this path) — the record still describes the still-current engagement. In Evergreen mode, clear at the start of each iteration, for the role(s) that iteration dispatches.
 9. **Compute the shared world model index once (hard rule #13).** Run:
 
    ```bash
@@ -69,7 +69,7 @@ from the projected references rather than inventing filename conventions.
 Every spawn — subagent, teammate, scheduled — follows the same canonical prompt order, regardless of mode: **goal → partner model → role-goal → onboarded skills → world index → hand-offs → file scope → Step 0 → stop-condition contract → task.** Partner model sits right after the goal, not buried after role-specific material, for the same reason session-start.sh appends it right after the goal too: standing constraints bind like the goal (hard rule #12), and a role should see the human's own brief before it sees its own slice of the work.
 
 ```
-You are the <role.name> role on a cheeky-squad-os squad.
+You are the <role.name> role on a Squad OS squad.
 
 # Squad goal (binding north-star)
 <full contents of .squad/goal.md>
@@ -225,7 +225,7 @@ there is. Instead:
 Never write `resolved`, `resolution:`, or anything that closes your own
 escalation, anywhere, on this or any file — that ruling belongs to the
 human alone, recorded later in `.squad/verification.md` by
-`/cheeky-squad-os:squad-verify`, never by you (hard rule #10). A role that
+`/squad-os:squad-verify`, never by you (hard rule #10). A role that
 could clear its own escalation could mint the verdict.
 
 **[Multi-use teammate]** Also message the team lead directly (Agent Teams
@@ -271,7 +271,7 @@ For a **larger One-time squad** (4+ active roles), or when you want deterministi
 
 You (a skill) **cannot launch a workflow yourself** — the only triggers are the literal keyword `workflow` in a user prompt, `/effort ultracode`, a bundled command, or a saved `/<name>` command, and every run needs the user's approval. So do **not** try to invoke it. Instead, point the user at the dedicated command:
 
-> *"This squad has N roles — it's a good fit for the Workflow dispatch path: deterministic fan-out, structured hand-offs, resumable in-session. Run `/cheeky-squad-os:squad-workflow` to dispatch it that way (you'll be asked to approve the workflow run). Note: workflow subagents run with file edits auto-approved, so a role's writes are not gated by its file_scope on that path — it fans out read/analyze roles with self-policed scoped writes; keep code-mutating roles on this direct path. A role that hits a stop condition on this path returns `status: "blocked"` from its step AND still writes its engagement record with `status: escalated` — `verify.sh` trusts only the record, never the step's return value alone."*
+> *"This squad has N roles — it's a good fit for the Workflow dispatch path: deterministic fan-out, structured hand-offs, resumable in-session. Run `/squad-os:squad-workflow` to dispatch it that way (you'll be asked to approve the workflow run). Note: workflow subagents run with file edits auto-approved, so a role's writes are not gated by its file_scope on that path — it fans out read/analyze roles with self-policed scoped writes; keep code-mutating roles on this direct path. A role that hits a stop condition on this path returns `status: "blocked"` from its step AND still writes its engagement record with `status: escalated` — `verify.sh` trusts only the record, never the step's return value alone."*
 
 Then stop, or proceed with the direct-`Agent` path if the user prefers it. See the ["Dynamic Workflows"](../../ARCHITECTURE.md) section of `ARCHITECTURE.md` for where this fits and the canonical script shape in `${CLAUDE_PLUGIN_ROOT}/templates/squad-dispatch.workflow.js`.
 
@@ -305,7 +305,7 @@ Print this for the user to copy:
 /loop <interval> <prompt>
 ```
 
-Where `<interval>` is e.g. `1w` for weekly, `1d` for daily, `1h` for hourly. The `<prompt>` is the dispatch directive for the squad — something like `dispatch the cheeky-squad-os squad against the current goal`.
+Where `<interval>` is e.g. `1w` for weekly, `1d` for daily, `1h` for hourly. The `<prompt>` is the dispatch directive for the squad — something like `dispatch the Squad OS squad against the current goal`.
 
 **Option B — Cloud Routine (durable, Anthropic-managed):**
 
@@ -317,7 +317,7 @@ To set up a cloud routine for this squad:
   2. Open your Claude Code routines surface (CLI or dashboard, depending on your version)
   3. Create a routine with:
      - Schedule: <user's chosen cron expression>
-     - Prompt: "dispatch the cheeky-squad-os squad against .squad/goal.md"
+     - Prompt: "dispatch the Squad OS squad against .squad/goal.md"
      - Repository: this project's git remote (so the routine clones and reads .squad/)
 ```
 
@@ -329,7 +329,7 @@ To set up a desktop scheduled task:
   2. Create a new scheduled task with:
      - Schedule: <user's chosen cron expression>
      - Working directory: <absolute path to this project>
-     - Initial prompt: "dispatch the cheeky-squad-os squad against the current goal"
+     - Initial prompt: "dispatch the Squad OS squad against the current goal"
 ```
 
 After the user picks an option, confirm: *"Squad is set up for Evergreen mode via [option]. The next run will invoke the squad against the current `.squad/goal.md`."*
@@ -347,7 +347,7 @@ For One-time and Multi-use modes, after the squad finishes (or per-iteration in 
 7. Surface any role that failed or returned an error.
 8. Suggest follow-up actions (replace a role, change a scope, replace the goal).
 9. **Suggest `squad-partner update`, never write it (hard rule #12).** If anything from this run's own turns — a hand-off note, an escalation ruling, a direct correction the human gave mid-run — visibly contradicted something written in `.squad/partner.md` (a standing constraint that no longer held, a decide-vs-ask item where the human just decided the opposite of what the file says, or a `[belief-check: ...]` report that came back `contradicted`), say so plainly and suggest: *"This looks like it contradicts `.squad/partner.md`'s [section] — want me to run `squad-partner update`?"* **A suggestion only, in this same synthesis message.** Never write `.squad/partner.md` yourself, under any phrasing of consent — `squad-partner` is its only writer anywhere in this plugin (hard rule #12), and this skill writing it on the human's behalf, even with good intentions, would be exactly the inference that rule exists to forbid. Say nothing when nothing this run contradicted anything on file.
-10. Hand off to `/cheeky-squad-os:squad-verify` to check the goal's Definition of done and write `.squad/verification.md`. Synthesis summarizes; verification decides — never declare the goal met from the summary alone.
+10. Hand off to `/squad-os:squad-verify` to check the goal's Definition of done and write `.squad/verification.md`. Synthesis summarizes; verification decides — never declare the goal met from the summary alone.
 11. **The partnership receipt.** After the summary, compose at most one closing paragraph, built **only** from artifacts that already exist by this point in synthesis — never re-derived, never estimated:
    - **N `[assumed]` bullets quoted** — the count from step 4 above (every `[assumed]` bullet pulled into this summary this run).
    - **K blocking a PASS** — of those, how many `squad-verify`'s forcing rule actually capped a signal on. Read this back from `.squad/verification.md`'s "Assumptions surfaced to the human" section *if* step 10 already ran this synthesis; if verification hasn't run yet, drop this clause rather than guess it.
@@ -358,7 +358,7 @@ For One-time and Multi-use modes, after the squad finishes (or per-iteration in 
 
    Emit it only when **at least one of the four counted lines** is non-zero — a fully quiet run (nothing assumed, nothing capped, nothing escalated, nothing surfaced) gets no receipt at all. A line that prints "0 and 0 and 0 and 0" every time is the exact ritual hard rule #15 warns against; earn the sentence or skip it.
 
-   **The world model (hard rule #13) gets no counter here on purpose.** It exists as of this release, but its count belongs to `squad-verify` — `verify.sh` computes `world_conflicts` itself and the verdict report routes on it. Printing a second, independently-derived dispute count in the dispatch receipt would give the human two numbers for one fact, and the receipt's would be the staler of the two (it is read at synthesis time, before verification runs). Say nothing about beliefs here; `/cheeky-squad-os:squad-verify` and `/cheeky-squad-os:squad-world` both report them properly.
+   **The world model (hard rule #13) gets no counter here on purpose.** It exists as of this release, but its count belongs to `squad-verify` — `verify.sh` computes `world_conflicts` itself and the verdict report routes on it. Printing a second, independently-derived dispute count in the dispatch receipt would give the human two numbers for one fact, and the receipt's would be the staler of the two (it is read at synthesis time, before verification runs). Say nothing about beliefs here; `/squad-os:squad-verify` and `/squad-os:squad-world` both report them properly.
 
 ## Refusals
 

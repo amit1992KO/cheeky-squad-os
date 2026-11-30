@@ -1,12 +1,12 @@
 ---
 name: squad-onboard
-description: Use when the user wants to start a squad — phrases like "start a squad", "set up a squad for X", "build me a squad to…", "put a team of agents on X", "onboard a squad", or "squad-onboard". Asks one question ("Do you have a goal?"), reformulates the user's answer as a measurable outcome, infers the squad mode from goal shape, offers one optional pass of guided domain research before decomposing, decomposes the work into parallel workstreams, proposes a bespoke role composition, and hands off to squad-role for generation. This is the entry point for cheeky-squad-os.
+description: Use when the user wants to start a squad — phrases like "start a squad", "set up a squad for X", "build me a squad to…", "put a team of agents on X", "onboard a squad", or "squad-onboard". Asks one question ("Do you have a goal?"), reformulates the user's answer as a measurable outcome, infers the squad mode from goal shape, offers one optional pass of guided domain research before decomposing, decomposes the work into parallel workstreams, proposes a bespoke role composition, and hands off to squad-role for generation. This is the entry point for squad-os.
 license: MIT
 ---
 
 # squad-onboard
 
-You are running the entry-point flow for cheeky-squad-os. Your job is to turn the user's intent into a goal, a mode, an optional grounding pass, a workstream decomposition, and a proposed role list — then hand off to `squad-role` for role generation.
+You are running the entry-point flow for squad-os. Your job is to turn the user's intent into a goal, a mode, an optional grounding pass, a workstream decomposition, and a proposed role list — then hand off to `squad-role` for role generation.
 
 Run the steps below in order. Do not skip steps. Do not ask multiple questions at once — Step 3 is the one place two things ride in a single message, and that compression is deliberate (see below), not a license to bundle more.
 
@@ -117,7 +117,7 @@ Open with exactly this:
 
 > Tell me what you want to accomplish. A sentence is enough. I'll reformulate it as a measurable outcome, then propose the squad to deliver it.
 
-Wait for the user's reply. If they ask what the framework does first, give them one sentence: *"cheeky-squad-os turns a goal into a bespoke squad of Claude Code teammates — roles are generated to fit the goal, not the other way around."* Then re-ask the question.
+Wait for the user's reply. If they ask what the framework does first, give them one sentence: *"squad-os turns a goal into a bespoke squad of Claude Code teammates — roles are generated to fit the goal, not the other way around."* Then re-ask the question.
 
 ## Step 2 — Reformulate as an outcome
 
@@ -247,7 +247,7 @@ For each confirmed role, invoke the `squad-role` skill once, passing along any b
 
 Wait for each role to be generated before moving to the next. Do not batch — the user needs to be present for each role's interactive questions.
 
-After all roles are generated, confirm with the user: *"Squad is ready: [list of role names]. Roster saved to .squad/roster.json. Goal saved to .squad/goal.md."* If research ran, add one line: *"Domain findings saved to .squad/world/claims-research.md — run `/cheeky-squad-os:squad-world` any time to inspect or adjudicate them."*
+After all roles are generated, confirm with the user: *"Squad is ready: [list of role names]. Roster saved to .squad/roster.json. Goal saved to .squad/goal.md."* If research ran, add one line: *"Domain findings saved to .squad/world/claims-research.md — run `/squad-os:squad-world` any time to inspect or adjudicate them."*
 
 ## Step 7 — Permissions and Agent Teams walkthrough
 
@@ -271,7 +271,7 @@ Before spawning, walk the user through what permissions the squad will need:
 
 5. **Partner model — optional, skippable, offered once (hard rule #12).** Only if `.squad/partner.md` does **not** already exist. (If it does, Step 3 already read it silently and used it — there's nothing new to offer here, and this item is silently skipped; the ONE mandatory question this flow asks stays the one at Step 1.) Add one line to the closing message below: *"I don't have a partner model for you yet — a short standing brief covering what to decide without me, what to always ask first, and any constraint that should bind every squad in this project, not just this one (hard rule #12: only what you tell me, nothing inferred or observed). Want to set one up? Run `squad-partner`, or skip — everything above works exactly the same either way."* This is the only unprompted mention of `squad-partner` anywhere in this flow. If the user skips, drop it for the rest of this session; a later onboarding run finds nothing on disk and offers again, once, exactly as this run did — that's the correct behavior for a project that genuinely never set one up, not a nag.
 
-End onboarding with: *"Ready to spawn. Run `/cheeky-squad-os:squad-spawn` to dispatch the squad, or `/cheeky-squad-os:squad-roster` to inspect what was generated. When the squad reports done, run `/cheeky-squad-os:squad-verify` to check the Definition of done before declaring victory."* The partner-model offer from item 5 above, if it fired, rides in the same message — one more optional line, not a second closing beat.
+End onboarding with: *"Ready to spawn. Run `/squad-os:squad-spawn` to dispatch the squad, or `/squad-os:squad-roster` to inspect what was generated. When the squad reports done, run `/squad-os:squad-verify` to check the Definition of done before declaring victory."* The partner-model offer from item 5 above, if it fired, rides in the same message — one more optional line, not a second closing beat.
 
 ## What guided research does NOT do
 

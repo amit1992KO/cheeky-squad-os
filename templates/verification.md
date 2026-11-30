@@ -15,7 +15,7 @@ world_conflicts: <count>
 # Squad verification
 
 <!--
-  Written by /cheeky-squad-os:squad-verify — the squad's supervisor.
+  Written by /squad-os:squad-verify — the squad's supervisor.
   Synthesis summarizes; verification decides. This file is the only
   authority for declaring the squad goal met.
 
@@ -102,7 +102,7 @@ world_conflicts: <count>
     There is no `resolved_conflicts` list to maintain, unlike escalations: a
     belief dispute isn't closed by a name added to a list here, it's closed
     by the human's ruling in `.squad/world/claims-user.md` (via
-    `/cheeky-squad-os:squad-world`) — editing the losing block's `Status:` to
+    `/squad-os:squad-world`) — editing the losing block's `Status:` to
     `superseded`. The NEXT verify run's fresh count reflects that on its own;
     nothing in this file needs to remember it happened.
 

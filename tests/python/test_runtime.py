@@ -4,8 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from cheeky_squad_portability.errors import ContractError
-from cheeky_squad_portability.runtime import collect_runtime_files
+from squad_portability.errors import ContractError
+from squad_portability.runtime import collect_runtime_files
 
 ROOT = Path(__file__).parents[2]
 

@@ -6,7 +6,7 @@ import json
 from collections.abc import Mapping
 from pathlib import PurePosixPath
 
-from cheeky_squad_portability.contracts import (
+from squad_portability.contracts import (
     Capability,
     ClaudeOverride,
     Destination,
@@ -18,10 +18,10 @@ from cheeky_squad_portability.contracts import (
     RuntimeOwner,
     SquadManifest,
 )
-from cheeky_squad_portability.errors import ContractError
-from cheeky_squad_portability.json_io import JsonValue, pretty_json
-from cheeky_squad_portability.migration import load_roster
-from cheeky_squad_portability.namespace import provider_namespace, provider_role_id
+from squad_portability.errors import ContractError
+from squad_portability.json_io import JsonValue, pretty_json
+from squad_portability.migration import load_roster
+from squad_portability.namespace import provider_namespace, provider_role_id
 
 _CAPABILITY_TO_TOOL = {
     Capability.FILESYSTEM_EDIT.value: "Edit",
@@ -223,7 +223,7 @@ def _render_agent(manifest: SquadManifest, role: Role) -> bytes:
             "",
             role.purpose,
             "",
-            "You are a packaged cheeky-squad-os role. This file is a vendored snapshot;",
+            "You are a packaged Squad OS role. This file is a vendored snapshot;",
             "it has no dependency on the squad generator.",
             "",
             "## Assignment",
@@ -347,7 +347,7 @@ def _plugin_manifest(manifest: SquadManifest) -> bytes:
         "displayName": manifest.squad.name,
         "description": manifest.squad.description or f"Portable squad: {manifest.squad.name}",
         "version": manifest.export_version,
-        "author": {"name": "cheeky-squad-os export"},
+        "author": {"name": "squad-os export"},
         "license": "MIT",
         "keywords": ["squad", "portable-squad", "claude-code-plugin"],
     }
@@ -370,7 +370,7 @@ def _activation_readme(manifest: SquadManifest, roster: Roster) -> bytes:
         f"# {manifest.squad.name} — Claude package",
         "",
         "This is a self-contained, vendored squad snapshot. Generation did not install or",
-        "enable anything, and using it does not require cheeky-squad-os to remain installed.",
+        "enable anything, and using it does not require Squad OS to remain installed.",
         "",
         "## Activate deliberately",
         "",
