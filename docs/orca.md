@@ -1,0 +1,113 @@
+# Running a squad through Orca
+
+Orca (a desktop app with an `orca` CLI) runs Claude Code or Codex workers, each in its own Git worktree.
+`squad-export orca-dispatch` turns an active roster into a plan for that: one worker per
+active role, in hand-off order, with a self-contained prompt each. It writes the plan
+and starts nothing. Why it is shaped this way: [ADR 0006](adr/0006-orca-as-dispatch-plan.md).
+
+## What you need
+
+- An onboarded squad: `.squad/goal.md`, one `.squad/role-goal-<role>.md` per active role,
+  `.squad/roster.json`, and `.squad/manifest.json` from the `squad-roster` export flow.
+  The manifest's `runtime_owner` is the default agent; `--agent claude|codex` overrides
+  it, and must be one of the manifest's providers.
+- The project is a Git repository on a branch (not a detached HEAD). Every worker starts
+  from that branch, and each stage is merged back into it.
+- At most five active roles.
+- To run the plan: Orca, `jq`, and an Orca terminal open in the project.
+
+## 1. Preview and write the plan
+
+```sh
+squad-export orca-dispatch --manifest .squad/manifest.json --roster .squad/roster.json \
+  --target "$PWD" --plan-file /tmp/orca-plan.json
+```
+
+This prints the plan (writes, deletes, `plan_id`) and writes only the preview file.
+Review it, then confirm with the exact ID:
+
+```sh
+squad-export orca-dispatch --manifest .squad/manifest.json --roster .squad/roster.json \
+  --target "$PWD" --plan-file /tmp/orca-plan.json --confirm-plan-id <plan_id>
+```
+
+If anything changed in between (roster, goals, branch, existing plan files), the apply
+refuses with "does not match"; preview again. Without `squad-export` on PATH, use
+`PYTHONPATH=<plugin>/src python3 -m squad_portability.cli orca-dispatch ...`.
+
+The apply writes `.squad/dispatch/orca/`:
+
+| File | For |
+| --- | --- |
+| `DISPATCH.md` | You: stages, enforcement table, and every command in order |
+| `dispatch.json` | An agent: the same plan as data, plus a hash ledger of the files it wrote |
+| `specs/worker-<role>.md` | Each worker's whole prompt |
+
+Re-running replaces only plan files whose hashes match the ledger, deletes the spec of a
+role you deactivated, and refuses an edited plan file or a file it did not write.
+
+## 2. Run it
+
+Open `DISPATCH.md` and run its commands from an Orca terminal in the project, or hand
+it to an agent that follows Orca's orchestration skill. In order:
+
+1. `orca agent installed --json`: check the agent id (`claude` or `codex`) is listed.
+2. `provision.sh` (only if a role has an environment), then
+   `orca orchestration run-create --environment local --objective '...'`.
+3. Per stage: one `orca orchestration worker-start` per role, all together. A consumer's
+   command pipes its spec plus `spawn.sh handoffs <role>` into `--spec-file -`, so the
+   ready hand-off manifests from earlier stages ride in its prompt.
+4. When every worker of the stage has reported (`orca orchestration task-list` shows
+   their status): `spawn.sh collect --from <role>="<worktree path>"` copies each
+   engagement record, claims file and hand-off outbox into the project's `.squad/`.
+5. Review each worker's branch, then `git merge --no-ff` it, so the next stage starts
+   from its deliverables.
+6. After the last stage: `/squad-os:squad-verify`.
+
+Each worker's worktree is named `squad-<role>`; the commands look its path and branch up
+with `orca worktree show --worktree name:squad-<role> --json`. Orca keeps the worktrees
+until you remove them.
+
+## What is enforced on this path
+
+Labels as defined in [compatibility-security.md](compatibility-security.md).
+
+| Boundary | Label | Why |
+| --- | --- | --- |
+| Worktree isolation | Mechanically enforced | Orca creates one worktree and branch per worker. This separates working copies; it does not restrict writes. A worker can write any path its agent's permissions allow, including the main checkout by absolute path. |
+| File ownership | Instructional | Stated in the spec. The PermissionRequest hook recognizes a role only by subagent `agent_type`; an Orca worker is a top-level session, so the hook defers every write to the normal permission flow. Codex: a `workspace-write` sandbox bounds writes to the worktree, wider than the role. |
+| Plan before act (Step 0) | Instructional | Baked into every spec; the hook's plan gate never sees an Orca worker. |
+| Five-seat cap | Mechanically enforced at plan time | The planner refuses more than five active roles. Workers started by hand are not counted. |
+| Stage order | Instructional | You start each stage. The plan does not use Orca task dependencies (ADR 0006). |
+| Sequential Codex mutation | Instructional at run time | With `--agent codex` the plan puts at most one mutating role in each stage. |
+
+Not in the worker prompts on this path: the partner model (`.squad/partner.md`) and the
+world-model index. Use `squad-spawn` when a dispatch needs them.
+
+## Where each `orca` command comes from
+
+Every command and flag in the plan appears in Orca's own help or skill text. Nothing in
+Squad OS runs them.
+
+| Command, flags | Source |
+| --- | --- |
+| `orca agent installed --json` (agent ids such as `claude`, `codex`) | `orca agent --help` ("the IDs --agent takes"); ids read from a read-only call |
+| `orca orchestration run-create --environment local --objective` | `orca orchestration run-create --help`; orchestration skill ("A Run is a namespace and home inbox") |
+| `orca orchestration worker-start --environment local --spec-file <path\|-> --worktree new-child --name --display-name --base-branch --agent --task-title` | `orca orchestration worker-start --help`, which also says `--spec-file -` reads stdin so quotes need no escaping, and that creation flags apply to new worktrees |
+| `orca orchestration task-list --environment local` | `orca orchestration task-list --help` |
+| `orca worktree show --worktree name:<displayName> --json` (`.result.worktree.path`, `.branch`) | `orca worktree show --help` (selector `name:<displayName>`); JSON shape read from a read-only call |
+| `ORCA_CLI_COMMAND`, `orca-ide` | Orca's orchestration skill stub: how to resolve the executable |
+
+## Try it on a throwaway repository
+
+```sh
+cd "$(mktemp -d)" && git init -q -b main && git commit -q --allow-empty -m init
+cp -R <squad-os>/tests/fixtures/orca/project/.squad .squad
+cp <squad-os>/tests/fixtures/portable/manifest-v2.json .squad/manifest.json
+cp <squad-os>/tests/fixtures/portable/roster-v2.json .squad/roster.json
+squad-export orca-dispatch --manifest .squad/manifest.json --roster .squad/roster.json \
+  --target "$PWD" --plan-file plan.json
+```
+
+Then confirm with the printed `plan_id` and read `.squad/dispatch/orca/DISPATCH.md`.
+Running its commands starts real Orca workers.

@@ -32,10 +32,12 @@ evidence.
 5. **Provider capability evolution.** Add mechanical Codex file ownership only if Codex
    exposes an official, testable per-role blocking mechanism. Until then ownership stays
    instructional and mutating roles stay sequential.
-6. **More runtimes.** Compile the same roster for Hermes Agent and OpenClaw, and emit an
-   Orca dispatch plan that starts each role as a worker in its own worktree. Each lands
+6. **More runtimes.** Compile the same roster for Hermes Agent and OpenClaw. Each lands
    behind the same rule as Codex: a capability is labelled mechanical only where the
-   runtime has a tested blocking mechanism.
+   runtime has a tested blocking mechanism. The Orca dispatch plan shipped
+   (`squad-export orca-dispatch`, [orca.md](orca.md)); what remains there is a
+   mechanical file-ownership gate for top-level worker sessions, which the
+   PermissionRequest hook does not recognize as roles today.
 7. **Windows support.** Replace or isolate Bash-dependent shared runtime pieces before
    claiming Windows compatibility.
 8. **Remote roster transport.** Consider explicit encrypted/signed transport after local

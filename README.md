@@ -167,6 +167,12 @@ owns and that you have not edited since. [docs/portability.md](docs/portability.
 covers each destination, and [examples/portable-export.md](examples/portable-export.md)
 walks through one end to end.
 
+To run the roles as Orca workers, each in its own Git worktree, `squad-export
+orca-dispatch` writes a plan under `.squad/dispatch/orca/` with the same preview and
+plan-ID confirmation: stages in hand-off order, one prompt per role, and the exact
+`orca` commands. It starts nothing; you run the commands. File ownership is
+instructional on that path. [docs/orca.md](docs/orca.md) walks through it.
+
 ## Examples
 
 | Example | Kind of work | Cadence | Roles |
