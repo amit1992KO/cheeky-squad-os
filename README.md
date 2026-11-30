@@ -39,7 +39,6 @@ Seats: 5/5
 ```
 
 ```mermaid
-```mermaid
 graph TD
   goal["🎯 Kettleworks acquisition cost to $58 or under by mid-November, on numbers everyone trusts"]
   studio-producer["studio-producer<br/>Runs the program and owns everything the client sees<br/>skills: 2"]
