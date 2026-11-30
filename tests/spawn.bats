@@ -522,6 +522,101 @@ render_workflow_prompt() {
   [ ! -e PWNED ]
 }
 
+# A worker controls everything under its worktree's .squad/. A symbolic link
+# there must never become a copy of the file it points at: collect would bring
+# that file into the project, and `handoffs` would print it into the next
+# worker's prompt. Only regular files reached through no link are collected.
+
+@test "collect --from: a symlinked record is refused, reported on stderr, and fails the run" {
+  bats_require_minimum_version 1.5.0
+  WT="$(mktemp -d)"
+  SECRET="$(mktemp)"
+  printf 'SECRET-CONTENT\n' > "$SECRET"
+  mkdir -p "$WT/.squad"
+  ln -s "$SECRET" "$WT/.squad/role-plan-alpha.md"
+
+  run --separate-stderr "$SPAWN" collect .squad/roster.json --from "alpha=$WT"
+  [ "$status" -ne 0 ]
+  [ ! -e .squad/role-plan-alpha.md ]
+  [[ "$stderr" == *"skipped"*"role-plan-alpha.md"*"not a regular file"* ]]
+  [[ "$output" == *'"artifact":".squad/role-plan-alpha.md","status":"refused-not-regular-file"'* ]]
+  [[ "$output" == *'"errors":1'* ]]
+  [[ "$output" != *"SECRET-CONTENT"* ]]
+  rm -rf "$WT" "$SECRET"
+}
+
+@test "collect --from: a symlinked outbox manifest is refused, even a dangling one" {
+  bats_require_minimum_version 1.5.0
+  WT="$(mktemp -d)"
+  SECRET="$(mktemp)"
+  printf -- '---\nstatus: ready\n---\nSECRET-CONTENT\n' > "$SECRET"
+  mkdir -p "$WT/.squad"
+  ln -s "$SECRET" "$WT/.squad/role-comm-alpha--beta.md"
+  ln -s "$WT/nowhere" "$WT/.squad/role-comm-alpha--any.md"
+
+  run --separate-stderr "$SPAWN" collect .squad/roster.json --from "alpha=$WT"
+  [ "$status" -ne 0 ]
+  [ ! -e .squad/role-comm-alpha--beta.md ]
+  [ ! -L .squad/role-comm-alpha--any.md ]
+  [[ "$stderr" == *"role-comm-alpha--beta.md"* ]]
+  [[ "$stderr" == *"role-comm-alpha--any.md"* ]]
+  [[ "$output" == *'"errors":2'* ]]
+  rm -rf "$WT" "$SECRET"
+}
+
+@test "collect --from: a symlinked .squad or world directory in the worktree is refused" {
+  bats_require_minimum_version 1.5.0
+  WT="$(mktemp -d)"
+  ELSEWHERE="$(mktemp -d)"
+  mkdir -p "$ELSEWHERE/world"
+  printf 'linked record\n' > "$ELSEWHERE/role-plan-alpha.md"
+  printf 'linked claims\n' > "$ELSEWHERE/world/claims-alpha.md"
+  ln -s "$ELSEWHERE" "$WT/.squad"
+
+  run --separate-stderr "$SPAWN" collect .squad/roster.json --from "alpha=$WT"
+  [ "$status" -ne 0 ]
+  [ ! -e .squad/role-plan-alpha.md ]
+  [ ! -e .squad/world/claims-alpha.md ]
+
+  rm "$WT/.squad"
+  mkdir -p "$WT/.squad"
+  ln -s "$ELSEWHERE/world" "$WT/.squad/world"
+  run --separate-stderr "$SPAWN" collect .squad/roster.json --from "alpha=$WT"
+  [ "$status" -ne 0 ]
+  [ ! -e .squad/world/claims-alpha.md ]
+  [[ "$stderr" == *"world/claims-alpha.md"*"not a regular file"* ]]
+  rm -rf "$WT" "$ELSEWHERE"
+}
+
+@test "collect: never writes through a symlink at the project root" {
+  bats_require_minimum_version 1.5.0
+  WT="$(mktemp -d)"
+  OUTSIDE="$(mktemp)"
+  printf 'untouched\n' > "$OUTSIDE"
+  mkdir -p "$WT/.squad"
+  printf 'record\n' > "$WT/.squad/role-plan-alpha.md"
+  ln -s "$OUTSIDE" .squad/role-plan-alpha.md
+
+  run --separate-stderr "$SPAWN" collect .squad/roster.json --from "alpha=$WT"
+  [ "$status" -ne 0 ]
+  [ "$(cat "$OUTSIDE")" = "untouched" ]
+  [[ "$stderr" == *".squad/role-plan-alpha.md"*"not a regular file"* ]]
+  rm -rf "$WT" "$OUTSIDE"
+}
+
+@test "collect: a symlinked default worktree is refused" {
+  bats_require_minimum_version 1.5.0
+  ELSEWHERE="$(mktemp -d)"
+  mkdir -p "$ELSEWHERE/.squad" .claude/worktrees
+  printf 'linked record\n' > "$ELSEWHERE/.squad/role-plan-alpha.md"
+  ln -s "$ELSEWHERE" .claude/worktrees/alpha
+
+  run --separate-stderr "$SPAWN" collect
+  [ "$status" -ne 0 ]
+  [ ! -e .squad/role-plan-alpha.md ]
+  rm -rf "$ELSEWHERE"
+}
+
 @test "collect --from: refuses a role that is not active in the roster" {
   WT="$(mktemp -d)"
   run "$SPAWN" collect .squad/roster.json --from "gamma=$WT"
@@ -557,6 +652,37 @@ render_workflow_prompt() {
   run "$SPAWN" handoffs beta
   [ "$status" -eq 0 ]
   [[ "$output" == *"No ready hand-off manifest addressed to beta"* ]]
+}
+
+@test "handoffs: a symlinked manifest is refused, never printed, and fails the run" {
+  bats_require_minimum_version 1.5.0
+  SECRET="$(mktemp)"
+  printf -- '---\nstatus: ready\n---\nSECRET-CONTENT\n' > "$SECRET"
+  printf -- '---\nstatus: ready\n---\nREADY-FOR-BETA\n' > .squad/role-comm-alpha--beta.md
+  ln -s "$SECRET" .squad/role-comm-gamma--beta.md
+  ln -s "$REPO/nowhere" .squad/role-comm-gamma--any.md
+
+  run --separate-stderr "$SPAWN" handoffs beta
+  [ "$status" -ne 0 ]
+  [[ "$output" != *"SECRET-CONTENT"* ]]
+  [[ "$output" == *"READY-FOR-BETA"* ]]
+  [[ "$stderr" == *"skipped"*"role-comm-gamma--beta.md"*"not a regular file"* ]]
+  [[ "$stderr" == *"role-comm-gamma--any.md"* ]]
+  rm -f "$SECRET"
+}
+
+@test "handoffs: a symlinked .squad directory is refused" {
+  bats_require_minimum_version 1.5.0
+  ELSEWHERE="$(mktemp -d)"
+  printf -- '---\nstatus: ready\n---\nSECRET-CONTENT\n' > "$ELSEWHERE/role-comm-alpha--beta.md"
+  mv .squad .squad-real
+  ln -s "$ELSEWHERE" .squad
+
+  run --separate-stderr "$SPAWN" handoffs beta
+  [ "$status" -ne 0 ]
+  [[ "$output" != *"SECRET-CONTENT"* ]]
+  [[ "$stderr" == *".squad"*"not a directory"* ]]
+  rm -rf "$ELSEWHERE"
 }
 
 @test "handoffs: refuses a role name that is not a plain identifier" {

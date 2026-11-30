@@ -34,6 +34,13 @@
 # each one whose frontmatter says `status: ready`, in full. Prints a plain
 # "none found" line instead of silently omitting the section.
 #
+# Reads only regular files reached through no symbolic link: a manifest that is
+# a link (even a dangling one) or another file type is never printed. It is
+# reported on stderr as skipped and the command exits 1 after printing the rest,
+# so the dispatch plan's start command, which runs this once as a check before
+# piping it, does not start the worker. A `.squad` that is a link is refused
+# outright.
+#
 # Inputs: $1 — the consumer role's identifier (lowercase letters, digits, "-").
 
 frontmatter_status() {
@@ -50,9 +57,19 @@ cmd_handoffs() {
       ;;
   esac
 
+  if [ -L .squad ] || { [ -e .squad ] && [ ! -d .squad ]; }; then
+    err "refused: .squad is not a directory (it is a symbolic link or another file); no hand-off was read"
+    exit 1
+  fi
+
   printf '\n# Incoming hand-off manifests (appended at dispatch)\n'
-  local manifest found=0
+  local manifest found=0 refused=0
   for manifest in .squad/role-comm-*--"$role".md .squad/role-comm-*--any.md; do
+    if [ -L "$manifest" ] || { [ -e "$manifest" ] && [ ! -f "$manifest" ]; }; then
+      err "skipped $manifest: not a regular file (a symbolic link or another file type); remove it or replace it with the manifest itself"
+      refused=1
+      continue
+    fi
     [ -f "$manifest" ] || continue
     [ "$(frontmatter_status "$manifest")" = "ready" ] || continue
     printf '\n## %s\n\n' "${manifest#.squad/}"
@@ -61,6 +78,9 @@ cmd_handoffs() {
   done
   if [ "$found" -eq 0 ]; then
     printf '\nNo ready hand-off manifest addressed to %s was found in .squad/ when this worker started.\n' "$role"
+  fi
+  if [ "$refused" -ne 0 ]; then
+    exit 1
   fi
 }
 
@@ -123,15 +143,26 @@ cmd_handoffs() {
 #        own files only — the same three surfaces permission-request.sh grants a
 #        role under .squad/ — never a directory copy.
 #
+# Only regular files are copied, and only through paths with no symbolic link
+# in them. The worker controls its worktree, so a link there could otherwise
+# copy any file it points at into the project (and `handoffs` would then print
+# it into the next worker's prompt). Checked on both sides, every component:
+# from the worktree root (the --from directory as given, or the project root
+# for .claude/worktrees/<role>) down to the artifact, and .squad/ down to the
+# destination at the project root, so a copy never writes through a link
+# either. A refused artifact is reported on stderr as skipped, gets the status
+# refused-not-regular-file, and counts as an error.
+#
 # Outputs (stdout, one JSON object per line — one PER ARTIFACT per role, so
 # two lines per role with a worktree, plus one per outbox manifest for a
 # --from role):
-#   {"role": "<name>", "artifact": ".squad/role-plan-<name>.md", "status": "copied|skipped-no-worktree|skipped-not-newer|error"}
-#   {"role": "<name>", "artifact": ".squad/world/claims-<name>.md", "status": "copied|skipped-no-worktree|skipped-not-newer|error"}
+#   {"role": "<name>", "artifact": ".squad/role-plan-<name>.md", "status": "copied|skipped-no-worktree|skipped-not-newer|refused-not-regular-file|error"}
+#   {"role": "<name>", "artifact": ".squad/world/claims-<name>.md", "status": "copied|skipped-no-worktree|skipped-not-newer|refused-not-regular-file|error"}
 #   {"summary": {"collected": N, "skipped": M, "errors": K}}
 #
-# Errors go to stderr. Exit non-zero ONLY on a real per-role copy error —
-# never merely because nothing was collected. Exit 0 otherwise.
+# Errors go to stderr. Exit non-zero ONLY on a real per-role copy error or a
+# refused artifact — never merely because nothing was collected. Exit 0
+# otherwise.
 
 set -euo pipefail
 
@@ -141,10 +172,35 @@ err() { echo "spawn.sh: $*" >&2; }
 
 # --- collect -------------------------------------------------------------
 
-# collect_artifact <role> <filename> <worktree-dir>
-# Copies <worktree-dir>/.squad/<filename> to .squad/<filename> at
-# the project root if the worktree's copy is newer than the root's (or the
-# root has none yet). Prints one JSON status line and updates the running
+# has_link_component <base> <relative-path>
+# Succeeds when a component of <relative-path>, walked one at a time from
+# <base>, is a symbolic link (dangling or not). Stops at the first component
+# that does not exist: nothing below it can be a link.
+has_link_component() {
+  local current="$1" rest="$2" part
+  while [ -n "$rest" ]; do
+    part="${rest%%/*}"
+    if [ "$part" = "$rest" ]; then rest=""; else rest="${rest#*/}"; fi
+    current="$current/$part"
+    if [ -L "$current" ]; then return 0; fi
+    if [ ! -e "$current" ]; then return 1; fi
+  done
+  return 1
+}
+
+# refuse_artifact <role> <filename> <path>
+refuse_artifact() {
+  err "skipped $3 for role '$1': not a regular file, or reached through a symbolic link"
+  printf '{"role":"%s","artifact":".squad/%s","status":"refused-not-regular-file"}\n' "$1" "$2"
+  COLLECT_ERRORS=$((COLLECT_ERRORS + 1))
+}
+
+# collect_artifact <role> <filename> <base> [<worktree-under-base>]
+# Copies <base>/<worktree-under-base>/.squad/<filename> to .squad/<filename>
+# at the project root if the worktree's copy is newer than the root's (or the
+# root has none yet). <base> is where the link check starts: the project root
+# (".") for .claude/worktrees/<role>, or the --from directory itself, with no
+# <worktree-under-base>. Prints one JSON status line and updates the running
 # COLLECTED/SKIPPED/COLLECT_ERRORS counters. <filename> may itself contain a
 # "/" (e.g. "world/claims-<role>.md") — the destination's parent directory is
 # created on demand so a nested contract artifact collects the same way a
@@ -152,13 +208,30 @@ err() { echo "spawn.sh: $*" >&2; }
 # Two artifacts are collected today, independently: the engagement record
 # and the belief-ledger claims file — see the extension-seam note above.
 collect_artifact() {
-  local role="$1" filename="$2" wt_dir="$3"
-  local src="$wt_dir/.squad/$filename"
+  local role="$1" filename="$2" base="$3" under="${4:-}"
+  local wt_dir="$base${under:+/$under}"
+  local walk="${under:+$under/}.squad/$filename"
+  local src="$base/$walk"
   local dst=".squad/$filename"
 
-  if [ ! -d "$wt_dir" ] || [ ! -f "$src" ]; then
+  if has_link_component "$base" "$walk"; then
+    refuse_artifact "$role" "$filename" "$src"
+    return 0
+  fi
+
+  if [ ! -d "$wt_dir" ] || [ ! -e "$src" ]; then
     printf '{"role":"%s","artifact":".squad/%s","status":"skipped-no-worktree"}\n' "$role" "$filename"
     SKIPPED=$((SKIPPED + 1))
+    return 0
+  fi
+
+  if [ ! -f "$src" ]; then
+    refuse_artifact "$role" "$filename" "$src"
+    return 0
+  fi
+
+  if has_link_component "." "$dst" || { [ -e "$dst" ] && [ ! -f "$dst" ]; }; then
+    refuse_artifact "$role" "$filename" "$dst"
     return 0
   fi
 
@@ -219,6 +292,10 @@ cmd_collect() {
 
   # Root for the collected records to land in. Created even when there is
   # nothing to collect, matching cmd_spawn's mkdir -p of its own base dir.
+  if [ -L .squad ]; then
+    err "refused: .squad is a symbolic link; collect never writes through one"
+    exit 1
+  fi
   mkdir -p .squad
 
   COLLECTED=0
@@ -244,24 +321,27 @@ cmd_collect() {
     fi
   done <<< "$sources"
 
-  local wt_dir named manifest
+  local base under named manifest
   if [ -n "$roles" ]; then
     while IFS= read -r role; do
       [ -z "$role" ] && continue
-      wt_dir="$WORKTREE_BASE/$role"
+      base="."
+      under="$WORKTREE_BASE/$role"
       named=0
       while IFS= read -r pair; do
         if [ -n "$pair" ] && [ "${pair%%=*}" = "$role" ]; then
-          wt_dir="${pair#*=}"
+          base="${pair#*=}"
+          under=""
           named=1
         fi
       done <<< "$sources"
-      collect_artifact "$role" "role-plan-$role.md" "$wt_dir"
-      collect_artifact "$role" "world/claims-$role.md" "$wt_dir"
+      collect_artifact "$role" "role-plan-$role.md" "$base" "$under"
+      collect_artifact "$role" "world/claims-$role.md" "$base" "$under"
       if [ "$named" -eq 1 ]; then
-        for manifest in "$wt_dir/.squad/role-comm-$role--"*.md; do
-          [ -f "$manifest" ] || continue
-          collect_artifact "$role" "${manifest##*/}" "$wt_dir"
+        for manifest in "$base/.squad/role-comm-$role--"*.md; do
+          # -L too: a dangling link is still reported, never silently passed over.
+          [ -e "$manifest" ] || [ -L "$manifest" ] || continue
+          collect_artifact "$role" "${manifest##*/}" "$base"
         done
       fi
     done <<< "$roles"
