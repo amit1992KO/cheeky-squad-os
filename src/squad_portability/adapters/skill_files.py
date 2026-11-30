@@ -12,14 +12,36 @@ import json
 from collections.abc import Mapping
 
 from squad_portability.errors import ExportError
+from squad_portability.layout import OwnedRoot
 
 ACTIVATION_PATH = "references/ACTIVATION.md"
+SEAT_MARKER = "-seat-"
+"""Marks a role skill. Not Codex's ``-role-``: Hermes reads ``.agents/skills`` too."""
+LEAD_SUFFIX = "-squad-lead"
+"""Names the skill that dispatches the squad and carries the activation notes."""
 
 
-def skill_prefixes(namespace: str, marker: str, lead_suffix: str) -> tuple[str, ...]:
-    """The directory-name prefixes a squad's role skills and lead skill occupy."""
+def owned_skills(root: str, namespace: str) -> tuple[OwnedRoot, ...]:
+    """The files a squad's role skills and lead skill occupy under a skills ``root``.
 
-    return (f"{namespace}{marker}", f"{namespace}{lead_suffix}/")
+    Only the generated files are owned, never the directories: the runtime, a human
+    or an agent may add files beside a skill, and those are not the export's.
+    """
+
+    return (
+        OwnedRoot(root, (f"{namespace}{SEAT_MARKER}",), files=("SKILL.md",)),
+        OwnedRoot(root, (f"{namespace}{LEAD_SUFFIX}/",), files=("SKILL.md", ACTIVATION_PATH)),
+    )
+
+
+def require_role_skills(
+    files: Mapping[str, bytes], root: str, namespace: str, runtime: str
+) -> None:
+    """Require every generated role skill under ``root`` to be well formed."""
+
+    for path in sorted(files):
+        if path.startswith(f"{root}{namespace}{SEAT_MARKER}") and path.endswith("/SKILL.md"):
+            require_skill(files, root, path.removeprefix(root).split("/")[0], runtime)
 
 
 def require_skill(

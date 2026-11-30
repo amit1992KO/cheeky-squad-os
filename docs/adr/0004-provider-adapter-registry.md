@@ -57,5 +57,12 @@ Three choices a reader might question:
 - A layout must list exactly what the adapter's `compile` can produce. A broader layout
   lets a receipt claim files the squad never wrote; a narrower one makes the export
   reject its own output.
+- Where a runtime, a human or an agent also writes into a directory the export creates,
+  the layout names files, not the directory (`OwnedRoot.files`). OpenClaw seeds
+  `SOUL.md`, `USER.md` and memory into a role's workspace, so only that workspace's
+  `AGENTS.md` is owned; a Hermes or OpenClaw skill directory owns only its `SKILL.md`,
+  and the lead skill its `references/ACTIVATION.md` as well. Role names are not known at
+  uninstall, so any `<namespace>-seat-<x>/SKILL.md` remains claimable: the namespace
+  prefix is the squad's, the role part is not checked.
 - Plan goldens in `tests/fixtures/plans/` pin every existing provider and destination
   byte for byte.

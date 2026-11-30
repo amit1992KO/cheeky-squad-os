@@ -84,6 +84,7 @@ Pinned sources:
 | Tool `allow`/`deny` lists filter the tools a model can call; deny wins; `exec` is still a shell, and denying `write` does not deny `apply_patch`. A read-only agent is `allow: ["read"]`, `deny: ["exec", "write", "edit", "apply_patch", "process"]`. | D:`gateway/config-tools/tool-policy`, D:`tools/multi-agent-sandbox-tools` |
 | Sandboxing is off by default and is documented as not a perfect security boundary. | D:`gateway/sandboxing`, D:`gateway/sandbox-vs-tool-policy-vs-elevated` |
 | Internal `HOOK.md` hooks have no tool-call event; blocking a tool call needs a TypeScript plugin with `before_tool_call`. | D:`automation/hooks/event-types`, D:`plugins/hooks` |
+| `openclaw agents list` lists the configured agents (it is also what bare `openclaw agents` runs). | O:`docs/cli/agents.md` |
 | Plugins carry an `openclaw.plugin.json` manifest with `id` and `configSchema` and are installed with `openclaw plugins install`. | D:`plugins/manifest`, D:`cli/plugins/install` |
 
 ### Consequences for the export

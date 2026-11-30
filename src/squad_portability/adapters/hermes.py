@@ -21,12 +21,15 @@ from squad_portability.adapters.role_prompts import (
 )
 from squad_portability.adapters.skill_files import (
     ACTIVATION_PATH,
+    LEAD_SUFFIX,
+    SEAT_MARKER,
+    owned_skills,
+    require_role_skills,
     require_skill,
-    skill_prefixes,
 )
 from squad_portability.contracts import Destination, Provider, Roster, SquadManifest
 from squad_portability.errors import ContractError, ExportError
-from squad_portability.layout import ArtifactLayout, OwnedRoot
+from squad_portability.layout import ArtifactLayout
 from squad_portability.namespace import (
     provider_dispatch_skill_id,
     provider_namespace,
@@ -36,8 +39,6 @@ from squad_portability.namespace import (
 # Hermes reads a project's .agents/skills (where Codex writes "-role-" skills) in the
 # same tier as .hermes/skills and refuses two different skills with one name, so
 # Hermes skills carry their own kind markers.
-SEAT_MARKER = "-seat-"
-LEAD_SUFFIX = "-squad-lead"
 _RUNTIME = RuntimeDialect(
     label="Hermes Agent",
     policy="the toolsets, command approvals and terminal backend of the Hermes session",
@@ -141,22 +142,14 @@ class HermesAdapter:
 
     def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
         if destination in {Destination.PROJECT, Destination.USER}:
-            return ArtifactLayout(
-                roots=(
-                    OwnedRoot(
-                        _MOUNTS["skills/"], skill_prefixes(namespace, SEAT_MARKER, LEAD_SUFFIX)
-                    ),
-                )
-            )
+            return ArtifactLayout(roots=owned_skills(_MOUNTS["skills/"], namespace))
         return ArtifactLayout()
 
     def validate(self, manifest: SquadManifest, files: Mapping[str, bytes]) -> None:
         namespace = provider_namespace(manifest.squad.id)
         root = _MOUNTS["skills/"]
         require_skill(files, root, hermes_lead_skill_id(manifest), "Hermes", activation=True)
-        for path in sorted(files):
-            if path.startswith(f"{root}{namespace}{SEAT_MARKER}") and path.endswith("/SKILL.md"):
-                require_skill(files, root, path.removeprefix(root).split("/")[0], "Hermes")
+        require_role_skills(files, root, namespace, "Hermes")
 
     def activation_notes(self, manifest: SquadManifest) -> str:
         return "\n## Hermes Agent\n\n" + _activation(manifest)

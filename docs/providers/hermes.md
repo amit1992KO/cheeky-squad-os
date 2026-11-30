@@ -35,7 +35,8 @@ An unsupported destination fails with the registry's error, for example
 Hermes reads a project's `.agents/skills/`, where Codex writes `<namespace>-role-*`
 skills, in the same tier as `.hermes/skills/`, and refuses two different skills with one
 name. Hermes skills therefore use their own `-seat-` and `-squad-lead` markers, so a squad
-exported to both providers loads cleanly.
+exported to both providers never produces two skills with one name. Whether Hermes then
+loads them has not been checked against a running Hermes.
 
 ## Activation
 
