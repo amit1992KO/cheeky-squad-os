@@ -4,10 +4,10 @@
   "description": "Ship the discipline, not the team. Generate and export bespoke, provider-neutral squads for Claude Code, Codex, Hermes Agent and OpenClaw.",
   "version": "1.2.1",
   "author": {
-    "name": "cheeky-amit"
+    "name": "amit1992KO"
   },
-  "homepage": "https://github.com/cheeky-amit/squad-os#readme",
-  "repository": "https://github.com/cheeky-amit/squad-os",
+  "homepage": "https://github.com/amit1992KO/squad-os#readme",
+  "repository": "https://github.com/amit1992KO/squad-os",
   "license": "MIT",
   "keywords": [
     "squad",

@@ -19,19 +19,19 @@ needed:
 | --- | --- |
 | plugin and marketplace `cheeky-squad-os` | `squad-os` |
 | `/cheeky-squad-os:squad-onboard` | `/squad-os:squad-onboard` |
-| repository `cheeky-amit/cheeky-squad-os` | `cheeky-amit/squad-os` |
+| repository `cheeky-amit/cheeky-squad-os` | `amit1992KO/squad-os` |
 | Python package `cheeky_squad_portability` | `squad_portability` |
 | distribution `cheeky-squad-portability` | `squad-os-portability` |
-| schema `$id` under `https://cheeky-squad-os.dev/` | under `https://github.com/cheeky-amit/squad-os/` |
+| schema `$id` under `https://cheeky-squad-os.dev/` | under `https://github.com/amit1992KO/squad-os/` |
 
 It is a clean break. A Claude Code plugin has exactly one name, so the old plugin ID
 cannot be kept as an alias, and no compatibility shim is shipped.
 
 What does not change: the `squad-export` command, the nine skill names, every file
 under `.squad/`, the shape of the manifest and roster schemas (only their `$id`
-moves, see below), and receipts. The repository owner
-(`cheeky-amit`) and the copyright holder are a person's account and name, not the
-product, and stay.
+moves, see below), and receipts. The copyright holder is a person's name, not the
+product, and stays. The repository also moved from the `cheeky-amit` account to
+`amit1992KO` when it was renamed; the account is a person's, not the product's.
 
 Schema `$id` values moved off `cheeky-squad-os.dev`, a domain this project never
 controlled, to URLs under the repository. They remain identifiers, not download links.
