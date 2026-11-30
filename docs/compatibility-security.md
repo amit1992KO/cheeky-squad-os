@@ -45,7 +45,7 @@ destination. Their formats were established from source, not from a running CLI;
 | --- | --- | --- |
 | Namespaced role discovery | Mechanically enforced by compiler/path validation; `-seat-` skill names never collide with Codex skills in Hermes's shared project tier | Mechanically enforced by compiler/path validation |
 | Required skill fields | Mechanically enforced: `SKILL.md` frontmatter `name` matches its directory and has a `description` | Same, plus each role workspace `AGENTS.md` within OpenClaw's 20000-character bootstrap limit |
-| Tool/capability mapping | Instructional: `delegate_task` children inherit the parent's toolsets | Read-only roles: mechanically enforced by OpenClaw's tool denial once the human adds the printed `agents.entries`; instructional otherwise |
+| Tool/capability mapping | Instructional: `delegate_task` children inherit the parent's toolsets | Read-only roles: mechanically enforced by OpenClaw's tool policy for the five denied tools (`exec`, `process`, `write`, `edit`, `apply_patch`) once the human adds the printed `agents.entries`; instructional otherwise, and for any other tool |
 | Per-role model | Unsupported: one global `delegation.model` | Unsupported |
 | File ownership boundary | Instructional | Instructional |
 | Concurrent mutating dispatch | Unsupported by squad policy; dispatched sequentially | Unsupported by squad policy; dispatched sequentially |

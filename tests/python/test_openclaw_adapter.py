@@ -194,6 +194,13 @@ def test_user_round_trip_leaves_runtime_and_neighbouring_files_alone(tmp_path: P
         f".openclaw/workspace-{NAMESPACE}-htwo--reader/AGENTS.md",
         ".openclaw/skills/house-style/SKILL.md",
         f".agents/skills/{NAMESPACE}-seat-evidence-hreader/SKILL.md",
+        # What OpenClaw itself seeds into a role's workspace, and what a human or an
+        # agent adds beside a generated skill, is never the export's to delete.
+        f".openclaw/workspace-{READER}/SOUL.md",
+        f".openclaw/workspace-{READER}/MEMORY.md",
+        f".openclaw/workspace-{READER}/memory/2026-11-30.md",
+        f".openclaw/skills/{NAMESPACE}-squad-lead/references/learned.md",
+        f".openclaw/skills/{NAMESPACE}-seat-evidence-hreader/notes.md",
     ],
 )
 def test_a_receipt_claiming_a_path_outside_the_openclaw_layout_is_rejected(

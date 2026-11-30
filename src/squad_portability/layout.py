@@ -19,10 +19,16 @@ class OwnedRoot:
     A path is owned when it lies under ``root`` and the rest of it starts with one of
     ``names``, the prefixes that mark an entry as this squad's. With no ``names`` the
     whole subtree is owned, which only suits a directory the export alone creates.
+
+    ``files`` narrows that to named files inside each entry: the path must be
+    ``<root><entry>/<one of files>``. Use it wherever the runtime, a human or an agent
+    also writes into the entry's directory, so that a receipt can claim only what the
+    export itself puts there.
     """
 
     root: str
     names: tuple[str, ...] = ()
+    files: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         if not self.root.endswith("/") or self.root.startswith("/"):
@@ -31,7 +37,10 @@ class OwnedRoot:
     def owns(self, path: str) -> bool:
         if not path.startswith(self.root):
             return False
-        return not self.names or path.removeprefix(self.root).startswith(self.names)
+        rest = path.removeprefix(self.root)
+        if self.names and not rest.startswith(self.names):
+            return False
+        return not self.files or rest.partition("/")[2] in self.files
 
 
 @dataclass(frozen=True)
@@ -89,10 +98,15 @@ def snapshot_prefix(destination: Destination, namespace: str) -> str:
 def provider_role_map(manifest: SquadManifest, roster: Roster) -> bytes:
     """Map provider discovery IDs back to canonical active role IDs."""
 
-    roles = {
-        provider_role_id(manifest.squad.id, role.id): role.id
-        for role in sorted((item for item in roster.roles if item.active), key=lambda item: item.id)
-    }
+    roles: dict[str, str] = {}
+    for role in sorted((item for item in roster.roles if item.active), key=lambda item: item.id):
+        provider_id = provider_role_id(manifest.squad.id, role.id)
+        if provider_id in roles:
+            raise ExportError(
+                f"roles {roles[provider_id]!r} and {role.id!r} compile to the same provider ID "
+                f"{provider_id!r}; rename one of them"
+            )
+        roles[provider_id] = role.id
     return pretty_json({"schema_version": 1, "roles": roles}).encode("utf-8")
 
 

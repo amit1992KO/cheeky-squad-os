@@ -77,7 +77,7 @@
     {
       "executable": false,
       "path": ".openclaw/skills/acme-dportability-hdemo-squad-lead/references/ACTIVATION.md",
-      "sha256": "3a1aa1f6e7523005d33c92bf14fa0bd898d1c259286ea042e7331adeefd1f838"
+      "sha256": "053d4e98da4adb2751d85e7b69ff43e34880d1723e5e687fb3338554c5458c3b"
     },
     {
       "executable": false,
@@ -92,7 +92,7 @@
     {
       "executable": false,
       "path": ".squad/receipts/acme-dportability-hdemo.json",
-      "sha256": "efa917c608ff5ea1f7cd922b2ea8cd4a1b256aaf81ec6a243c39ea2a313e05ca"
+      "sha256": "df5b8a5d9e8d3de83867707b8b652ffa785106f5548d7154e7a0bdbed41e947f"
     },
     {
       "executable": false,

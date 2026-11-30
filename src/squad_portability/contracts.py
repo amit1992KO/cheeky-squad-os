@@ -7,6 +7,7 @@ know where a provider discovers agents; provider adapters consume them later.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -37,6 +38,16 @@ class ExecutionMode(StrEnum):
     ONE_TIME = "one-time"
     MULTI_USE = "multi-use"
     EVERGREEN = "evergreen"
+
+
+_LINE_BREAKING = frozenset({"Cc", "Zl", "Zp"})
+"""Unicode categories no manifest or roster string may contain.
+
+Every string in these documents is written into generated prompts, skills and guides.
+A control character (``Cc`` includes newline, carriage return and tab) or a Unicode
+line or paragraph separator (``Zl``, ``Zp``) inside a name or a purpose could start a
+forged heading or close a code fence there, so the contract admits single lines only.
+"""
 
 
 class Destination(StrEnum):
@@ -125,6 +136,10 @@ def _string(value: object, path: str, *, nonempty: bool = True) -> str:
     if not isinstance(value, str) or (nonempty and not value.strip()):
         qualifier = "a non-empty string" if nonempty else "a string"
         raise ContractError(f"{path} must be {qualifier}")
+    if any(unicodedata.category(character) in _LINE_BREAKING for character in value):
+        raise ContractError(
+            f"{path} must be one line of text: it contains a line break or control character"
+        )
     return value
 
 

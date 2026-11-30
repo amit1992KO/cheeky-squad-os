@@ -29,7 +29,14 @@ from squad_portability.adapters.role_prompts import (
     role_prompt,
     role_skill,
 )
-from squad_portability.adapters.skill_files import ACTIVATION_PATH, require_skill, skill_prefixes
+from squad_portability.adapters.skill_files import (
+    ACTIVATION_PATH,
+    LEAD_SUFFIX,
+    SEAT_MARKER,
+    owned_skills,
+    require_role_skills,
+    require_skill,
+)
 from squad_portability.contracts import Destination, Provider, Role, Roster, SquadManifest
 from squad_portability.errors import ContractError, ExportError
 from squad_portability.layout import ArtifactLayout, OwnedRoot
@@ -42,8 +49,6 @@ from squad_portability.namespace import (
 
 # OpenClaw reads ~/.agents/skills (where a Codex user export writes "-role-" skills)
 # above its own skill library, so its skills carry their own kind markers.
-SEAT_MARKER = "-seat-"
-LEAD_SUFFIX = "-squad-lead"
 # The default per-file bootstrap limit; a longer AGENTS.md is truncated when injected.
 BOOTSTRAP_MAX_CHARS = 20_000
 # OpenClaw's documented read-only policy: deny every mutating tool and the shell.
@@ -133,12 +138,14 @@ def _activation(manifest: SquadManifest, roles: tuple[Role, ...]) -> str:
         "each role runs as a sub-agent of the same agent, under that agent's tools.\n\n"
         "Optional: give each role its own agent. The exporter never edits "
         "`~/.openclaw/openclaw.json`; to opt in, add these keys inside `agents.entries` "
-        "yourself. Read-only roles get a tool denial that OpenClaw enforces:\n\n"
+        "yourself. Read-only roles get a `tools.deny` list. OpenClaw's tool policy "
+        "removes those five tools from the role; it does not cover every tool that can "
+        "change something:\n\n"
         f"```json5\n{entries_text}\n```\n\n"
         "In the entry of the agent that runs the lead skill, allow it to spawn them:\n\n"
         f"```json5\n{allow}\n```\n\n"
         'A roster of more than one entry also needs `"ownership": "explicit"` in '
-        "`agents` (or run `openclaw doctor`). Check the result with `openclaw agents list`.\n\n"
+        "`agents`. Check the result with `openclaw agents list`.\n\n"
         "OpenClaw registers no Squad OS lifecycle hooks. Models and file ownership per "
         "role are instructions only, and `exec` remains a shell for any role allowed it.\n"
     )
@@ -175,9 +182,11 @@ class OpenClawAdapter:
             return ArtifactLayout()
         return ArtifactLayout(
             roots=(
-                OwnedRoot(_MOUNTS["skills/"], skill_prefixes(namespace, SEAT_MARKER, LEAD_SUFFIX)),
+                *owned_skills(_MOUNTS["skills/"], namespace),
                 # A namespace never contains "--", so no other squad's workspace matches.
-                OwnedRoot(_STATE, (f"workspace-{agent_prefix(namespace)}",)),
+                # Only AGENTS.md: OpenClaw seeds SOUL.md, USER.md, IDENTITY.md and memory
+                # into the same directory, and those belong to the agent, not the export.
+                OwnedRoot(_STATE, (f"workspace-{agent_prefix(namespace)}",), files=("AGENTS.md",)),
             )
         )
 
@@ -185,10 +194,9 @@ class OpenClawAdapter:
         namespace = provider_namespace(manifest.squad.id)
         skills = _MOUNTS["skills/"]
         require_skill(files, skills, openclaw_lead_skill_id(manifest), "OpenClaw", activation=True)
+        require_role_skills(files, skills, namespace, "OpenClaw")
         workspaces = 0
         for path in sorted(files):
-            if path.startswith(f"{skills}{namespace}{SEAT_MARKER}") and path.endswith("/SKILL.md"):
-                require_skill(files, skills, path.removeprefix(skills).split("/")[0], "OpenClaw")
             if path.startswith(f"{_WORKSPACE}{agent_prefix(namespace)}"):
                 agent_id = path.removeprefix(_WORKSPACE).split("/")[0]
                 text = files[path].decode("utf-8")

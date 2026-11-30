@@ -68,6 +68,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   `.hermes/`, `.openclaw/`, `.hermes.md` and `.cursorrules` join the agent-control
   list: a role whose file scope happens to cover one still gets a normal prompt, the
   same as for `.claude/` and `.codex/`.
+- **Names and purposes must be single lines.** Every string in a manifest or roster is
+  now rejected if it contains a line break or another control character. These strings
+  are written into generated prompts, skills and guides, where a line break inside a
+  squad name could start a forged heading. A roster that used a multi-line purpose
+  must put it on one line.
+- **Two roles can no longer compile to one provider ID.** A role ID too long for a
+  provider is shortened; a second role named exactly that shortened form used to
+  replace the first without a word. The export now stops and names both roles.
 - **`runtime_owner: "none"`.** Only Claude and Codex can own the shared lifecycle
   runtime. A manifest naming `hermes` or `openclaw` as owner is rejected with a reason,
   and a manifest that selects only those two names `none`. The Claude hooks now accept a

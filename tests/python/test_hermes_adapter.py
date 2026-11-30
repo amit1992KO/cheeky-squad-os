@@ -216,6 +216,10 @@ def test_user_round_trip_needs_global_confirmation(tmp_path: Path) -> None:
         ".hermes/skills/house-style/SKILL.md",
         f".hermes/skills/{NAMESPACE}-htwo-seat-reader/SKILL.md",
         f".hermes/skills/{NAMESPACE}-role-reader/SKILL.md",
+        # A file a human or an agent adds beside a generated skill is not the export's.
+        f".hermes/skills/{NAMESPACE}-squad-lead/references/learned.md",
+        f".hermes/skills/{READER_SEAT}/notes.md",
+        f".hermes/skills/{READER_SEAT}/references/ACTIVATION.md",
     ],
 )
 def test_a_receipt_claiming_a_path_outside_the_hermes_layout_is_rejected(

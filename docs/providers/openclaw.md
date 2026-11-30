@@ -82,7 +82,7 @@ dependency-safe order; mutating roles run in sequence.
 | Boundary | Label |
 | --- | --- |
 | Namespaced paths and receipt-based removal | Mechanically enforced by the exporter |
-| Read-only role tool denial | Mechanically enforced by OpenClaw's tool policy, once the human adds the printed entry; instructional otherwise |
+| Read-only role tool denial | Mechanically enforced by OpenClaw's tool policy for the five denied tools (`exec`, `process`, `write`, `edit`, `apply_patch`), once the human adds the printed entry; instructional otherwise. Other tools that can change something are not denied; OpenClaw's own read-only recipe also sets `allow: ["read"]`, which the export leaves to you |
 | Mutating role tools | Instructional; `exec` remains a shell |
 | Per-agent skill list | Instructional: OpenClaw documents it as a visibility filter, not a security boundary |
 | Sandbox | Unsupported by the export; OpenClaw's sandbox is off by default |

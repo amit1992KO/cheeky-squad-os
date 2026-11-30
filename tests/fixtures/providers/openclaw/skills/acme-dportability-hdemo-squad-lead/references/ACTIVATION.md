@@ -8,7 +8,7 @@ openclaw skills list
 
 Use the `acme-dportability-hdemo-squad-lead` skill to dispatch the squad. Without the optional step below, each role runs as a sub-agent of the same agent, under that agent's tools.
 
-Optional: give each role its own agent. The exporter never edits `~/.openclaw/openclaw.json`; to opt in, add these keys inside `agents.entries` yourself. Read-only roles get a tool denial that OpenClaw enforces:
+Optional: give each role its own agent. The exporter never edits `~/.openclaw/openclaw.json`; to opt in, add these keys inside `agents.entries` yourself. Read-only roles get a `tools.deny` list. OpenClaw's tool policy removes those five tools from the role; it does not cover every tool that can change something:
 
 ```json5
 "acme-dportability-hdemo--evidence-reader": {
@@ -49,6 +49,6 @@ In the entry of the agent that runs the lead skill, allow it to spawn them:
 },
 ```
 
-A roster of more than one entry also needs `"ownership": "explicit"` in `agents` (or run `openclaw doctor`). Check the result with `openclaw agents list`.
+A roster of more than one entry also needs `"ownership": "explicit"` in `agents`. Check the result with `openclaw agents list`.
 
 OpenClaw registers no Squad OS lifecycle hooks. Models and file ownership per role are instructions only, and `exec` remains a shell for any role allowed it.
