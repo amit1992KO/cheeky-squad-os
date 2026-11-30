@@ -32,6 +32,15 @@ documents for a skill's listing text. The body carries
 purpose, assignment, ownership paths, cadence, provider contract, and truthful guidance
 about whether the role is read-only or mutating.
 
+Each agent names where its vendored context snapshot lives, in a form Claude Code can
+act on. Claude Code substitutes `${CLAUDE_PLUGIN_ROOT}` inline in a plugin's agent
+content ("Skill, command, and agent content | Anywhere in the Markdown body",
+[plugins reference](https://code.claude.com/docs/en/plugins-reference)), so a plugin
+agent keeps that variable. It documents no substitution in a project or user agent, so
+those carry no variable: a project agent names `.squad/exports/<namespace>` relative to
+the project root (the directory whose `.claude/agents/` holds the agent file), and a user
+agent names `~/.squad/squads/<namespace>` and says to expand `~` to the home directory.
+
 Provider-neutral capabilities are mapped to Claude tools. Capabilities needing an exact
 provider tool, such as an external MCP surface, require a Claude override rather than a
 guessed mapping.

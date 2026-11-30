@@ -33,12 +33,15 @@ class RuntimeDialect:
     ``label`` completes "an instructional coordination boundary in ..."; ``policy``
     completes "remain subject to ...". ``read_only_note``, when set, follows the
     sentence that calls a role read-only, for a runtime where nothing in the role's
-    own files can make it so.
+    own files can make it so. ``home`` prefixes a user-destination snapshot path, and
+    ``home_note``, when set, follows the first sentence that names it.
     """
 
     label: str
     policy: str
     read_only_note: str = ""
+    home: str = "${HOME}"
+    home_note: str = ""
 
 
 def is_mutating(role: Role) -> bool:
@@ -111,7 +114,7 @@ def developer_instructions(manifest: SquadManifest, role: Role, runtime: Runtime
         f"You are the {role.id} role in the {manifest.squad.name} squad.",
         f"Purpose: {role.purpose}",
         f"Execution cadence: {manifest.execution_mode.value}.",
-        *_role_context_instructions(manifest, role),
+        *_role_context_instructions(manifest, role, runtime),
         "Requested capabilities: " + ", ".join(sorted(role.capabilities)) + ".",
         f"File ownership is an instructional coordination boundary in {runtime.label}; "
         "it is not mechanically enforced.",
@@ -198,7 +201,7 @@ def dispatch_skill(
     ]
     for paragraph in guidance:
         sections.extend([paragraph, ""])
-    sections.extend(_dispatch_context_instructions(manifest))
+    sections.extend(_dispatch_context_instructions(manifest, runtime))
     for role in roles:
         mode = "mutating, sequential" if is_mutating(role) else "read-only"
         sections.extend(
@@ -247,18 +250,27 @@ def _onboarded_skills_instructions(role: Role) -> list[str]:
     return lines
 
 
-def _snapshot_prefix(manifest: SquadManifest) -> str:
+def _snapshot_prefix(manifest: SquadManifest, runtime: RuntimeDialect) -> str:
     prefix = snapshot_prefix(manifest.destination, provider_namespace(manifest.squad.id))
     if manifest.destination is Destination.USER:
-        return f"${{HOME}}/{prefix}"
+        return f"{runtime.home}/{prefix}"
     return prefix
 
 
-def _role_context_instructions(manifest: SquadManifest, role: Role) -> list[str]:
-    prefix = _snapshot_prefix(manifest)
+def _home_note(manifest: SquadManifest, runtime: RuntimeDialect) -> str:
+    if manifest.destination is Destination.USER and runtime.home_note:
+        return f" {runtime.home_note}"
+    return ""
+
+
+def _role_context_instructions(
+    manifest: SquadManifest, role: Role, runtime: RuntimeDialect
+) -> list[str]:
+    prefix = _snapshot_prefix(manifest, runtime)
     context_root = f"{prefix}/context"
     return [
-        f"Load the vendored context index from {context_root}/index.json before working.",
+        f"Load the vendored context index from {context_root}/index.json before working."
+        + _home_note(manifest, runtime),
         "Require squad_goal.status to be included and its snapshot body to exist. "
         f"Resolve snapshot paths relative to {prefix}.",
         f"Require the role_goals entry for {role.id} to declare a source, have status "
@@ -269,15 +281,15 @@ def _role_context_instructions(manifest: SquadManifest, role: Role) -> list[str]
     ]
 
 
-def _dispatch_context_instructions(manifest: SquadManifest) -> list[str]:
-    prefix = _snapshot_prefix(manifest)
+def _dispatch_context_instructions(manifest: SquadManifest, runtime: RuntimeDialect) -> list[str]:
+    prefix = _snapshot_prefix(manifest, runtime)
     context_root = f"{prefix}/context"
     return [
         "## Required vendored context",
         "",
         f"Before dispatch, read `{context_root}/index.json`. Require the squad goal to "
         "have `status: included` and load its snapshot body, resolving the recorded "
-        f"`snapshot` path relative to `{prefix}`.",
+        f"`snapshot` path relative to `{prefix}`." + _home_note(manifest, runtime),
         "For every selected role, require exactly one matching `role_goals` entry with a "
         "declared source, `status: included`, and an existing snapshot body. Load that "
         "body and prompt-bake the squad goal plus role goal verbatim into the role task.",

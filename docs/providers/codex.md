@@ -49,6 +49,12 @@ generated instructions do not embed environment variable values, live context lo
 or tool install/verification commands. Canonical authored goals arrive through the
 vendored context snapshot instead.
 
+Codex documents no variable substitution in a custom agent's `developer_instructions`
+or in skill text, so user-destination agents and skills name their snapshot as
+`~/.squad/squads/<namespace>` and say that `~` is the home directory to expand. Project
+agents and skills name `.squad/exports/<namespace>`, and plugin skills `.squad`, relative
+to the project or plugin root.
+
 The exporter mounts project agents under `.codex/agents/`. User output uses the
 corresponding namespaced user discovery surface and requires a separate global-write
 confirmation.

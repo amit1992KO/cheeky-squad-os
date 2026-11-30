@@ -38,6 +38,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   now lead with the role's `purpose`, then a "Use when" clause built from roster and
   manifest fields (an authored `description` starting with "Use" is kept verbatim),
   capped at 1024 characters. Hermes Agent and OpenClaw output is unchanged.
+- **Generated Claude and Codex text names context paths a reader can resolve.** Claude
+  project and user agents wrote `${CLAUDE_PROJECT_DIR}` and `${HOME}`, and Codex user
+  agents and skills wrote `${HOME}`, though neither platform documents substituting
+  them there. Claude project agents now name `.squad/exports/<namespace>` relative to
+  the project root and say how to find it; Claude and Codex user output names
+  `~/.squad/squads/<namespace>` and says to expand `~`. Claude plugin agents keep
+  `${CLAUDE_PLUGIN_ROOT}`, which Claude Code substitutes in plugin agent content.
 
 ### Added
 

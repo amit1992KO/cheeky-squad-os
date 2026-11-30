@@ -71,6 +71,13 @@ _RUNTIME = RuntimeDialect(
         "It is read-only by instruction: nothing in this role's files narrows the "
         "sandbox Codex runs it under."
     ),
+    # Codex documents no variable substitution in agent instructions or skill text,
+    # so a user-destination path is written under "~" with a note to expand it.
+    home="~",
+    home_note=(
+        "Here ~ is your home directory ($HOME); nothing substitutes it in this text, "
+        "so expand it to an absolute path before reading."
+    ),
 )
 _MARKETPLACE = ".agents/plugins/marketplace.json"
 # Codex reads plugin.json at the plugin root as the portable entry point and keeps

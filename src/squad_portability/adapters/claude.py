@@ -156,30 +156,56 @@ def _onboarded_skills_lines(role: Role) -> list[str]:
     return lines
 
 
-_SNAPSHOT_ANCHORS = {
-    Destination.PROJECT: "${CLAUDE_PROJECT_DIR}",
-    Destination.USER: "${HOME}",
-    Destination.PLUGIN: "${CLAUDE_PLUGIN_ROOT}",
+# How each destination's agent names its snapshot root. Claude Code substitutes
+# ${CLAUDE_PLUGIN_ROOT} inline in plugin agent content (plugins reference, "Environment
+# variables"); it documents no substitution in a project or user agent, so those carry
+# a path the reader resolves: relative to the project root, or under "~".
+_SNAPSHOT_ANCHORS: dict[Destination, tuple[str, tuple[str, ...]]] = {
+    Destination.PROJECT: (
+        "",
+        (
+            "Claude Code documents no variable substitution in this file. The paths below",
+            "are relative to the project root: the directory whose `.claude/agents/`",
+            "folder holds this agent file (`git rev-parse --show-toplevel` run inside the",
+            "project prints it). Resolve them from that root, not from the current working",
+            "directory, and do not replace them with another live squad directory.",
+        ),
+    ),
+    Destination.USER: (
+        "~/",
+        (
+            "Claude Code documents no variable substitution in this file.",
+            "`~` is your home directory (`$HOME`): expand it to an absolute path before",
+            "reading, independently of the current working directory. Do not replace the",
+            "path with the current repository or another live squad directory.",
+        ),
+    ),
+    Destination.PLUGIN: (
+        "${CLAUDE_PLUGIN_ROOT}/",
+        (
+            "Resolve the snapshot root from the provider anchor shown below, independently",
+            "of the current working directory. Do not replace the anchor with the current",
+            "repository or another live squad directory.",
+        ),
+    ),
 }
 
 
-def _snapshot_root(manifest: SquadManifest) -> str:
+def _snapshot_root(manifest: SquadManifest) -> tuple[str, tuple[str, ...]]:
     anchor = _SNAPSHOT_ANCHORS.get(manifest.destination)
     if anchor is not None:
         prefix = snapshot_prefix(manifest.destination, provider_namespace(manifest.squad.id))
-        return f"{anchor}/{prefix}"
+        return f"{anchor[0]}{prefix}", anchor[1]
     raise ContractError("session exports do not compile discoverable Claude agents")
 
 
 def _context_lines(manifest: SquadManifest, role: Role) -> list[str]:
-    snapshot_root = _snapshot_root(manifest)
+    snapshot_root, resolution = _snapshot_root(manifest)
     context_index = f"{snapshot_root}/context/index.json"
     return [
         "## Required vendored context",
         "",
-        "Resolve the snapshot root from the provider anchor shown below, independently",
-        "of the current working directory. Do not replace the anchor with the current",
-        "repository or another live squad directory.",
+        *resolution,
         "",
         f"- Snapshot root: `{snapshot_root}`",
         f"- Context index: `{context_index}`",

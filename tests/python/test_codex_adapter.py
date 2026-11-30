@@ -464,7 +464,8 @@ def test_destination_specific_context_paths_are_prompt_baked() -> None:
     dispatch = plugin[f"skills/{DISPATCH_SKILL_ID}/SKILL.md"].decode()
 
     assert f".squad/exports/{namespace}/context/index.json" in project
-    assert f"${{HOME}}/.squad/squads/{namespace}/context/index.json" in user
+    assert f"~/.squad/squads/{namespace}/context/index.json" in user
+    assert "${HOME}" not in user
     assert ".squad/context/index.json" in dispatch
     assert "status; do not work" in project
 
@@ -480,8 +481,10 @@ def test_user_agent_resolves_snapshot_from_home_outside_current_repo(
     monkeypatch.setenv("HOME", str(fake_home))
     monkeypatch.chdir(unrelated)
     namespace = provider_namespace(manifest.squad.id)
-    anchor = f"${{HOME}}/.squad/squads/{namespace}"
-    context_root = Path(os.path.expandvars(anchor)) / "context"
+    # Codex documents no variable substitution in agent or skill text, so the user
+    # path is written under "~" with a note to expand it.
+    anchor = f"~/.squad/squads/{namespace}"
+    context_root = Path(os.path.expanduser(anchor)) / "context"
     context_root.mkdir(parents=True)
     (context_root / "index.json").write_text("{}\n", encoding="utf-8")
 
@@ -492,7 +495,11 @@ def test_user_agent_resolves_snapshot_from_home_outside_current_repo(
     assert str(unrelated) not in user
     assert "from .squad/squads/" not in user
     assert "when that file is available" not in user
-    assert (Path(os.path.expandvars(anchor)) / "context/index.json").is_file()
+    assert "~ is your home directory" in user
+    skills = compile_codex_skills(user_manifest, roster)
+    assert all(b"${HOME}" not in content for content in skills.values())
+    assert all(b"~ is your home directory" in content for content in skills.values())
+    assert (Path(os.path.expanduser(anchor)) / "context/index.json").is_file()
 
 
 def test_root_codex_manifest_is_structural_and_does_not_claim_lifecycle_skills() -> None:

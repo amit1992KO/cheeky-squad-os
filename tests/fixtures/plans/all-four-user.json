@@ -12,32 +12,32 @@
     {
       "executable": false,
       "path": ".agents/skills/acme-dportability-hdemo-role-evidence-hreader/SKILL.md",
-      "sha256": "3c2dbf5b95db216c3bae461f4b23d6146286eafc54ea15a35e4cfce569db359c"
+      "sha256": "f0b3e7b2d2eeecfea29193a173c7c560114422724e58f5f44585f2e56268042b"
     },
     {
       "executable": false,
       "path": ".agents/skills/acme-dportability-hdemo-role-report-hwriter/SKILL.md",
-      "sha256": "9aca5de2a0550ef3e8b95d3eea0c0127da2237823d06ac62763d2d67cf1893bd"
+      "sha256": "f9eb8a2ed15b00e5e592d329ae02a5c56f8b97108d21338c56c99a846e290ae7"
     },
     {
       "executable": false,
       "path": ".claude/agents/acme-dportability-hdemo--evidence-reader.md",
-      "sha256": "a864e038cf029343f57fe962bef173593b66a10003c4d301ce4ca0c3125f5563"
+      "sha256": "63a13b385d2830eb6f316812aa35782449f102612d4d1427b82e26b476996302"
     },
     {
       "executable": false,
       "path": ".claude/agents/acme-dportability-hdemo--report-writer.md",
-      "sha256": "e2106a32f3f73cefade007709569d63f7cb63c3fda831a2934e0e1a6d748f7be"
+      "sha256": "ed8c57f6d79bcbe8bcef843eccb389f6f390c89788c93d1a5d5a8b66479581ef"
     },
     {
       "executable": false,
       "path": ".codex/agents/acme-dportability-hdemo--evidence-reader.toml",
-      "sha256": "760ab0c932fa78ac44d8eb1a037bf0789e62230a9685739db89474e7e081e5e5"
+      "sha256": "1afd7ebf47dd435ba6a6e2d7905a1a057da3e323dc10e77c6796cc6fc15f2569"
     },
     {
       "executable": false,
       "path": ".codex/agents/acme-dportability-hdemo--report-writer.toml",
-      "sha256": "dca6202306b483cecca2b305763aaf4acb0770c829d3fd7726667dab1200125b"
+      "sha256": "4f059ca0f516f9b15fda0ba87bbb9571c3c06c804f14c3eb7ddf974d494d85bf"
     },
     {
       "executable": false,
@@ -92,7 +92,7 @@
     {
       "executable": false,
       "path": ".squad/receipts/acme-dportability-hdemo.json",
-      "sha256": "8988c550dc100ecfa8fcc5bf3284e7b56ceca9dbebcde7689caf88c357da19cf"
+      "sha256": "efa917c608ff5ea1f7cd922b2ea8cd4a1b256aaf81ec6a243c39ea2a313e05ca"
     },
     {
       "executable": false,

@@ -9,12 +9,12 @@
     {
       "executable": false,
       "path": ".claude/agents/acme-dportability-hdemo--evidence-reader.md",
-      "sha256": "82fa603b7e996066250f3caac66b9b3d4d0c6934d07a41ae200c058f0b5d3b03"
+      "sha256": "e4e6baf0eeb1071c54be2697e553702c907342846ba750825c0c60dd0e213617"
     },
     {
       "executable": false,
       "path": ".claude/agents/acme-dportability-hdemo--report-writer.md",
-      "sha256": "5bc029634973a5c68a68c46690e874c6c76fbc9adb2ab5ca5f4c3f19457c7009"
+      "sha256": "54d028c630c74cd760815a37bff755a4348c2a63a05d0f54fb1f977dc9f9a8ae"
     },
     {
       "executable": false,
@@ -39,7 +39,7 @@
     {
       "executable": false,
       "path": ".squad/exports/acme-dportability-hdemo/export-receipt.json",
-      "sha256": "ebb2305f865be7df22a34d47dbd0a67e085f07f5ebaec58d8bcc8a36ebcf9c65"
+      "sha256": "a8db130a5ff4c4abdd71b36bf0b397486405481ab7483d887ae782bf80ebaefa"
     },
     {
       "executable": false,
