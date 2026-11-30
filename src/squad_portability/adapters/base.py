@@ -15,7 +15,7 @@ from typing import Protocol, TypeVar
 
 from squad_portability.contracts import Destination, Provider, Role, Roster, SquadManifest
 from squad_portability.errors import ContractError, ExportError
-from squad_portability.layout import merge_outputs, relative_path
+from squad_portability.layout import ArtifactLayout, merge_outputs, relative_path
 from squad_portability.migration import load_roster
 
 AgentCompiler = Callable[[SquadManifest, Roster], Mapping[str, bytes]]
@@ -54,6 +54,22 @@ class ProviderAdapter(Protocol):
         ``runtime_files`` is the vendored runtime a standalone package may carry;
         destinations that install discovery files ignore it.
         """
+        ...
+
+    def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
+        """Every path this adapter may write for ``destination`` under ``namespace``.
+
+        The engine admits a receipt path only if some registered adapter's layout,
+        or the engine's own, owns it; uninstall can delete nothing else.
+        """
+        ...
+
+    def validate(self, manifest: SquadManifest, files: Mapping[str, bytes]) -> None:
+        """Raise ``ExportError`` unless ``files`` hold valid output for this provider."""
+        ...
+
+    def activation_notes(self, manifest: SquadManifest) -> str:
+        """The section of a plugin's ACTIVATION.md that tells a human how to enable it."""
         ...
 
 
@@ -98,6 +114,29 @@ def mount_into(
     """Mount one compiler's output and merge it into ``target``, failing on a conflict."""
 
     merge_outputs(target, mount_outputs(provider, rendered, mounts))
+
+
+def agent_prefix(namespace: str) -> str:
+    """Return the prefix every provider role ID of a squad starts with.
+
+    A namespace never contains "--", so no other squad's role IDs share it.
+    """
+
+    return f"{namespace}--"
+
+
+def validate_package_manifest(
+    path: str, content: bytes, export_version: str, namespace: str
+) -> None:
+    """Require a provider plugin manifest to name the squad and its export version."""
+
+    value = json.loads(content)
+    if not isinstance(value, dict):
+        raise ExportError(f"provider manifest must be a JSON object: {path}")
+    if value.get("name") != namespace:
+        raise ExportError(f"provider manifest name does not match squad namespace: {path}")
+    if value.get("version") != export_version:
+        raise ExportError(f"provider manifest version does not match export version: {path}")
 
 
 def canonical_roster(manifest: SquadManifest, roster: Roster | object) -> Roster:

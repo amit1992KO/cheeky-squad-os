@@ -1,12 +1,14 @@
 """Deterministic Codex compiler for portable squad snapshots.
 
-The adapter only renders bytes. Destination-specific code decides whether those
-bytes belong under a project's ``.codex``/``.agents`` directories or the
-equivalent user directories.
+The compile functions only render provider-relative bytes. ``CodexAdapter`` mounts
+them under ``.codex/agents/`` and ``.agents/skills/`` of the selected project or
+home, and declares every path a Codex export may own.
 """
 
 from __future__ import annotations
 
+import json
+import tomllib
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import PurePosixPath
@@ -15,11 +17,13 @@ from squad_portability.adapters.base import (
     AgentCompiler,
     PluginCompiler,
     active_roles,
+    agent_prefix,
     canonical_roster,
     json_string,
     mount_into,
     require_compiler,
     runtime_path,
+    validate_package_manifest,
 )
 from squad_portability.contracts import (
     Capability,
@@ -32,9 +36,9 @@ from squad_portability.contracts import (
     Roster,
     SquadManifest,
 )
-from squad_portability.errors import ContractError
+from squad_portability.errors import ContractError, ExportError
 from squad_portability.json_io import pretty_json
-from squad_portability.layout import snapshot_prefix
+from squad_portability.layout import ArtifactLayout, OwnedRoot, snapshot_prefix
 from squad_portability.namespace import (
     provider_dispatch_skill_id,
     provider_namespace,
@@ -446,3 +450,89 @@ class CodexAdapter:
         if self.skills is not None:
             mount_into(rendered, self.provider, self.skills(manifest, roster), _AGENT_MOUNTS)
         return rendered
+
+    def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
+        if destination in {Destination.PROJECT, Destination.USER}:
+            return ArtifactLayout(
+                roots=(
+                    OwnedRoot(_AGENT_MOUNTS["agents/"], (agent_prefix(namespace),)),
+                    OwnedRoot(_AGENT_MOUNTS["skills/"], _skill_prefixes(namespace)),
+                )
+            )
+        return ArtifactLayout()
+
+    def validate(self, manifest: SquadManifest, files: Mapping[str, bytes]) -> None:
+        namespace = provider_namespace(manifest.squad.id)
+        paths = sorted(files)
+        if manifest.destination is Destination.PLUGIN:
+            required = ".codex-plugin/plugin.json"
+            if required not in files:
+                raise ExportError(f"Codex plugin output is missing {required}")
+            validate_package_manifest(required, files[required], manifest.export_version, namespace)
+            marketplace_path = ".agents/plugins/marketplace.json"
+            nested_manifest = f"plugins/{namespace}/.codex-plugin/plugin.json"
+            if marketplace_path not in files or nested_manifest not in files:
+                raise ExportError("Codex plugin output is missing its local marketplace wrapper")
+            _validate_marketplace(
+                files[marketplace_path], namespace=namespace, nested_manifest=nested_manifest
+            )
+            validate_package_manifest(
+                nested_manifest, files[nested_manifest], manifest.export_version, namespace
+            )
+        elif manifest.destination is not Destination.SESSION and not any(
+            path.startswith(".codex/agents/") and path.endswith(".toml") for path in paths
+        ):
+            raise ExportError("Codex agent output must include a namespaced TOML agent")
+        for path in paths:
+            if path.startswith(".codex/agents/") and path.endswith(".toml"):
+                _validate_agent(path, files[path], namespace)
+
+    def activation_notes(self, manifest: SquadManifest) -> str:
+        namespace = provider_namespace(manifest.squad.id)
+        return (
+            "\n## Codex\n\nFrom this generated directory, register its local marketplace, "
+            "then install the namespaced plugin explicitly:\n\n"
+            "```sh\n"
+            'codex plugin marketplace add "$(pwd -P)"\n'
+            f"codex plugin add {namespace}@{namespace}\n"
+            "```\n\n"
+            "Packaged custom roles are dispatched from the vendored prompts because plugin "
+            "custom-agent discovery is not assumed.\n"
+        )
+
+
+def _skill_prefixes(namespace: str) -> tuple[str, ...]:
+    # A skill directory needs its kind marker, not just "<namespace>-": a squad
+    # whose ID extends this one ("acme-two" beside "acme") has a namespace that
+    # starts with "<namespace>-" too.
+    return (f"{namespace}-role-", f"{namespace}-squad-dispatch/")
+
+
+def _validate_marketplace(content: bytes, *, namespace: str, nested_manifest: str) -> None:
+    value = json.loads(content)
+    if not isinstance(value, dict) or value.get("name") != namespace:
+        raise ExportError("Codex marketplace name does not match the squad namespace")
+    plugins = value.get("plugins")
+    if not isinstance(plugins, list) or len(plugins) != 1 or not isinstance(plugins[0], dict):
+        raise ExportError("Codex marketplace must contain exactly one generated plugin")
+    entry = plugins[0]
+    source = entry.get("source")
+    expected_root = str(PurePosixPath(nested_manifest).parents[1])
+    expected_path = f"./{expected_root}"
+    if (
+        entry.get("name") != namespace
+        or not isinstance(source, dict)
+        or source.get("source") != "local"
+        or source.get("path") != expected_path
+    ):
+        raise ExportError("Codex marketplace source does not match the generated plugin")
+
+
+def _validate_agent(path: str, content: bytes, namespace: str) -> None:
+    value = tomllib.loads(content.decode("utf-8"))
+    for field in ("name", "description", "developer_instructions"):
+        if not isinstance(value.get(field), str) or not value[field]:
+            raise ExportError(f"Codex agent TOML is missing {field}: {path}")
+    expected = PurePosixPath(path).stem
+    if value["name"] != expected or not expected.startswith(agent_prefix(namespace)):
+        raise ExportError(f"Codex agent name does not match its namespaced path: {path}")

@@ -5,16 +5,19 @@ from __future__ import annotations
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import PurePosixPath
 
 from squad_portability.adapters.base import (
     AgentCompiler,
     PluginCompiler,
     active_roles,
+    agent_prefix,
     canonical_roster,
     json_string,
     mount_into,
     require_compiler,
     runtime_path,
+    validate_package_manifest,
 )
 from squad_portability.contracts import (
     Capability,
@@ -28,9 +31,14 @@ from squad_portability.contracts import (
     RuntimeOwner,
     SquadManifest,
 )
-from squad_portability.errors import ContractError
+from squad_portability.errors import ContractError, ExportError
 from squad_portability.json_io import JsonValue, pretty_json
-from squad_portability.layout import provider_role_map, snapshot_prefix
+from squad_portability.layout import (
+    ArtifactLayout,
+    OwnedRoot,
+    provider_role_map,
+    snapshot_prefix,
+)
 from squad_portability.namespace import provider_namespace, provider_role_id
 
 _CAPABILITY_TO_TOOL = {
@@ -462,3 +470,50 @@ class ClaudeAdapter:
         rendered: dict[str, bytes] = {}
         mount_into(rendered, self.provider, agents(manifest, roster), _AGENT_MOUNTS)
         return rendered
+
+    def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
+        if destination in {Destination.PROJECT, Destination.USER}:
+            return ArtifactLayout(
+                roots=(OwnedRoot(_AGENT_MOUNTS["agents/"], (agent_prefix(namespace),)),)
+            )
+        return ArtifactLayout()
+
+    def validate(self, manifest: SquadManifest, files: Mapping[str, bytes]) -> None:
+        namespace = provider_namespace(manifest.squad.id)
+        paths = sorted(files)
+        if manifest.destination is Destination.PLUGIN:
+            required = ".claude-plugin/plugin.json"
+            if required not in files:
+                raise ExportError(f"Claude plugin output is missing {required}")
+            validate_package_manifest(required, files[required], manifest.export_version, namespace)
+        elif manifest.destination is not Destination.SESSION and not any(
+            path.startswith(".claude/agents/") and path.endswith(".md") for path in paths
+        ):
+            raise ExportError("Claude agent output must include a namespaced Markdown agent")
+        for path in paths:
+            if path.endswith(".md") and path.startswith(("agents/", ".claude/agents/")):
+                _validate_agent(path, files[path], namespace)
+
+    def activation_notes(self, manifest: SquadManifest) -> str:
+        return "\n## Claude\n\nAdd this directory as a Claude plugin and explicitly enable it.\n"
+
+
+def _validate_agent(path: str, content: bytes, namespace: str) -> None:
+    text = content.decode("utf-8")
+    if not text.startswith("---\n"):
+        raise ExportError(f"Claude agent is missing frontmatter: {path}")
+    try:
+        frontmatter = text.split("---\n", 2)[1]
+    except IndexError as error:
+        raise ExportError(f"Claude agent frontmatter is unterminated: {path}") from error
+    for field in ("name:", "description:"):
+        if not any(line.startswith(field) for line in frontmatter.splitlines()):
+            raise ExportError(f"Claude agent frontmatter is missing {field[:-1]}: {path}")
+    names = [
+        line.removeprefix("name:").strip().strip('"')
+        for line in frontmatter.splitlines()
+        if line.startswith("name:")
+    ]
+    expected = PurePosixPath(path).stem
+    if names != [expected] or not expected.startswith(agent_prefix(namespace)):
+        raise ExportError(f"Claude agent name does not match its namespaced path: {path}")

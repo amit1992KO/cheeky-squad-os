@@ -3,12 +3,49 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from squad_portability.contracts import Destination, Roster, SquadManifest
 from squad_portability.errors import ExportError
 from squad_portability.json_io import pretty_json
 from squad_portability.namespace import provider_role_id
 from squad_portability.receipt import ReceiptError, normalize_relative_path
+
+
+@dataclass(frozen=True)
+class OwnedRoot:
+    """A target-relative directory whose entries one squad's export may own.
+
+    A path is owned when it lies under ``root`` and the rest of it starts with one of
+    ``names``, the prefixes that mark an entry as this squad's. With no ``names`` the
+    whole subtree is owned, which only suits a directory the export alone creates.
+    """
+
+    root: str
+    names: tuple[str, ...] = ()
+
+    def __post_init__(self) -> None:
+        if not self.root.endswith("/") or self.root.startswith("/"):
+            raise ExportError(f"an owned root must be a relative directory: {self.root!r}")
+
+    def owns(self, path: str) -> bool:
+        if not path.startswith(self.root):
+            return False
+        return not self.names or path.removeprefix(self.root).startswith(self.names)
+
+
+@dataclass(frozen=True)
+class ArtifactLayout:
+    """Every target-relative path one export participant may write, and so own."""
+
+    files: frozenset[str] = frozenset()
+    roots: tuple[OwnedRoot, ...] = ()
+
+    def owns(self, path: str) -> bool:
+        return path in self.files or any(root.owns(path) for root in self.roots)
+
+    def __or__(self, other: ArtifactLayout) -> ArtifactLayout:
+        return ArtifactLayout(files=self.files | other.files, roots=self.roots + other.roots)
 
 
 def snapshot_prefix(destination: Destination, namespace: str) -> str:
