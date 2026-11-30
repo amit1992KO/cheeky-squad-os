@@ -71,6 +71,13 @@ _RUNTIME = RuntimeDialect(
     ),
 )
 _MARKETPLACE = ".agents/plugins/marketplace.json"
+# Codex reads plugin.json at the plugin root as the portable entry point and keeps
+# .codex-plugin/plugin.json as a compatibility fallback for builds that predate it
+# (https://developers.openai.com/codex/plugins/build). The package carries both with
+# the same settings. Claude Code reads only .claude-plugin/plugin.json, so a root
+# plugin.json beside it in a dual-provider package is inert there.
+_PORTABLE_MANIFEST = "plugin.json"
+_PORTABLE_SCHEMA = "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
 _PACKAGE_MANIFEST = ".codex-plugin/plugin.json"
 _PROFILE_EFFORT = {
     ReasoningProfile.FAST: ReasoningEffort.LOW,
@@ -169,7 +176,18 @@ def compile_codex_plugin(
     }
     if "LICENSE" not in runtime_files:
         raise ContractError("a self-contained Codex plugin requires LICENSE in runtime_files")
+    portable_manifest = {
+        "$schema": _PORTABLE_SCHEMA,
+        "author": plugin_manifest["author"],
+        "description": description,
+        "extensions": {"com.openai": {"interface": plugin_manifest["interface"]}},
+        "keywords": plugin_manifest["keywords"],
+        "license": plugin_manifest["license"],
+        "name": plugin_name,
+        "version": manifest.export_version,
+    }
     plugin_files: dict[str, bytes] = {
+        _PORTABLE_MANIFEST: pretty_json(portable_manifest).encode("utf-8"),
         _PACKAGE_MANIFEST: pretty_json(plugin_manifest).encode("utf-8"),
         "LICENSE": runtime_files["LICENSE"],
         f"skills/{provider_dispatch_skill_id(manifest.squad.id)}/SKILL.md": (
@@ -366,6 +384,14 @@ class CodexAdapter:
             validate_package_manifest(
                 nested_manifest, files[nested_manifest], manifest.export_version, namespace
             )
+            # An export made before the portable root manifest has only the fallback,
+            # which Codex still reads, so a missing root manifest is not an error.
+            for prefix in ("", _package_root(namespace)):
+                portable = f"{prefix}{_PORTABLE_MANIFEST}"
+                if portable in files:
+                    validate_package_manifest(
+                        portable, files[portable], manifest.export_version, namespace
+                    )
         elif manifest.destination is not Destination.SESSION and not any(
             path.startswith(".codex/agents/") and path.endswith(".toml") for path in paths
         ):
@@ -396,7 +422,9 @@ def _package_layout(prefix: str, namespace: str) -> ArtifactLayout:
     """Every path one copy of the Codex package may hold below ``prefix``."""
 
     return ArtifactLayout(
-        files=frozenset({f"{prefix}{_PACKAGE_MANIFEST}", f"{prefix}LICENSE"}),
+        files=frozenset(
+            {f"{prefix}{_PORTABLE_MANIFEST}", f"{prefix}{_PACKAGE_MANIFEST}", f"{prefix}LICENSE"}
+        ),
         roots=(
             OwnedRoot(f"{prefix}skills/", _skill_prefixes(namespace)),
             OwnedRoot(f"{prefix}roles/", (agent_prefix(namespace),)),

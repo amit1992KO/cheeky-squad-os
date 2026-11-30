@@ -791,6 +791,87 @@ def test_real_plugin_receipt_validates_and_uninstalls_cleanly(
     assert not any(path.is_file() for path in target.rglob("*"))
 
 
+@dataclass(frozen=True)
+class CodexWithoutRootManifest:
+    """The Codex adapter as it compiled plugins before the root plugin.json."""
+
+    inner: CodexAdapter = field(default_factory=CodexAdapter)
+
+    @property
+    def provider(self) -> Provider:
+        return self.inner.provider
+
+    def supports(self, destination: Destination) -> bool:
+        return self.inner.supports(destination)
+
+    def compile(
+        self, manifest: SquadManifest, roster: Roster, runtime_files: Mapping[str, bytes]
+    ) -> Mapping[str, bytes]:
+        compiled = self.inner.compile(manifest, roster, runtime_files)
+        return {
+            path: content
+            for path, content in compiled.items()
+            if not (path == "plugin.json" or path.endswith("/plugin.json"))
+            or "/.codex-plugin/" in f"/{path}"
+        }
+
+    def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
+        return self.inner.layout(destination, namespace)
+
+    def validate(self, manifest: SquadManifest, files: Mapping[str, bytes]) -> None:
+        self.inner.validate(manifest, files)
+
+    def activation_notes(self, manifest: SquadManifest) -> str:
+        return self.inner.activation_notes(manifest)
+
+
+def test_a_codex_plugin_exported_before_the_root_manifest_stays_maintainable(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "portable-plugin"
+    target.mkdir()
+    unused_home = tmp_path / "unused-home"
+    runtime = {"LICENSE": b"MIT\n"}
+    arguments = {
+        "manifest": manifest(Destination.PLUGIN, (Provider.CODEX,)),
+        "roster": roster(),
+        "target_root": target,
+        "home": unused_home,
+        "vendored_files": runtime,
+        "license_bytes": runtime["LICENSE"],
+    }
+    older = plan_export(
+        **arguments, adapters=AdapterRegistry((ClaudeAdapter(), CodexWithoutRootManifest()))
+    )
+    assert not any(
+        item.path.endswith("plugin.json") and ".codex-plugin" not in item.path
+        for item in older.writes
+    )
+    apply_export(older, confirmed_plan_id=older.plan.plan_id)
+    squad_id = older.plan.manifest.squad.id
+    namespace = squad_namespace(squad_id)
+
+    validate_installed_export(
+        target_root=target, destination=Destination.PLUGIN, squad_id=squad_id, home=unused_home
+    )
+    reexport = plan_export(**arguments)
+    written = {item.path for item in reexport.writes}
+    assert {"plugin.json", f"plugins/{namespace}/plugin.json"} <= written
+    assert reexport.plan.deletes == ()
+    apply_export(reexport, confirmed_plan_id=reexport.plan.plan_id)
+    validate_installed_export(
+        target_root=target, destination=Destination.PLUGIN, squad_id=squad_id, home=unused_home
+    )
+
+    uninstall = plan_uninstall_export(
+        target_root=target, destination=Destination.PLUGIN, squad_id=squad_id, home=unused_home
+    )
+    result = apply_uninstall_export(uninstall, confirmed_plan_id=uninstall.plan.plan_id)
+
+    assert result.preserved_modified == ()
+    assert not any(path.is_file() for path in target.rglob("*"))
+
+
 def test_receipt_cannot_claim_a_squad_whose_namespace_extends_its_own(
     tmp_path: Path, compilers: ProviderCompilers
 ) -> None:

@@ -251,6 +251,26 @@ def test_plugin_matches_goldens_and_uses_sequential_prompt_dispatch() -> None:
     assert "Never substitute live `.squad/goal.md`" in dispatch
 
 
+def test_plugin_has_a_portable_root_manifest_and_keeps_the_codex_fallback() -> None:
+    # Codex reads plugin.json at the plugin root as the portable entry point and
+    # keeps .codex-plugin/plugin.json as a compatibility fallback for builds that
+    # predate it. Both copies of the package carry both, with the same settings.
+    manifest, roster = load_contracts()
+
+    plugin = compile_codex_plugin(manifest, roster, {"LICENSE": b"MIT fixture license\n"})
+
+    assert plugin["plugin.json"] == (CODEX_FIXTURES / "plugin" / "plugin.json").read_bytes()
+    root = json.loads(plugin["plugin.json"])
+    fallback = json.loads(plugin[".codex-plugin/plugin.json"])
+    assert root["$schema"] == "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json"
+    assert (root["name"], root["version"]) == (NAMESPACE, manifest.export_version)
+    assert root["description"] == fallback["description"]
+    assert root["extensions"]["com.openai"]["interface"] == fallback["interface"]
+    # Portable packages always discover skills/ at the root; the field is Codex-only.
+    assert "skills" not in root
+    assert plugin[f"plugins/{NAMESPACE}/plugin.json"] == plugin["plugin.json"]
+
+
 @pytest.mark.parametrize(
     "path",
     ["../escape", "/absolute", "nested/../../escape", r"bad\\path", "not//normalized"],

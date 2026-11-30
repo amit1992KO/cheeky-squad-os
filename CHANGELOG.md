@@ -14,6 +14,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   instructional and that the parent session's sandbox applies. The roster's
   `provider_overrides.codex.sandbox_mode` is still accepted and checked against the
   role's capabilities, and compiles to nothing.
+- **Codex plugin packages carry the portable root `plugin.json`.** Codex treats
+  `plugin.json` at the plugin root as the primary manifest and `.codex-plugin/plugin.json`
+  as a compatibility fallback. Both copies of a generated package now carry both, with
+  the same settings. Claude Code reads only `.claude-plugin/plugin.json`, so the file is
+  inert in a dual-provider package. Exports made before this still validate, and a
+  re-export adds the file as receipt-owned. This repository's own `.codex-plugin/` keeps
+  no root manifest, because a portable package exposes its root `skills/`.
 
 ### Added
 

@@ -184,8 +184,9 @@ filesystem root nor the home directory. The package contains:
 - canonical manifest and roster;
 - activation instructions, license, and receipt;
 - Claude agents and a self-contained Claude plugin when Claude is selected;
-- a native Codex plugin, local marketplace wrapper, role prompts, and prompt-baked dispatch
-  skills when Codex is selected;
+- a native Codex plugin (a portable root `plugin.json` plus the `.codex-plugin/plugin.json`
+  fallback), local marketplace wrapper, role prompts, and prompt-baked dispatch skills
+  when Codex is selected;
 - vendored shared runtime selected by the manifest’s one runtime owner.
 
 The command stops after generation. It never registers, installs, enables, publishes,

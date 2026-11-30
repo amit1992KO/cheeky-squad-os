@@ -1,0 +1,34 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "author": {
+    "name": "squad-os export"
+  },
+  "description": "Canonical dual-provider fixture",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "capabilities": [
+          "Interactive",
+          "Read",
+          "Write"
+        ],
+        "category": "Productivity",
+        "defaultPrompt": [
+          "Dispatch the packaged Portability demo squad"
+        ],
+        "developerName": "squad-os",
+        "displayName": "Portability demo",
+        "longDescription": "Canonical dual-provider fixture",
+        "shortDescription": "Canonical dual-provider fixture"
+      }
+    }
+  },
+  "keywords": [
+    "squad",
+    "portable-agents",
+    "prompt-baked-roles"
+  ],
+  "license": "MIT",
+  "name": "acme-dportability-hdemo",
+  "version": "1.2.0"
+}

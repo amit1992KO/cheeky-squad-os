@@ -39,7 +39,7 @@
     {
       "executable": false,
       "path": ".squad/export-receipt.json",
-      "sha256": "fc8e651657b5262a7f9e69921071e99f873578fc3bebb6635a6934e7fcecf2c5"
+      "sha256": "dec7482a8fb5722f83e11f0237882a2a4592c67d40d0b93b77d2a7d370c83d41"
     },
     {
       "executable": false,
@@ -63,6 +63,11 @@
     },
     {
       "executable": false,
+      "path": "plugin.json",
+      "sha256": "35347958ab9279a692f84d600f8f7caf970350b64cab91958539d20013026f69"
+    },
+    {
+      "executable": false,
       "path": "plugins/acme-dportability-hdemo/.codex-plugin/plugin.json",
       "sha256": "2c479e9fdc16c5d75ac059df8b09d728da31222e05aa2e0bba35871f1ca64609"
     },
@@ -70,6 +75,11 @@
       "executable": false,
       "path": "plugins/acme-dportability-hdemo/LICENSE",
       "sha256": "ca2638b211f838eb4cb413ccb9b594dadc476de0a79c76f13cd7665b44d4334b"
+    },
+    {
+      "executable": false,
+      "path": "plugins/acme-dportability-hdemo/plugin.json",
+      "sha256": "35347958ab9279a692f84d600f8f7caf970350b64cab91958539d20013026f69"
     },
     {
       "executable": false,

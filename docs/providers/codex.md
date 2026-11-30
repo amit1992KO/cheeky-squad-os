@@ -43,8 +43,18 @@ confirmation.
 
 ## Standalone plugin
 
-The generated directory has a native top-level `.codex-plugin/plugin.json` for the
-dual-provider package contract. Its installable Codex surface is a matching vendored copy
+The generated directory carries two Codex manifests, at its top level and again in the
+installable copy. `plugin.json` at the package root is the portable Agent Plugins
+manifest, with the Codex listing under `extensions.com.openai`; Codex calls it "the
+portable entry point". `.codex-plugin/plugin.json` holds the same settings in the Codex
+compatibility layout, which Codex keeps as "a compatibility fallback" for builds that
+predate the root manifest ([Build plugins](https://developers.openai.com/codex/plugins/build)).
+A Claude Code package beside it reads only `.claude-plugin/plugin.json`, so the root
+`plugin.json` is inert for Claude; `claude plugin validate` passes a generated
+dual-provider package without a warning about it. An export made before the root
+manifest still validates, and re-export adds it as a receipt-owned file.
+
+The installable Codex surface is a matching vendored copy
 under `plugins/<squad-namespace>/`, cataloged by
 `.agents/plugins/marketplace.json` with the local source
 `./plugins/<squad-namespace>`. It also includes packaged role prompts, role skills, a
@@ -75,7 +85,10 @@ For project/user role identifiers, inspect the export plan and the generated
 `.squad/provider-role-map.json`; do not infer identifiers from canonical role names.
 
 The repository's base `.codex-plugin/plugin.json` is validated as a plugin manifest, but
-the source checkout is not itself advertised as a local marketplace: a marketplace source
+the source checkout is not itself advertised as a local marketplace. It deliberately has
+no portable root `plugin.json`: a portable package always exposes its root `skills/`
+directory, and this checkout's `skills/` holds the Claude lifecycle skills, which its
+Codex metadata does not claim. Equally, a marketplace source
 must point to `./plugins/<plugin-name>`, not back to `./`. Generate a standalone export or
 place a copied checkout at `plugins/squad-os` in a deliberately managed personal
 marketplace when testing the base plugin.
