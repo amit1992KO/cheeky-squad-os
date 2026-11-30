@@ -20,7 +20,7 @@
 #     ## Vocabulary
 #     - <key> "<label>" (<kind>): <definition> [avoid: <w>, <w>]   key order,
 #       each line cut to 300 characters, the last one "…"
-#     +<N> more on disk                         only beyond --cap (default 40)
+#     +<N> more terms not shown                 only beyond --cap (default 40)
 #   ontology.sh --check <file>...  every remaining argument is a file:
 #     {"drift":"<avoided word>","use":"<term-key>","file":"<path>","line":N}
 #     {"skipped":"<path>"}                      not a readable regular file
@@ -379,7 +379,9 @@ awk -F"$US" '$1=="V" && $9=="live"' "$VALIDATED" | sort -t"$US" -k2,2 > "$LIVE_T
 # --- Mode: --index --------------------------------------------------------------
 #
 # The literal text a spawn prompt pastes in. Silent when no live valid term
-# exists: a prompt has nothing to be told, so it gets no heading at all.
+# exists: a prompt has nothing to be told, so it gets no heading at all. The
+# tail past --cap reports the omission without naming the file: a role is
+# never sent to read .squad/ontology.md (squad-spawn).
 if [ "$MODE" = "index" ]; then
   [ -s "$LIVE_TERMS" ] || exit 0
   jq -nRr --argjson cap "$CAP" --argjson width "$INDEX_WIDTH" '
@@ -389,7 +391,7 @@ if [ "$MODE" = "index" ]; then
        | "- \(.[1]) \"\(.[2])\" (\(.[3])): \(.[4])"
          + (if .[5] == "" then "" else " [avoid: \(.[5] | split("\u001e") | join(", "))]" end)
        | if length > $width then .[:$width - 1] + "\u2026" else . end),
-      (if ($t | length) > $cap then "+\(($t | length) - $cap) more on disk" else empty end)
+      (if ($t | length) > $cap then "+\(($t | length) - $cap) more terms not shown" else empty end)
   ' < "$LIVE_TERMS"
   exit 0
 fi

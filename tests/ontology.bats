@@ -262,15 +262,16 @@ $(term broken 'Broken' number 'Bad kind.')"
   [ "$output" = "$expected" ]
 }
 
-@test "--index --cap N keeps the first N and says how many more are on disk" {
+@test "--index --cap N keeps the first N and says how many more it left out, without naming the file" {
   write_ontology "$(term c-term 'C' thing 'C.')
 $(term a-term 'A' thing 'A.')
 $(term b-term 'B' thing 'B.')"
   run_onto --index --cap 1
   expected='## Vocabulary
 - a-term "A" (thing): A.
-+2 more on disk'
++2 more terms not shown'
   [ "$output" = "$expected" ]
+  [ "$(printf '%s\n' "$output" | grep -c -e 'disk' -e 'ontology')" -eq 0 ]
 }
 
 @test "--index is silent when no live valid term exists" {
