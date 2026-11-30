@@ -1,7 +1,7 @@
 {
   "name": "squad-os",
   "owner": {
-    "name": "cheeky-amit"
+    "name": "amit1992KO"
   },
   "description": "Self-hosted marketplace for the Squad OS plugin.",
   "plugins": [
@@ -11,7 +11,7 @@
       "description": "Ship the discipline, not the team. Generate and export bespoke squads for Claude Code and Codex.",
       "version": "1.2.1",
       "author": {
-        "name": "cheeky-amit"
+        "name": "amit1992KO"
       },
       "license": "MIT",
       "keywords": [

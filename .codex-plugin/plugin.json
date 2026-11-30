@@ -3,7 +3,7 @@
   "description": "Structural metadata for provider-aware squad export compatibility.",
   "version": "1.2.1",
   "author": {
-    "name": "cheeky-amit"
+    "name": "amit1992KO"
   },
   "license": "MIT",
   "keywords": [
@@ -16,7 +16,7 @@
     "displayName": "Squad OS",
     "shortDescription": "Validate Codex packaging for portable squad exports.",
     "longDescription": "Structural Codex package metadata for the provider-aware squad export surface. This source checkout does not claim its Claude lifecycle as native Codex behavior.",
-    "developerName": "cheeky-amit",
+    "developerName": "amit1992KO",
     "category": "Productivity",
     "capabilities": [
       "Read",
