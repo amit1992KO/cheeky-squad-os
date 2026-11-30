@@ -79,7 +79,7 @@ Official package fields and component layout:
 
 The Claude lifecycle runtime can mechanically gate **automatic approval eligibility**
 for the specific Edit/Write and narrow scaffolding surfaces documented in
-[ARCHITECTURE.md](../../ARCHITECTURE.md). That claim holds only while the generated
+[ARCHITECTURE.md](../ARCHITECTURE.md). That claim holds only while the generated
 Claude package owns and runs the hooks. An out-of-scope request is deferred to Claude's
 normal permission flow, where the human can approve it; the hook is not a file-scope
 firewall. An agent file by itself is instructional.

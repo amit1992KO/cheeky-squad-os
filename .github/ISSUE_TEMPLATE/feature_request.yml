@@ -1,0 +1,31 @@
+name: Feature proposal
+description: A change in what Squad OS does.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: outcome
+    attributes:
+      label: What a user can do afterwards
+      description: Lead with the outcome, not the mechanism.
+    validations:
+      required: true
+  - type: dropdown
+    id: enforcement
+    attributes:
+      label: How the behavior would be enforced
+      description: Provider parity is not a reason by itself; runtimes expose different mechanisms.
+      options:
+        - Mechanically enforced (the exporter or runtime rejects the act)
+        - Sandbox-enforced (the provider's sandbox limits the act)
+        - Instructional (the role is told; nothing blocks a violation)
+        - Not applicable
+    validations:
+      required: true
+  - type: textarea
+    id: providers
+    attributes:
+      label: Providers and destinations it touches
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you do today instead

@@ -115,6 +115,11 @@ jobs:
         # of bug this catches for free.
         run: bash tests/mermaid-lint.sh
 
+      - name: Check that relative documentation links resolve
+        # GitHub does not redirect a moved file; a link to an old path fails
+        # silently for the reader.
+        run: bash tests/doc-links.sh
+
       - name: Syntax-check the workflow dispatch template
         # templates/squad-dispatch.workflow.js is shipped JavaScript that CI
         # never parsed. A syntax error would only surface at dispatch time.

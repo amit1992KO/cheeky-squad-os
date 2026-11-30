@@ -75,8 +75,8 @@ Preserve unrelated working-tree changes and never commit credentials or `.env` f
 ## Documentation map
 
 - [README.md](README.md): product contract and quickstart
-- [ARCHITECTURE.md](ARCHITECTURE.md): system design and enforcement boundaries
-- [LOGIC.md](LOGIC.md): lifecycle and data-flow diagrams
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): system design and enforcement boundaries
+- [docs/LOGIC.md](docs/LOGIC.md): lifecycle and data-flow diagrams
 - [docs/portability.md](docs/portability.md): export contract and destinations
 - [docs/compatibility-security.md](docs/compatibility-security.md): provider matrix and
   security posture

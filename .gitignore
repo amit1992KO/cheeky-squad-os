@@ -43,7 +43,7 @@ Thumbs.db
 tmp/
 .tmp/
 
-# Node (if any tooling lands here later)
+# Node (npx runs in the gate)
 node_modules/
 
 # Environment
@@ -51,9 +51,15 @@ node_modules/
 .env.local
 .env.*.local
 
-# Python (if any tooling lands here later)
+# Python
 __pycache__/
 *.pyc
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
 .venv/
 venv/
+
+# Local agent scratch
 .gstack/
+.Codex/

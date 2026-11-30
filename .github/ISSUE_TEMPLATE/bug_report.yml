@@ -1,0 +1,59 @@
+name: Bug report
+description: Something Squad OS did that it should not have, or did not do.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check plans and receipts for private paths before pasting them.
+        Report a vulnerability privately instead: see SECURITY.md.
+  - type: textarea
+    id: observed
+    attributes:
+      label: What happened
+      description: The command or skill you ran and what you saw, with the exact error text.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected
+    validations:
+      required: true
+  - type: dropdown
+    id: surface
+    attributes:
+      label: Where
+      options:
+        - Lifecycle plugin in Claude Code (skills, hooks)
+        - squad-export plan, apply, validate or uninstall
+        - squad-export orca-dispatch
+        - An exported squad running in its provider
+        - Documentation
+    validations:
+      required: true
+  - type: input
+    id: export
+    attributes:
+      label: Destination and providers
+      description: For export bugs. For example "project; claude, codex".
+  - type: input
+    id: plan
+    attributes:
+      label: Plan ID
+      description: For export bugs, the plan_id that was printed.
+  - type: textarea
+    id: versions
+    attributes:
+      label: Versions
+      description: Squad OS version, operating system, Python, and the provider CLI version.
+      placeholder: |
+        Squad OS 1.2.1, macOS 15, Python 3.12, Claude Code 2.1
+    validations:
+      required: true
+  - type: textarea
+    id: inputs
+    attributes:
+      label: Redacted manifest and roster
+      description: Paste .squad/manifest.json and .squad/roster.json with anything private removed.
+      render: json

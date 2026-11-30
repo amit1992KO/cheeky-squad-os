@@ -5,6 +5,129 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Changed (breaking)
+
+- **The product is now Squad OS.** The plugin and marketplace ID is `squad-os`, the
+  commands are `/squad-os:squad-*`, and the repository is `amit1992KO/squad-os`. To
+  move an existing install:
+
+  ```text
+  /plugin uninstall cheeky-squad-os@cheeky-squad-os
+  /plugin marketplace add amit1992KO/squad-os
+  /plugin install squad-os@squad-os
+  ```
+
+  A project's `.squad/` directory, its exported snapshots and the `squad-export`
+  command are unchanged. The Python package is `squad_portability` (was
+  `cheeky_squad_portability`), so if you installed the exporter from a checkout, run
+  `python3 -m pip install -e .` again or `squad-export` will fail to import. Entries below this one keep the name they were written
+  under. See `docs/adr/0003-rename-to-squad-os.md`.
+
+### Added
+
+- **Adapter layouts name their vendored directories.** `ArtifactLayout.authored` lists
+  the directories an adapter fills verbatim from the caller's runtime (lifecycle skills,
+  templates), where an author's placeholder is content. The engine's placeholder check
+  reads it from the joined layout instead of Codex-shaped path tests in `exporter.py`.
+  It never widens ownership, and a namespaced root inside an authored directory stays
+  generated. Classification is unchanged for every existing provider and destination.
+
+- **Export to Hermes Agent and OpenClaw.** `providers` accepts `hermes` and `openclaw`.
+  Hermes exports to `project` (`.hermes/skills/`, active after `hermes skills trust`)
+  and `user` (`~/.hermes/skills/`); OpenClaw exports to `user` (`~/.openclaw/skills/`
+  plus one workspace `AGENTS.md` per role). Each writes a role skill per role and a lead
+  skill whose `references/ACTIVATION.md` holds the manual steps, including the
+  `openclaw.json` entries to paste for optional role agents. Neither edits a shared
+  config file, neither has a `plugin` export, and neither registers lifecycle hooks.
+  Formats come from `docs/research/2026-11-hermes-openclaw-formats.md`; no export has
+  been loaded by a real Hermes or OpenClaw runtime yet. See `docs/providers/hermes.md`
+  and `docs/providers/openclaw.md`.
+
+- **The permission hook never auto-approves Hermes Agent or OpenClaw control files.**
+  `.hermes/`, `.openclaw/`, `.hermes.md` and `.cursorrules` join the agent-control
+  list: a role whose file scope happens to cover one still gets a normal prompt, the
+  same as for `.claude/` and `.codex/`.
+
+- **Names and purposes must be single lines.** Every string in a manifest or roster is
+  now rejected if it contains a line break or another control character. These strings
+  are written into generated prompts, skills and guides, where a line break inside a
+  squad name could start a forged heading. A roster that used a multi-line purpose
+  must put it on one line.
+
+- **Two roles can no longer compile to one provider ID.** A role ID too long for a
+  provider is shortened; a second role named exactly that shortened form used to
+  replace the first without a word. The export now stops and names both roles.
+
+- **`runtime_owner: "none"`.** Only Claude and Codex can own the shared lifecycle
+  runtime. A manifest naming `hermes` or `openclaw` as owner is rejected with a reason,
+  and a manifest that selects only those two names `none`. The Claude hooks now accept a
+  Claude-owned manifest that also selects the new providers.
+
+- **Run a squad through Orca.** `squad-export orca-dispatch` plans one Orca worker per
+  active role, each in its own Git worktree, in the order role goals declare under
+  `## Hand-offs`. After the same preview and plan-ID confirmation as an export, it
+  writes `.squad/dispatch/orca/`: `DISPATCH.md` with the exact `orca` commands,
+  `dispatch.json`, and one self-contained prompt per role rendered from the squad-spawn
+  template. It never invokes `orca`. File ownership and Step 0 are instructional on this
+  path; each plan says so. `spawn.sh collect --from <role>=<dir>` collects from a
+  worktree Orca placed, and `spawn.sh handoffs <role>` prints ready hand-offs for a
+  worker's prompt. See `docs/orca.md` and `docs/adr/0006-orca-as-dispatch-plan.md`.
+
+- **The squad ontology (hard rule #17: one word, one meaning).** `.squad/ontology.md`
+  holds the squad's vocabulary: each term with one definition the human agreed, the
+  words to avoid for it, its relations, and competency questions that say which terms
+  the Definition of done needs. The new `squad-ontology` skill (the tenth) is its
+  editor; no role writes it. `skills/squad-ontology/scripts/ontology.sh` validates it,
+  projects the live terms into a capped `--index` that `squad-spawn` and the workflow
+  template (`args.ontologyIndex`) bake into every prompt, reports avoided words in
+  files with `--check`, and exports SKOS Turtle with `--skos`. Every value it reads is
+  treated as untrusted: blocks inside HTML comments and fenced code are not read,
+  control characters become spaces, invalid UTF-8 becomes U+FFFD, a field over 1000
+  bytes makes its block invalid (`too_long`), and each `--index` line stops at 300
+  characters. `squad-onboard` proposes starting terms at decomposition and
+  `squad-role` rewrites avoided words in new role files, both without a new question. Using the words is instructed, not enforced, and
+  exported snapshots do not carry the ontology yet. See
+  `docs/adr/0005-squad-ontology-as-markdown.md`.
+
+### Changed
+
+- **Each provider is compiled by a registered adapter.** The exporter picked a compiler
+  with "Claude, else Codex", so a third provider would have been compiled as Codex.
+  Every provider now has an adapter satisfying `ProviderAdapter`
+  (`squad_portability/adapters/base.py`), registered in `AdapterRegistry`
+  (`adapters/registry.py`); the adapter declares where its output sits under a target,
+  the paths it may own, its artifact checks and its activation notes, and receipt
+  ownership is derived from those layouts. A provider with no adapter, or a destination
+  its adapter does not support, fails with an error naming both. Adding a provider is
+  its contract and schema value, one adapter module and one registry entry. Generated
+  bytes are unchanged. `validate_installed_export` and `plan_uninstall_export` accept
+  the same `adapters=` registry, so an export made with a custom registry can be
+  validated and uninstalled with it.
+  `plan_export` and `run_cli` accept `adapters=` and default to the registered
+  adapters; `ProviderCompilers` remains as a compatibility constructor. See
+  `docs/adr/0004-provider-adapter-registry.md`.
+
+- **The plugin stays quiet in projects that have no squad.** `SessionStart` printed a
+  "no goal yet" nudge in every project where the plugin was enabled. It now prints
+  nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
+  descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
+
+- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run
+  files (`role-plan-*`, `role-comm-*`, `workspaces/`). It never edits the project's root
+  `.gitignore`, and it leaves `partner.md` to the offer `squad-partner` makes when that
+  file is created.
+
+- **A sandbox no longer widens file ownership.** `squad-env` added
+  `<workspace>/**` to the role's `file_scope`; the permission hook already grants
+  in-sandbox writes from `environment.workspace`, so the extra entry is gone.
+
+- **The design documents moved into `docs/`, and the repository root holds only what a
+  visitor needs first.** `ARCHITECTURE.md` and `LOGIC.md` are now
+  `docs/ARCHITECTURE.md` and `docs/LOGIC.md`; links to the old paths no longer resolve.
+  `docs/README.md` and `examples/README.md` index their folders, issue forms and a pull
+  request template sit under `.github/`, and two tracked working drafts under `.Codex/`
+  are gone. Nothing the plugin loads or the exporter packages moved.
+
 ### Fixed
 
 - **Codex role agents no longer carry a `sandbox_mode` the runtime ignores.** Codex
@@ -95,90 +218,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - `CLAUDE.md` imports `AGENTS.md` instead of asking the reader to open it, so
   contributors using Claude Code actually load the contributor contract.
 
-### Added
-
-- **Adapter layouts name their vendored directories.** `ArtifactLayout.authored` lists
-  the directories an adapter fills verbatim from the caller's runtime (lifecycle skills,
-  templates), where an author's placeholder is content. The engine's placeholder check
-  reads it from the joined layout instead of Codex-shaped path tests in `exporter.py`.
-  It never widens ownership, and a namespaced root inside an authored directory stays
-  generated. Classification is unchanged for every existing provider and destination.
-
-- **Export to Hermes Agent and OpenClaw.** `providers` accepts `hermes` and `openclaw`.
-  Hermes exports to `project` (`.hermes/skills/`, active after `hermes skills trust`)
-  and `user` (`~/.hermes/skills/`); OpenClaw exports to `user` (`~/.openclaw/skills/`
-  plus one workspace `AGENTS.md` per role). Each writes a role skill per role and a lead
-  skill whose `references/ACTIVATION.md` holds the manual steps, including the
-  `openclaw.json` entries to paste for optional role agents. Neither edits a shared
-  config file, neither has a `plugin` export, and neither registers lifecycle hooks.
-  Formats come from `docs/research/2026-11-hermes-openclaw-formats.md`; no export has
-  been loaded by a real Hermes or OpenClaw runtime yet. See `docs/providers/hermes.md`
-  and `docs/providers/openclaw.md`.
-
-- **The permission hook never auto-approves Hermes Agent or OpenClaw control files.**
-  `.hermes/`, `.openclaw/`, `.hermes.md` and `.cursorrules` join the agent-control
-  list: a role whose file scope happens to cover one still gets a normal prompt, the
-  same as for `.claude/` and `.codex/`.
-
-- **Names and purposes must be single lines.** Every string in a manifest or roster is
-  now rejected if it contains a line break or another control character. These strings
-  are written into generated prompts, skills and guides, where a line break inside a
-  squad name could start a forged heading. A roster that used a multi-line purpose
-  must put it on one line.
-
-- **Two roles can no longer compile to one provider ID.** A role ID too long for a
-  provider is shortened; a second role named exactly that shortened form used to
-  replace the first without a word. The export now stops and names both roles.
-
-- **`runtime_owner: "none"`.** Only Claude and Codex can own the shared lifecycle
-  runtime. A manifest naming `hermes` or `openclaw` as owner is rejected with a reason,
-  and a manifest that selects only those two names `none`. The Claude hooks now accept a
-  Claude-owned manifest that also selects the new providers.
-
-- **Run a squad through Orca.** `squad-export orca-dispatch` plans one Orca worker per
-  active role, each in its own Git worktree, in the order role goals declare under
-  `## Hand-offs`. After the same preview and plan-ID confirmation as an export, it
-  writes `.squad/dispatch/orca/`: `DISPATCH.md` with the exact `orca` commands,
-  `dispatch.json`, and one self-contained prompt per role rendered from the squad-spawn
-  template. It never invokes `orca`. File ownership and Step 0 are instructional on this
-  path; each plan says so. `spawn.sh collect --from <role>=<dir>` collects from a
-  worktree Orca placed, and `spawn.sh handoffs <role>` prints ready hand-offs for a
-  worker's prompt. See `docs/orca.md` and `docs/adr/0006-orca-as-dispatch-plan.md`.
-
-- **The squad ontology (hard rule #17: one word, one meaning).** `.squad/ontology.md`
-  holds the squad's vocabulary: each term with one definition the human agreed, the
-  words to avoid for it, its relations, and competency questions that say which terms
-  the Definition of done needs. The new `squad-ontology` skill (the tenth) is its
-  editor; no role writes it. `skills/squad-ontology/scripts/ontology.sh` validates it,
-  projects the live terms into a capped `--index` that `squad-spawn` and the workflow
-  template (`args.ontologyIndex`) bake into every prompt, reports avoided words in
-  files with `--check`, and exports SKOS Turtle with `--skos`. Every value it reads is
-  treated as untrusted: blocks inside HTML comments and fenced code are not read,
-  control characters become spaces, invalid UTF-8 becomes U+FFFD, a field over 1000
-  bytes makes its block invalid (`too_long`), and each `--index` line stops at 300
-  characters. `squad-onboard` proposes starting terms at decomposition and
-  `squad-role` rewrites avoided words in new role files, both without a new question. Using the words is instructed, not enforced, and
-  exported snapshots do not carry the ontology yet. See
-  `docs/adr/0005-squad-ontology-as-markdown.md`.
-
-### Changed (breaking)
-
-- **The product is now Squad OS.** The plugin and marketplace ID is `squad-os`, the
-  commands are `/squad-os:squad-*`, and the repository is `amit1992KO/squad-os`. To
-  move an existing install:
-
-  ```text
-  /plugin uninstall cheeky-squad-os@cheeky-squad-os
-  /plugin marketplace add amit1992KO/squad-os
-  /plugin install squad-os@squad-os
-  ```
-
-  A project's `.squad/` directory, its exported snapshots and the `squad-export`
-  command are unchanged. The Python package is `squad_portability` (was
-  `cheeky_squad_portability`), so if you installed the exporter from a checkout, run
-  `python3 -m pip install -e .` again or `squad-export` will fail to import. Entries below this one keep the name they were written
-  under. See `docs/adr/0003-rename-to-squad-os.md`.
-
 ### Security
 
 - **A plugin receipt may claim only paths a plugin export produces.** Ownership checks
@@ -218,38 +257,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   places: the skills pre-approve only invocations that begin with a `.squad/` path,
   and `provision.sh` now refuses `--install` anywhere but first (exit 2), so a run
   that executes a role's install commands can no longer match the pre-approval.
-
-### Changed
-
-- **Each provider is compiled by a registered adapter.** The exporter picked a compiler
-  with "Claude, else Codex", so a third provider would have been compiled as Codex.
-  Every provider now has an adapter satisfying `ProviderAdapter`
-  (`squad_portability/adapters/base.py`), registered in `AdapterRegistry`
-  (`adapters/registry.py`); the adapter declares where its output sits under a target,
-  the paths it may own, its artifact checks and its activation notes, and receipt
-  ownership is derived from those layouts. A provider with no adapter, or a destination
-  its adapter does not support, fails with an error naming both. Adding a provider is
-  its contract and schema value, one adapter module and one registry entry. Generated
-  bytes are unchanged. `validate_installed_export` and `plan_uninstall_export` accept
-  the same `adapters=` registry, so an export made with a custom registry can be
-  validated and uninstalled with it.
-  `plan_export` and `run_cli` accept `adapters=` and default to the registered
-  adapters; `ProviderCompilers` remains as a compatibility constructor. See
-  `docs/adr/0004-provider-adapter-registry.md`.
-
-- **The plugin stays quiet in projects that have no squad.** `SessionStart` printed a
-  "no goal yet" nudge in every project where the plugin was enabled. It now prints
-  nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
-  descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
-
-- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run
-  files (`role-plan-*`, `role-comm-*`, `workspaces/`). It never edits the project's root
-  `.gitignore`, and it leaves `partner.md` to the offer `squad-partner` makes when that
-  file is created.
-
-- **A sandbox no longer widens file ownership.** `squad-env` added
-  `<workspace>/**` to the role's `file_scope`; the permission hook already grants
-  in-sandbox writes from `environment.workspace`, so the extra entry is gone.
 
 ## [1.2.1] - 2026-11-30
 
