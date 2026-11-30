@@ -23,6 +23,8 @@
 #
 # Outputs (stdout, one JSON object per line — easy to parse by the skill):
 #   {"role": "<name>", "worktree": "<absolute path>", "branch": "squad-<name>", "status": "created|exists"}
+#   A "created" line also carries "branch_state": "new" (branch starts at HEAD) or
+#   "kept" (an existing branch with unmerged commits was attached as it stood).
 #   {"summary": {"created": N, "existed": M, "errors": K}}
 #
 # Errors go to stderr. Exit 0 on full success, 1 on any per-role error.
@@ -226,8 +228,7 @@ cmd_spawn() {
   while IFS= read -r ROLE; do
     [ -z "$ROLE" ] && continue
     WT_PATH="$WORKTREE_BASE/$ROLE"
-    # Branch name: squad-<role>. Branches from origin/HEAD (worktrees doc default)
-    # unless worktree.baseRef is set to "head" in settings.
+    # Branch name: squad-<role>. A new branch starts from the current HEAD.
     BRANCH="squad-$ROLE"
 
     # Already-registered check. `git worktree list --porcelain` prints CANONICAL
@@ -244,9 +245,21 @@ cmd_spawn() {
       fi
     fi
 
-    if git worktree add -B "$BRANCH" "$WT_PATH" 2>/dev/null; then
+    # A role branch can outlive its worktree. If it holds commits HEAD does not
+    # have, attach the worktree to it as it stands: resetting it (`-B`) would
+    # silently discard a teammate's work. Only a branch with nothing unmerged
+    # is moved up to HEAD, because that loses nothing.
+    BRANCH_STATE=new
+    if git show-ref --verify --quiet "refs/heads/$BRANCH" \
+        && ! git merge-base --is-ancestor "$BRANCH" HEAD 2>/dev/null; then
+      BRANCH_STATE=kept
+    fi
+
+    if { [ "$BRANCH_STATE" = kept ] && git worktree add "$WT_PATH" "$BRANCH" 2>/dev/null; } \
+        || { [ "$BRANCH_STATE" = new ] && git worktree add -B "$BRANCH" "$WT_PATH" 2>/dev/null; }; then
       WT_ABS=$(cd "$WT_PATH" && pwd -P)
-      printf '{"role":"%s","worktree":"%s","branch":"%s","status":"created"}\n' "$ROLE" "$WT_ABS" "$BRANCH"
+      printf '{"role":"%s","worktree":"%s","branch":"%s","status":"created","branch_state":"%s"}\n' \
+        "$ROLE" "$WT_ABS" "$BRANCH" "$BRANCH_STATE"
       CREATED=$((CREATED + 1))
     elif WT_ABS=$(cd "$WT_PATH" 2>/dev/null && pwd -P) \
         && [ -n "$WT_ABS" ] \

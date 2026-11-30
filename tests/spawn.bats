@@ -93,6 +93,36 @@ JSON
   [ -d .claude/worktrees/v2-alpha ]
 }
 
+# --- existing role branches ---------------------------------------------------
+# A role branch can outlive its worktree (the worktree was removed, the branch
+# was not). Re-spawning must never throw away what a teammate committed there.
+
+@test "an existing role branch with unmerged commits is kept, never reset" {
+  git checkout -q -b squad-alpha
+  echo "teammate work" > teammate.txt
+  git add teammate.txt && git commit -q -m "teammate work"
+  WORK=$(git rev-parse HEAD)
+  git checkout -q -
+
+  run "$SPAWN"
+  [ "$status" -eq 0 ]
+  [ "$(git rev-parse squad-alpha)" = "$WORK" ]
+  [ -f .claude/worktrees/alpha/teammate.txt ]
+  printf '%s\n' "$output" | grep '"role":"alpha"' | jq -e '.branch_state == "kept"'
+  printf '%s\n' "$output" | grep '"role":"beta"' | jq -e '.branch_state == "new"'
+}
+
+@test "an existing role branch with nothing unmerged starts from the current HEAD" {
+  git branch squad-alpha
+  echo "later" > later.txt
+  git add later.txt && git commit -q -m "later"
+
+  run "$SPAWN"
+  [ "$status" -eq 0 ]
+  [ "$(git rev-parse squad-alpha)" = "$(git rev-parse HEAD)" ]
+  [ -f .claude/worktrees/alpha/later.txt ]
+}
+
 # --- preflight refusals ------------------------------------------------------
 
 @test "refuses when goal is missing" {
