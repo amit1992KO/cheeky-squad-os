@@ -522,6 +522,25 @@ JSON
     '[.[] | select(.role == "auditor")][0].files_found == 1'
 }
 
+@test "worktree copies and node_modules never inflate files_found, even under a ** scope" {
+  write_goal "$THREE_SIGNALS"
+  cat > "$PROJECT_DIR/.squad/roster.json" <<'JSON'
+{ "roles": [ { "name": "auditor", "role_goal": ".squad/role-goal-auditor.md",
+  "file_scope": ["**"], "active": true } ] }
+JSON
+  mkdir -p "$PROJECT_DIR/.claude/worktrees/auditor/reports" \
+    "$PROJECT_DIR/node_modules/pkg" "$PROJECT_DIR/web/node_modules/pkg"
+  touch "$PROJECT_DIR/top.md" \
+    "$PROJECT_DIR/.claude/worktrees/auditor/reports/copy.md" \
+    "$PROJECT_DIR/node_modules/pkg/index.js" \
+    "$PROJECT_DIR/web/node_modules/pkg/index.js"
+  run_verify
+  [ "$status" -eq 0 ]
+  # Only top.md is the role's own deliverable.
+  printf '%s\n' "$output" | jq -se \
+    '[.[] | select(.role == "auditor")][0].files_found == 1'
+}
+
 @test "every emitted line, including the new engagement-record fields, is valid JSON" {
   write_goal "$THREE_SIGNALS"
   default_roster
