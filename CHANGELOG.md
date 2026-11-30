@@ -14,9 +14,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   editor; no role writes it. `skills/squad-ontology/scripts/ontology.sh` validates it,
   projects the live terms into a capped `--index` that `squad-spawn` and the workflow
   template (`args.ontologyIndex`) bake into every prompt, reports avoided words in
-  files with `--check`, and exports SKOS Turtle with `--skos`. `squad-onboard` proposes
-  starting terms at decomposition and `squad-role` rewrites avoided words in new role
-  files, both without a new question. Using the words is instructed, not enforced, and
+  files with `--check`, and exports SKOS Turtle with `--skos`. Every value it reads is
+  treated as untrusted: blocks inside HTML comments and fenced code are not read,
+  control characters become spaces, invalid UTF-8 becomes U+FFFD, a field over 1000
+  bytes makes its block invalid (`too_long`), and each `--index` line stops at 300
+  characters. `squad-onboard` proposes starting terms at decomposition and
+  `squad-role` rewrites avoided words in new role files, both without a new question. Using the words is instructed, not enforced, and
   exported snapshots do not carry the ontology yet. See
   `docs/adr/0005-squad-ontology-as-markdown.md`.
 
