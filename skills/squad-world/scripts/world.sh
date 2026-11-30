@@ -281,6 +281,18 @@ parse_file() {
       }
     }
     BEGIN { have = 0 }
+    # Hidden text is skipped whole, as a Markdown renderer hides it, so a
+    # human can disable a block by commenting it out. An HTML comment block
+    # starts on a line whose first characters (after up to three spaces) are
+    # "<!--" and ends at the end of the first line that contains "-->", the
+    # opening line included. No heading, field or block inside it is seen,
+    # and it neither ends a belief block nor counts toward one.
+    incomment { if (index($0, "-->") > 0) incomment = 0; next }
+    /^(   |  | )?<!--/ {
+      s = $0; sub(/^ *<!--/, "", s)
+      if (index(s, "-->") == 0) incomment = 1
+      next
+    }
     /^##[ \t]+Belief:/ {
       emit()
       key = $0

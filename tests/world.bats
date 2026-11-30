@@ -503,3 +503,91 @@ $(printf '## Belief: typo-status\n\nClaim: c.\nSource: x\nGrade: confirmed\nObse
     printf '%s' "$line" | jq -e . >/dev/null
   done <<< "$output"
 }
+
+# --- hidden text: HTML comments and fenced code -----------------------------------
+#
+# Everything in a claims file is untrusted text, and a human who comments a
+# block out expects it gone from EVERY mode — the JSON dump, the conflict
+# check and the --index that is baked into prompts. A fenced example in the
+# file's own documentation is not a belief either. Before this was fixed
+# both were parsed as live beliefs.
+
+# belief_keys — the belief keys in $output, one per line, sorted.
+belief_keys() {
+  printf '%s\n' "$output" | jq -r 'select(.belief != null) | .belief' | sort
+}
+
+@test "a block wrapped in an HTML comment is not a belief, in any mode" {
+  {
+    valid_block live-key
+    printf '<!-- one line comment -->\n'
+    printf '<!-- ## Belief: hidden-opener-heading\nClaim: c.\nSource: x\nGrade: confirmed\nObserved: 2026-07-01 -->\n'
+    printf '<!--\n'
+    valid_block hidden-multi-line
+    printf -- '-->\n'
+    printf '   <!-- opens indented\n'
+    valid_block hidden-indented
+    printf 'the comment ends on this line --> and the rest of it is still comment\n'
+    valid_block after-comments
+    # The text after "-->" on the closing line is part of the comment too.
+    printf 'closes here --> ## Belief: hidden-tail\n'
+    printf 'Claim: c.\nSource: x\nGrade: confirmed\nObserved: 2026-07-01\n'
+  } > "$PROJECT_DIR/.squad/world/claims-auditor.md"
+  run_world
+  [ "$status" -eq 0 ]
+  [ "$(belief_keys)" = "$(printf 'after-comments\nlive-key')" ]
+  [[ "$output" != *"hidden-"* ]]
+  printf '%s\n' "$output" | tail -n 1 | jq -e '.beliefs == 2 and .live == 2 and .invalid == 0'
+  run_world --index
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"- live-key:"* ]]
+  [[ "$output" == *"- after-comments:"* ]]
+  [[ "$output" != *"hidden-"* ]]
+  [[ "$output" == *"Invalid: 0 "* ]]
+}
+
+@test "a commented-out block can neither duplicate a live key nor start a dispute" {
+  {
+    valid_block shared
+    printf '<!--\n'
+    valid_block shared
+    printf -- '-->\n'
+  } > "$PROJECT_DIR/.squad/world/claims-auditor.md"
+  {
+    printf '<!--\n'
+    valid_block shared
+    printf -- '-->\n'
+  } > "$PROJECT_DIR/.squad/world/claims-scout.md"
+  run_world
+  [ "$status" -eq 0 ]
+  [[ "$output" != *'"duplicate_live_key"'* ]]
+  [[ "$output" != *'"conflict"'* ]]
+  printf '%s\n' "$output" | tail -n 1 | jq -e '.files == 2 and .live == 1 and .invalid == 0 and .conflicts == 0'
+  run_world --index
+  [[ "$output" != *"## Disputed"* ]]
+}
+
+@test "a field line inside an HTML comment does not count toward its block" {
+  {
+    printf '## Belief: half-hidden\n\nClaim: c.\n<!--\nSource: x\n-->\nGrade: confirmed\nObserved: 2026-07-01\n'
+    valid_block ok-key
+  } > "$PROJECT_DIR/.squad/world/claims-auditor.md"
+  run_world
+  [ "$status" -eq 0 ]
+  printf '%s\n' "$output" | grep '"invalid":"half-hidden"' | jq -e '.reasons == ["missing_source"]'
+  [ "$(belief_keys)" = "ok-key" ]
+}
+
+@test "a ledger whose only block is commented out emits nothing, in either mode" {
+  {
+    printf '<!--\n'
+    valid_block disabled
+    printf -- '-->\n'
+  } > "$PROJECT_DIR/.squad/world/claims-auditor.md"
+  run_world
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+  run_world --index
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
