@@ -8,13 +8,14 @@ allowed-tools:
   - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-spawn/scripts/spawn.sh" *)'
   - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-env/scripts/provision.sh" .squad/*)'
   - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-world/scripts/world.sh" *)'
+  - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-ontology/scripts/ontology.sh" *)'
 ---
 
 # squad-spawn
 
 You orchestrate dispatch. The squad has been onboarded (`.squad/goal.md` exists), roles have been generated (`.squad/roster.json` is populated, `.claude/agents/<role>.md` files exist). Your job is to launch them in the right way for the squad's mode.
 
-**What still asks.** This skill pre-approves reading, dispatching agents, and three bundled scripts (for `provision.sh`, the dry pass only). Everything else shows a normal permission prompt, and that is intended: deleting stale hand-off manifests and engagement records (steps 7 and 8), the Agent Teams environment check, and any `provision.sh --install` run. Tell the human a prompt is coming before the first one, so it does not read as a fault.
+**What still asks.** This skill pre-approves reading, dispatching agents, and four bundled scripts (for `provision.sh`, the dry pass only; `world.sh` and `ontology.sh` only read). Everything else shows a normal permission prompt, and that is intended: deleting stale hand-off manifests and engagement records (steps 7 and 8), the Agent Teams environment check, and any `provision.sh --install` run. Tell the human a prompt is coming before the first one, so it does not read as a fault.
 
 ## Roster shape compatibility
 
@@ -64,6 +65,14 @@ from the projected references rather than inventing filename conventions.
 
    **If stdout is non-empty, live beliefs exist** — bake it into every role's prompt at the position in the template below. **If stdout is empty** (no `.squad/world/` at all, or every claims file's blocks are invalid/superseded/retired with nothing currently `live`), **omit the `# Shared world model` section entirely from every role's prompt this dispatch** — never an empty heading, never "no beliefs recorded yet" filler. This is the same absence contract every other `.squad/world/`-touching surface in this plugin honors.
 
+   **Then compute the squad vocabulary index once (hard rule #17)**, the same way:
+
+   ```bash
+   bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-ontology/scripts/ontology.sh" --index
+   ```
+
+   Capture stdout once and paste it verbatim into the `# Squad vocabulary` section of every role's prompt this dispatch. **Empty stdout** (no `.squad/ontology.md`, or no live valid term in it) **means no `# Squad vocabulary` section at all**, never an empty heading. Invalid term blocks never reach this output; the script drops them. Never instruct a role to read or write `.squad/ontology.md`: the human owns it, and the hook defers every role write to it.
+
 10. **Read the partner model once (hard rule #12).** Read `.squad/partner.md` if it exists. **Absence contract, same discipline as step 9:** file absent, or present but empty, means omit the `# Partner model` section entirely from every role's prompt this dispatch — never an empty heading. If present and non-empty, capture its full text once, before building any per-role prompt below — like the world index, it describes something squad-wide (the human commanding the whole project, not this role), so the same text goes into every role's prompt this dispatch. **Baked, never re-read:** do not instruct any role to read `.squad/partner.md` itself anywhere in the prompt you build — the file is gitignored by default (`squad-partner`'s create flow proposes that as its default) and will not exist inside a worktree (hard rule #7 isolation), so hard rule #4's prompt-baking is the only reliable channel, exactly as for the goal. Never instruct a role to write to it either: `squad-partner` is its only writer anywhere in this plugin (hard rule #12), and `hooks/permission-request.sh`'s `.squad/` reservation already defers every role's write to it structurally — confirmed by running the hook, not by reading it and assuming.
 11. **Dispatch triage (§3.4 — "who starts?").** For each role you are about to dispatch this invocation, read its `## Stop conditions` from `.squad/role-goal-<role.name>.md` (hard rule #14) and filter to the `needs:`-prefixed bullets only — `stop:` bullets are mid-run bounds the role self-polices, not something a preflight check can evaluate before the role has started. Probe each `needs:` bullet that's actually checkable from here: a file/path existing on disk, a declared tool being present in the role's `tools` list, or one cheap read-only MCP call if the bullet names one explicitly and a matching tool is available. A bullet phrased as a judgment call isn't checkable — skip it silently, it neither passes nor fails triage. **One class of non-checkable bullet is the exception and is never skipped silently: a `needs:` bullet that names an open question research came back `unanswered` on** (hard rule #13's research verb writes them in exactly that shape — see `squad-role`'s stop-condition derivation). Nothing on disk can settle an open question, so probing it is meaningless — but it is precisely a knowable-in-advance blocker, and swallowing it would leave the human's own unanswered question visible only inside a prompt the human never reads. Print one line per role:
    - `starts: machine — <role.name>` — every checkable `needs:` bullet passed (or none were checkable).
@@ -73,7 +82,7 @@ from the projected references rather than inventing filename conventions.
 
 ## Build the spawn prompt (per role)
 
-Every spawn — subagent, teammate, scheduled — follows the same canonical prompt order, regardless of mode: **goal → partner model → role-goal → onboarded skills → world index → hand-offs → file scope → Step 0 → stop-condition contract → task.** Partner model sits right after the goal, not buried after role-specific material, for the same reason session-start.sh appends it right after the goal too: standing constraints bind like the goal (hard rule #12), and a role should see the human's own brief before it sees its own slice of the work.
+Every spawn — subagent, teammate, scheduled — follows the same canonical prompt order, regardless of mode: **goal → partner model → role-goal → onboarded skills → vocabulary → world index → hand-offs → file scope → Step 0 → stop-condition contract → task.** Partner model sits right after the goal, not buried after role-specific material, for the same reason session-start.sh appends it right after the goal too: standing constraints bind like the goal (hard rule #12), and a role should see the human's own brief before it sees its own slice of the work.
 
 ```
 You are the <role.name> role on a Squad OS squad.
@@ -145,6 +154,16 @@ take it. Record the answer either way in your engagement record's `## Assumption
 or `[inferred]`/`[assumed]` with `if wrong → <what breaks>` if you took the step and
 found something better, or didn't check. Never spiral — one step, bounded, then
 proceed with whichever method you're using.
+
+# Squad vocabulary (hard rule #17) — only if `ontology.sh --index` produced output this dispatch (step 9)
+<the script's stdout, pasted VERBATIM>
+
+Binding on this run:
+- Use these words with these meanings, in your work and in your hand-offs.
+- Do not use the avoided words listed in brackets; write the term instead.
+- If a term you need is missing or a definition looks wrong, report it in
+  the `## Caveats` section of your hand-off manifest and in your final
+  report, instead of redefining it. The human owns the vocabulary and decides.
 
 # Shared world model — only if `world.sh --index` produced output this dispatch (step 9)
 <the script's stdout, pasted VERBATIM — do not reformat, summarize, or truncate
@@ -250,7 +269,7 @@ record is not optional even though you also returned a status.
 Read .squad/goal.md and .squad/role-goal-<role.name>.md at any time during your work. Stay inside your file scope. Hand off deliverables by writing to your scope. When a deliverable is ready for another role, publish a hand-off manifest at .squad/role-comm-<role.name>--<consumer>.md: frontmatter `from: <role.name>`, `to: <consumer>`, `created: <ISO-8601>`, `status: ready`; then `## What's ready` (one artifact path per bullet, with a one-line description), `## How to consume` (read order, entry point, format notes), and `## Caveats` (known gaps; leave it empty only if the consumer may rely on everything). Overwrite your own earlier manifest to the same consumer; if the consumer may already have read it, set `status: superseded` on it instead of deleting it.
 ```
 
-Include the workspace block only for roles that have an `environment`; omit it otherwise. Include the Step 0 block and the "Your stop conditions" block always — both are baked unconditionally, in every mode, with no opt-out. A role with an empty `## Stop conditions` section (shouldn't happen post-`squad-role`, but don't assume) still gets the contract block — it just has nothing to fire on. The "Onboarded skills" block is conditional too, but unlike the two below, its yes/no is decided per-role, not once for the whole dispatch — read straight from that role's own roster entry (`onboarded_skills`) when building its prompt, and never bake an empty heading. Resolve every `local_path` in it to an absolute path before baking it in: a worktree checkout won't have `.squad/skills/**` if it isn't tracked in git, so the relative form can silently point at nothing. The "Shared world model" block and the "Partner model" block are the two sections in this template that are decided *once, for the whole dispatch*, per steps 9 and 10 above respectively — every role in a given dispatch gets the same yes/no on each, since both reflect state that's squad-wide (or project-wide, for the partner model) rather than anything role-specific. Never bake an empty "Partner model" heading — absent or empty `.squad/partner.md` means the section is left out entirely, not printed with nothing under it.
+Include the workspace block only for roles that have an `environment`; omit it otherwise. Include the Step 0 block and the "Your stop conditions" block always — both are baked unconditionally, in every mode, with no opt-out. A role with an empty `## Stop conditions` section (shouldn't happen post-`squad-role`, but don't assume) still gets the contract block — it just has nothing to fire on. The "Onboarded skills" block is conditional too, but unlike the two below, its yes/no is decided per-role, not once for the whole dispatch — read straight from that role's own roster entry (`onboarded_skills`) when building its prompt, and never bake an empty heading. Resolve every `local_path` in it to an absolute path before baking it in: a worktree checkout won't have `.squad/skills/**` if it isn't tracked in git, so the relative form can silently point at nothing. The "Squad vocabulary" block, the "Shared world model" block and the "Partner model" block are the three sections in this template that are decided *once, for the whole dispatch*, per steps 9 and 10 above — every role in a given dispatch gets the same yes/no on each, since all three reflect state that's squad-wide (or project-wide, for the partner model and the vocabulary) rather than anything role-specific. Never bake an empty "Partner model" heading — absent or empty `.squad/partner.md` means the section is left out entirely, not printed with nothing under it.
 
 **Hard rule #4:** the full text of `.squad/goal.md` and the role's projected goal reference is the only reliable channel from parent to subagent. The SessionStart hook does not fire for subagents. Bake both texts in; don't rely on hook injection for the One-time path. `.squad/partner.md` rides the same channel for the same reason (hard rule #12): it is gitignored by default, so it is typically absent inside an `isolation: worktree` checkout even where SessionStart *does* fire — baking is the only path that works everywhere, every mode, every isolation setting.
 

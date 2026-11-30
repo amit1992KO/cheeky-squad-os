@@ -5,6 +5,24 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **The squad ontology (hard rule #17: one word, one meaning).** `.squad/ontology.md`
+  holds the squad's vocabulary: each term with one definition the human agreed, the
+  words to avoid for it, its relations, and competency questions that say which terms
+  the Definition of done needs. The new `squad-ontology` skill (the tenth) is its
+  editor; no role writes it. `skills/squad-ontology/scripts/ontology.sh` validates it,
+  projects the live terms into a capped `--index` that `squad-spawn` and the workflow
+  template (`args.ontologyIndex`) bake into every prompt, reports avoided words in
+  files with `--check`, and exports SKOS Turtle with `--skos`. Every value it reads is
+  treated as untrusted: blocks inside HTML comments and fenced code are not read,
+  control characters become spaces, invalid UTF-8 becomes U+FFFD, a field over 1000
+  bytes makes its block invalid (`too_long`), and each `--index` line stops at 300
+  characters. `squad-onboard` proposes starting terms at decomposition and
+  `squad-role` rewrites avoided words in new role files, both without a new question. Using the words is instructed, not enforced, and
+  exported snapshots do not carry the ontology yet. See
+  `docs/adr/0005-squad-ontology-as-markdown.md`.
+
 ### Changed (breaking)
 
 - **The product is now Squad OS.** The plugin and marketplace ID is `squad-os`, the
@@ -22,36 +40,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   `cheeky_squad_portability`), so if you installed the exporter from a checkout, run
   `python3 -m pip install -e .` again or `squad-export` will fail to import. Entries below this one keep the name they were written
   under. See `docs/adr/0003-rename-to-squad-os.md`.
-
-### Security
-
-- **A plugin receipt may claim only paths a plugin export produces.** Ownership checks
-  skipped `plugin` because its target is a dedicated directory, so a hand-edited plugin
-  receipt that listed, say, the owner's `notes.md` with its current hash put that file
-  in the uninstall and re-export delete plan. A plugin receipt, and generated plugin
-  output, may now claim only: the snapshot's own files under `.squad/` (the manifest,
-  roster, receipt, role map and `context/`, never a squad's live `goal.md` or role
-  files), `ACTIVATION.md`, `LICENSE`, `shared/`, and each provider's declared package
-  layout. One limit remains: the directories that hold the vendored runtime (`shared/`,
-  `runtime/`, and in a Claude package `commands/`, `hooks/`, `scripts/`, `skills/` and
-  `templates/`) are owned as whole directories, because the caller chooses which
-  runtime files to vendor. A receipt can still claim a file you add inside one of
-  them, so keep a plugin target a dedicated directory. Receipts written by real
-  Claude, Codex and dual-provider plugin exports are unaffected. Receipts likewise can
-  no longer claim `.claude/skills/` or `.codex/skills/`, which no export writes.
-
-- **Skills no longer pre-approve every shell command and every file write.** Five
-  skills declared `allowed-tools` with bare `Bash`, `Write` and `Edit`, which Claude
-  Code treats as "run without asking for the rest of this turn": any command, any
-  file, including the harness settings the permission hook refuses to approve. Each
-  skill now pre-approves only the bundled scripts it runs and, where it writes, files
-  under `.squad/`. `squad-spawn` pre-approves three scripts (its own, `squad-env`'s
-  and `squad-world`'s) and no writes. Anything else reaches you as a normal prompt:
-  deleting stale hand-off files before a dispatch, the partner model's `.gitignore`
-  line, and every `provision.sh --install` run. That last one is enforced in two
-  places: the skills pre-approve only invocations that begin with a `.squad/` path,
-  and `provision.sh` now refuses `--install` anywhere but first (exit 2), so a run
-  that executes a role's install commands can no longer match the pre-approval.
 
 ### Fixed
 
@@ -101,6 +89,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Changed
 
+- **The plugin stays quiet in projects that have no squad.** `SessionStart` printed a
+  "no goal yet" nudge in every project where the plugin was enabled. It now prints
+  nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
+  descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
+
+- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run
+  files (`role-plan-*`, `role-comm-*`, `workspaces/`). It never edits the project's root
+  `.gitignore`, and it leaves `partner.md` to the offer `squad-partner` makes when that
+  file is created.
+
+- **A sandbox no longer widens file ownership.** `squad-env` added
+  `<workspace>/**` to the role's `file_scope`; the permission hook already grants
+  in-sandbox writes from `environment.workspace`, so the extra entry is gone.
+
 - **Each provider is compiled by a registered adapter.** The exporter picked a compiler
   with "Claude, else Codex", so a third provider would have been compiled as Codex.
   Every provider now has an adapter satisfying `ProviderAdapter`
@@ -117,19 +119,35 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   adapters; `ProviderCompilers` remains as a compatibility constructor. See
   `docs/adr/0004-provider-adapter-registry.md`.
 
-- **The plugin stays quiet in projects that have no squad.** `SessionStart` printed a
-  "no goal yet" nudge in every project where the plugin was enabled. It now prints
-  nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
-  descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
+### Security
 
-- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run
-  files (`role-plan-*`, `role-comm-*`, `workspaces/`). It never edits the project's root
-  `.gitignore`, and it leaves `partner.md` to the offer `squad-partner` makes when that
-  file is created.
+- **A plugin receipt may claim only paths a plugin export produces.** Ownership checks
+  skipped `plugin` because its target is a dedicated directory, so a hand-edited plugin
+  receipt that listed, say, the owner's `notes.md` with its current hash put that file
+  in the uninstall and re-export delete plan. A plugin receipt, and generated plugin
+  output, may now claim only: the snapshot's own files under `.squad/` (the manifest,
+  roster, receipt, role map and `context/`, never a squad's live `goal.md` or role
+  files), `ACTIVATION.md`, `LICENSE`, `shared/`, and each provider's declared package
+  layout. One limit remains: the directories that hold the vendored runtime (`shared/`,
+  `runtime/`, and in a Claude package `commands/`, `hooks/`, `scripts/`, `skills/` and
+  `templates/`) are owned as whole directories, because the caller chooses which
+  runtime files to vendor. A receipt can still claim a file you add inside one of
+  them, so keep a plugin target a dedicated directory. Receipts written by real
+  Claude, Codex and dual-provider plugin exports are unaffected. Receipts likewise can
+  no longer claim `.claude/skills/` or `.codex/skills/`, which no export writes.
 
-- **A sandbox no longer widens file ownership.** `squad-env` added
-  `<workspace>/**` to the role's `file_scope`; the permission hook already grants
-  in-sandbox writes from `environment.workspace`, so the extra entry is gone.
+- **Skills no longer pre-approve every shell command and every file write.** Five
+  skills declared `allowed-tools` with bare `Bash`, `Write` and `Edit`, which Claude
+  Code treats as "run without asking for the rest of this turn": any command, any
+  file, including the harness settings the permission hook refuses to approve. Each
+  skill now pre-approves only the bundled scripts it runs and, where it writes, files
+  under `.squad/`. `squad-spawn` pre-approves three scripts (its own, `squad-env`'s
+  and `squad-world`'s) and no writes. Anything else reaches you as a normal prompt:
+  deleting stale hand-off files before a dispatch, the partner model's `.gitignore`
+  line, and every `provision.sh --install` run. That last one is enforced in two
+  places: the skills pre-approve only invocations that begin with a `.squad/` path,
+  and `provision.sh` now refuses `--install` anywhere but first (exit 2), so a run
+  that executes a role's install commands can no longer match the pre-approval.
 
 ## [1.2.1] - 2026-11-30
 

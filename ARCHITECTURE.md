@@ -98,9 +98,9 @@ complete labeled matrix.
 
 | Component | Ships in plugin | Generated per goal | Notes |
 | --- | --- | --- | --- |
-| Skills (9) | Yes | — | `squad-onboard`, `squad-goal`, `squad-role`, `squad-spawn`, `squad-roster`, `squad-env`, `squad-verify`, `squad-world`, `squad-partner` |
+| Skills (10) | Yes | — | `squad-onboard`, `squad-goal`, `squad-role`, `squad-spawn`, `squad-roster`, `squad-env`, `squad-verify`, `squad-world`, `squad-partner`, `squad-ontology` |
 | Hooks (3) | Yes | — | `SessionStart`, `UserPromptSubmit`, `PermissionRequest` |
-| Templates (10) | Yes | — | `goal.md`, `role-goal.md`, `role-definition.md`, `role-plan.md`, `roster.json`, `squad-dispatch.workflow.js`, `verification.md`, `role-comm.md`, `world-claims.md`, `partner.md` |
+| Templates (11) | Yes | — | `goal.md`, `role-goal.md`, `role-definition.md`, `role-plan.md`, `roster.json`, `squad-dispatch.workflow.js`, `verification.md`, `role-comm.md`, `world-claims.md`, `partner.md`, `ontology.md` |
 | Role files | **No — zero** | Yes, by `squad-role` | Written to `.claude/agents/<role-name>.md` in the user's project |
 | Squad goal | — | Yes, by `squad-onboard` | `.squad/goal.md` |
 | Role goals | — | Yes, by `squad-role` | `.squad/role-goal-<role-name>.md` per role |
@@ -140,6 +140,8 @@ These are the load-bearing invariants the rest of the document references by num
 15. **The human meets the same evidence bar.** A NEEDS-HUMAN row or open escalation converts to PASS only against a stated what-you-checked / what-you-found, recorded verbatim in `verification.md` with attribution and date, permanently marked distinct from machine-verified truth. The human is never blocked — they are put on the record. This is the rule the metaphor stance (README, "Why we say squad") means by *"you are not exempt from the discipline you imposed"* — the one hard rule in this list that binds the human rather than the squad; see "The thesis" above.
 
 16. **Five seats per squad.** A squad holds at most five active roles (`active: true`); deactivated roles don't count toward the cap. The cap is enforced at three points: decomposition (`squad-onboard`, when workstreams are proposed — a decomposition that needs a sixth seat is consolidated to ≤5, not exempted), registration preflight (`squad-role`, before Q1 and again on the "generate another role?" loop-back), and the roster write itself (`squad-roster`'s Add operation, last line of defense). A squad already over the cap when this rule shipped is grandfathered: it keeps running exactly as before, but no new role may be added until its active count drops back under 5.
+
+17. **One word, one meaning.** `.squad/ontology.md` gives each term the squad's work depends on exactly one live definition, agreed by the human; `squad-ontology` is its editor and roles never write it. Two parts are mechanical: `ontology.sh`'s parser rejects a term with a missing required field, a kind outside the closed set, a duplicate live key, a relation to a term that is not live, or an avoided word that collides with another term, and keeps every rejected block out of the index, the drift check and the SKOS export; and the `PermissionRequest` hook's `.squad/` reservation (hard rule #7) defers any role write to the file. Everything else is instructed: the spawn prompt tells a role to use the defined meanings, avoid the avoided words, and report a missing or wrong term in its hand-off Caveats instead of redefining it. Nothing blocks a role from writing an avoided word; `ontology.sh --check` reports it afterwards. See "The squad ontology" below.
 
 ## Evidence grades
 
@@ -226,7 +228,7 @@ Stated explicitly, because they are what keep this feature honest:
 
 ### Guided domain research — the research verb
 
-`squad-onboard` today went goal → decompose into workstreams → propose roles, and the middle step ran entirely on model priors: for an unfamiliar tool, a specific brand, a niche regulation, a bespoke codebase, or anything post-training-cutoff, the decomposition was a guess wearing a decomposition's costume, and nothing downstream caught it — `squad-verify` checks the goal's Definition of done, never whether the *workstreams* were the right ones. **Research is a verb on `squad-world`, not a skill of its own.** The criterion is *the same one `CONTRIBUTING.md` states*: a new skill only when the human authors the artifact. A finding's content originates in the **world** — a URL, a tool read, a file — and the human *gates* it; gating is not authorship. Keeping it on `squad-world` also means one writer for `.squad/world/`, and re-running research for free via that skill's existing trigger. Research added **zero** skills. (`squad-partner` later took the count from eight to nine on the other side of that same criterion — the human dictates every sentence of `.squad/partner.md`, which is authorship, not gating. The criterion did not bend for either; it decided both.)
+`squad-onboard` today went goal → decompose into workstreams → propose roles, and the middle step ran entirely on model priors: for an unfamiliar tool, a specific brand, a niche regulation, a bespoke codebase, or anything post-training-cutoff, the decomposition was a guess wearing a decomposition's costume, and nothing downstream caught it — `squad-verify` checks the goal's Definition of done, never whether the *workstreams* were the right ones. **Research is a verb on `squad-world`, not a skill of its own.** The criterion is *the same one `CONTRIBUTING.md` states*: a new skill only when the human authors the artifact. A finding's content originates in the **world** — a URL, a tool read, a file — and the human *gates* it; gating is not authorship. Keeping it on `squad-world` also means one writer for `.squad/world/`, and re-running research for free via that skill's existing trigger. Research added **zero** skills. (`squad-partner` later took the count from eight to nine on the other side of that same criterion — the human dictates every sentence of `.squad/partner.md`, which is authorship, not gating — and `squad-ontology` took it to ten the same way: the human agrees every definition in `.squad/ontology.md`. The criterion did not bend for any of them; it decided all three.)
 
 **Two gates, both the human's.** Research never runs, and a finding never reaches composition, without an explicit human decision at each of two points:
 
@@ -348,6 +350,42 @@ The paper apparatus, stated once here as a reference table — not repeated as r
 | 3 — "We understand the world" | #13 | the belief ledger (`.squad/world/claims-*.md`) |
 | §3.4 — the infrastructure layer | #14 / #15 | stop conditions + `.squad/verification.md` |
 | — (operational bound, not a Collins et al. desideratum) | #16 | active-role count check (`squad-onboard`, `squad-role` preflight, `squad-roster` Add) |
+| — (shared language, not a Collins et al. desideratum) | #17 | `.squad/ontology.md` |
+
+## The squad ontology
+
+Hard rule #17. Two roles that both write "new customer" can mean a first order on the account and a first order in the window, and both reports read as consistent until the numbers disagree. `.squad/ontology.md` is where the human writes down what the squad's words mean, once.
+
+### The artifact
+
+One `## Term: <key>` block per term (`Label`, `Kind`, `Definition` and `Source` required; `Avoid`, `Relates`, `Status` optional) and one `## Question: <key>` block per competency question (`Asks`, `Needs`). The annotated format, the seven kinds and every reason code live in `templates/ontology.md`, the one source for them. `Kind` is a closed set (actor, artifact, event, metric, state, system, thing) because an open one grows its own synonyms, which is the drift the file exists to stop. The file is committed with the project, belongs to the project rather than one squad (`squad-goal` never parks it), and has one editor: `squad-ontology`, on the human's confirmation.
+
+### Why it is not the world model
+
+The belief ledger (hard rule #13) and the ontology are separate files on purpose. A belief is a claim about the world: it needs a source and a grade, and two owners can dispute it. A definition is a decision about words: it needs the human's agreement, and nothing about the world can make it wrong, only unhelpful. Merging them would either demand evidence for a definition (there is none to give) or let a role "define" a term by asserting a belief about it (which is exactly a role redefining a word). Roles write beliefs; only the human writes meanings.
+
+### Where it enters the lifecycle
+
+No new beat anywhere. `squad-onboard` proposes 3 to 8 starting terms and 1 to 3 competency questions in the same message as the workstream decomposition, confirmed by the question that message already asks; skipping writes nothing. `squad-role` runs `ontology.sh --check` over a newly composed role goal and agent file, rewrites avoided words to the canonical label before the human sees the role, and proposes a term in its existing Confirm block when the role depends on an undefined noun. `squad-spawn` (and the workflow template, through `args.ontologyIndex`) computes `ontology.sh --index` once per dispatch and bakes it under `# Squad vocabulary`, before the world model, with three rules: use these meanings, do not use the avoided words, report a missing or wrong term in the hand-off Caveats instead of redefining it. An absent file, or one with no live valid term, leaves every prompt byte-identical.
+
+### What it enforces, and what it merely asks
+
+| Surface | Mechanism |
+| --- | --- |
+| Required fields, closed kinds, duplicate live keys, dangling relations, avoided-word collisions | Mechanical: `ontology.sh` marks the block invalid and keeps it out of `--index`, `--check` and `--skos` |
+| No role writes `.squad/ontology.md` | Mechanical for automatic approval: the hook's `.squad/` reservation defers the write to the human. Instructed only on the Workflow path, where `acceptEdits` makes the hook inert |
+| Roles use the defined meanings and avoid the avoided words | Instructed only, by the baked prompt |
+| Drift in written files | Reported after the fact by `--check`; never blocked, never auto-fixed |
+| Competency-question coverage | Mechanical, and only coverage: every needed term is defined and live. Not evidence the question can be answered, or answered correctly |
+
+### Limits
+
+- **No meaning check.** The parser checks that a definition is present, never that it is right, clear, or consistent in meaning with another definition.
+- **Exact words only.** `--check` matches avoided words and phrases case-insensitively as whole words (ASCII case folding only). A plural, a paraphrase, or a phrase split across two lines is not seen.
+- **Nothing blocks.** A role can still write an avoided word, and only a later `--check` would say so.
+- **SKOS is lossy and one-way.** `--skos` drops kind, source, relation names, retired terms and questions, and nothing reads Turtle back. ADR 0005 records why Markdown stays the source of truth.
+- **Snapshots do not carry it yet.** The exporter copies the goal and role goals into Claude Code and Codex snapshots, not `.squad/ontology.md`, and bakes no vocabulary section. Tracked in `docs/ROADMAP.md`.
+- **Thin evidence.** The practices this borrows (a controlled vocabulary, avoided synonyms, competency questions, a human owner, a prompt projection) have small 2026 preprints and practitioner guidance behind them for multi-agent LLM work, not controlled studies. They are cheap to try and easy to remove; treat any gain as unmeasured.
 
 ## Skill onboarding
 
@@ -446,7 +484,7 @@ contract their evidence-grading vocabulary and their home in the engagement reco
 gives it the spawn-injection channel. The execution-gap declaration and the squad-card
 narration (see `squad-onboard`'s "Narration — the squad card") are both optional,
 human-visible surfacing — the same shape #12's ask-first surfacing already takes, not
-a new obligation on the squad. Adding a #17 for any of this would say the invariant
+a new obligation on the squad. Adding a hard rule for any of this would say the invariant
 list grows with every new verb, which this repo has already refused twice and should
 refuse a third time.
 
@@ -463,7 +501,7 @@ research verb already established (see "Guided domain research" above): an optio
 human-approved verb is an application of rules already on the books, not a new
 invariant. #12 gives skill onboarding its two auto-approve channels, #4 gives it the
 spawn-injection channel; the squad card is pure narration over state every one of these
-artifacts already tracks. Adding a #17 for "an optional skill an approved role may pick
+artifacts already tracks. Adding a hard rule for "an optional skill an approved role may pick
 up" would say the invariant list grows with every new verb, which this repo has already
 refused once and should refuse again.
 
@@ -479,7 +517,7 @@ Mode is inferred from goal language by `squad-onboard`. User can override. Agent
 
 Mode controls **cadence and persistence**. Agent count is set by the goal decomposition (how many parallel workstreams) and the domain expertise required (how many specializations).
 
-## The nine skills
+## The ten skills
 
 Every skill ships as `skills/<name>/SKILL.md` with YAML frontmatter conforming to the agentskills.io open spec. Claude-Code-specific behaviors live in companion scripts (e.g. `skills/squad-spawn/scripts/spawn.sh`, `skills/squad-env/scripts/provision.sh`, `skills/squad-verify/scripts/verify.sh`) or are gracefully degraded.
 
@@ -762,9 +800,23 @@ Write .squad/verification.md (from templates/verification.md — frontmatter:
 - **update** — diffs the proposed change against the section it lands in, gets an explicit confirm, writes, bumps `updated`, leaves `created` untouched.
 - **delete** — requires the human to type the literal phrase `yes, delete`; any other reply, including a plain "yes", restates the requirement and waits again.
 
-This is the second and last place in the plugin where the human is the artifact's own author, not a delegate acting for them (`squad-world`'s `claims-user.md` is the first) — the same skill-count criterion `CONTRIBUTING.md` states once.
+This is the second place in the plugin where the human is the artifact's own author, not a delegate acting for them (`squad-world`'s `claims-user.md` is the first, `squad-ontology`'s `.squad/ontology.md` the third) — the same skill-count criterion `CONTRIBUTING.md` states once.
 
 **Writes:** `.squad/partner.md` only. Never re-read into a running role's context — `squad-spawn` bakes its full body into every spawn prompt at dispatch time (hard rule #4), because the gitignored-by-default file is typically absent inside a worktree. Never parked or switched with a squad. Carries no CI lint — a lint enforcing the shape of a file no machine parses would guard nothing, unlike the roster lint, which guards a hook.
+
+### 10. `squad-ontology`
+
+**Trigger:** "define first-time order", "what do we mean by X", "add a term", "that definition is wrong", "retire this term", "add a competency question", "show the vocabulary", "check these files for drift", "export the ontology as SKOS"; reached from `squad-onboard`'s decomposition step and `squad-role`'s Confirm block, both only on the human's confirmation.
+
+**Contract:** Six verbs over one artifact (`.squad/ontology.md`, hard rule #17 — see "The squad ontology" above):
+- **add / revise** — drafts a term block from the human's words, checks it against the live terms, shows the exact block or diff, writes on an explicit yes, and runs `ontology.sh` until the key prints as a `term`. A changed meaning is a retire plus a new key, never an in-place redefinition.
+- **add a question** — appends a competency question and reports its coverage.
+- **inspect** — prints `--index` exactly as the next dispatch will bake it, then invalid blocks, retired terms and uncovered questions.
+- **check** — runs `--check` over files the human names and reports every drift line; edits a file only on the human's go.
+- **retire** — sets `Status: retired` after listing the terms and questions that depend on it; never deletes.
+- **export** — prints `--skos`, or writes it where the human says, and states what SKOS drops.
+
+**Writes:** `.squad/ontology.md` only, and only after the human confirms the exact text. Its parser, `skills/squad-ontology/scripts/ontology.sh`, is read-only in every mode.
 
 ## The role-definition template (no shipped roles — why)
 
@@ -907,6 +959,7 @@ All squad state lives under `.squad/` in the user's project. Generated role defi
 ├── .squad/
 │   ├── goal.md                          # squad-onboard writes; squad-goal owns
 │   ├── partner.md                       # squad-partner writes; the human's own brief, told not inferred (rule #12) — one per project, survives park/switch, gitignored by default
+│   ├── ontology.md                      # squad-ontology writes on the human's confirmation; one word, one meaning (rule #17) — one per project, survives park/switch, committed
 │   ├── role-goal-<role-name>.md         # squad-role writes one per role
 │   ├── role-plan-<role-name>.md         # the role itself writes it before its first act (rule #11)
 │   ├── world/                           # the belief ledger (rule #13)
@@ -940,6 +993,7 @@ Schemas for `goal.md` and `roster.json` are above. `role-goal-<role-name>.md` mi
 | --- | --- | --- |
 | `.squad/goal.md` | **Commit** | The north-star outcome — the most important artifact in the repo. |
 | `.squad/partner.md` | **Gitignore by default** | Models a living person, and §5.3 flags such models as dual-use. Privacy here is a **default offer, not a mechanism**: the `squad-partner` create flow proposes this line as one half of a single write set, alongside the file itself; a user who wants the file committed removes the line deliberately. Never parked (`squad-goal`'s park/switch) — it describes the human, not the squad. |
+| `.squad/ontology.md` | **Commit** | The squad vocabulary (hard rule #17): what the project's words mean, agreed by the human. Not in the managed `.squad/.gitignore`. Never parked — like `partner.md`, it belongs to the project, not one squad. |
 | `.squad/roster.json` | **Commit** | Source of truth for who's on the squad; needs to travel with the project. |
 | `.squad/roster.md` | **Commit** | Auto-generated human view; committed for diff readability. |
 | `.squad/role-goal-*.md` | **Commit** | Per-role goals — derived from squad goal but stable artifacts. |
@@ -1122,6 +1176,8 @@ Every "what's enforced, and what's merely asked" surface this plugin has, assemb
 | #13 | The four required belief fields | `world.sh`'s parser: a block missing `Claim`, `Source`, `Grade`, or `Observed` is invalid, counted, and excluded from every projected index — it never reaches a prompt. | Whether `Source:` is true, `Grade:` is honest, or `Claim:` is actually falsifiable. **Belief grades are self-reported**; the parser reads text, it has no way to check the world. |
 | #13 | Conflict detection (`disputed`) | Derived, mechanically, from two `live` blocks sharing the identical key across different owners' files — never a field a role can set or clear to fake or hide a dispute. | **Only identically-keyed beliefs are ever compared.** Two roles contradicting each other in different words, under different keys, go unnoticed — the ledger catches key collisions, not disagreement. |
 | #13 (research) | The composition loop | Nothing. **There is no artifact of the priors-only decomposition to diff against**, so no script, hook, or test can confirm a rewrite rule fired, that a citation belongs to the workstream it's stapled to, or that the printed delta line is true. | Whether the decomposition was actually *rewritten* by research rather than generated from priors and decorated with belief keys afterward — the feature's entire justification, carried by `squad-onboard`'s skill body alone. |
+| #17 | Vocabulary validation | `ontology.sh`'s parser: a term missing a required field, with a kind or status outside its closed set, sharing a live key, relating to a term that is not live, or avoiding a word that is another term's key, label or avoided word is invalid and reaches no prompt, drift check or export. The hook defers any role write to `.squad/ontology.md`. | Whether a definition is right. The parser checks presence and form, never meaning. On the Workflow path (`acceptEdits`) the no-write rule is carried by the prompt alone. |
+| #17 | Vocabulary use | Nothing at write time. `ontology.sh --check` reports avoided words in the files it is pointed at, after the fact. | That roles use the defined meanings and avoid the avoided words — the baked prompt asks; nothing blocks. A paraphrase or plural of an avoided word is never detected. |
 | #13 (research) | The R2 contradiction stop | Nothing. `world.sh` has no R2 check of any kind — **the stop is an instruction, not a mechanism**: it lives entirely in `squad-world`'s skill body, applied in the main session before Gate 2. | Whether the check actually ran, and whether it caught every genuine contradiction. |
 
 ## What v1.0 deliberately does not do
@@ -1132,6 +1188,7 @@ Every "what's enforced, and what's merely asked" surface this plugin has, assemb
 - **No TTL on beliefs.** A belief observed a year ago is still `live` until something contests or retires it; nothing ages it out on a timer.
 - **No expertise-adaptation.** Cut deliberately, not merely unbuilt — see "The honesty table" and "The partner model" above.
 - **No explicit-ask emission from the hook.** `PermissionRequest` never reads `.squad/partner.md`'s "Decide vs. ask" list; surfacing an ask-first item is entirely the role's own self-report in its baked prompt, never a hook decision.
+- **No vocabulary in exported snapshots.** Claude Code and Codex snapshots do not carry `.squad/ontology.md` or bake its index yet — see `docs/ROADMAP.md`.
 - **No cross-squad belief merge.** A parked squad's ledger travels with it under `.squad/squads/<slug>/world/`; nothing merges two squads' beliefs into one on switch or restore.
 - **Squad-of-squads still unmodelled.** Subagents can't spawn subagents (per docs); v1.0 does not model nested squads.
 - **No cross-session role memory.** `memory:` is a documented subagent frontmatter field — a persistent per-agent directory, scoped `user`/`project`/`local` — available to any generated role, but `squad-role` still does not set it. Future flag.

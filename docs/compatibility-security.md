@@ -27,12 +27,19 @@ their runtimes have identical control surfaces.
 | File-scope auto-approval gate | Supported only by the active Claude lifecycle runtime; out-of-scope requests and agent-control files (harness, git, and CI configuration) defer to the human | Supported only when Claude is runtime owner; out-of-scope requests and agent-control files defer to the human | Unsupported | Unsupported |
 | Shared lifecycle hooks | Runtime-owner only | Runtime-owner only | Unsupported as an equivalent file-scope auto-approval gate | Unsupported as an equivalent file-scope auto-approval gate |
 | Standalone vendored package | Supported | Supported | Supported through plugin skills/prompts | Supported |
+| Squad vocabulary (hard rule #17) | Unsupported: snapshots carry no `.squad/ontology.md` and bake no vocabulary section | Unsupported, same | Unsupported, same | Unsupported, same |
 | Receipt-based removal | Mechanically enforced by exporter; every receipt is untrusted input and may claim only paths an export of its squad to that destination can produce | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
 
 The important negative claim is explicit: Codex v1 has no registered file-scope
 auto-approval hook. `file_ownership` coordinates roles and is included in developer instructions, but
 it is not a mechanical boundary. Mutating Codex roles run sequentially to avoid races;
 that policy is prompt-baked and tested, not represented as a nonexistent scope hook.
+
+The squad vocabulary exists only in the source Claude lifecycle plugin today. There,
+`ontology.sh` mechanically validates terms and keeps invalid ones out of the baked
+index, the `PermissionRequest` hook mechanically limits automatic approval of a role's
+write to `.squad/ontology.md` (it defers to the human), and using the defined words is
+**instructional**: no runtime blocks a role from writing an avoided word.
 
 ## Destination boundary matrix
 

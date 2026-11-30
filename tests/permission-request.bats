@@ -350,6 +350,32 @@ run_hook() {
   [ -z "$output" ]
 }
 
+@test "reservation: no role can write the squad ontology (hard rule #17)" {
+  # .squad/ontology.md is the human's file. It is not on the explicit
+  # reserved list; it defers because nothing under .squad/ is granted
+  # except a role's own derived files and its own sandbox.
+  for f in ".squad/ontology.md" "./.squad/ontology.md" "$PROJECT_DIR/.squad/ontology.md"; do
+    for tool in Write Edit; do
+      run_hook "{\"agent_type\":\"broadscope\",\"tool_name\":\"$tool\",\"tool_input\":{\"file_path\":\"$f\"}}"
+      [ "$status" -eq 0 ]
+      [ -z "$output" ]
+    done
+  done
+  run_hook '{"agent_type":"greedy","tool_name":"Write","tool_input":{"file_path":".squad/ontology.md"}}'
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "reservation (Bash): no role can cp, mv or tee over the squad ontology" {
+  for c in "cp .squad/scratch.md .squad/ontology.md" \
+           "mv .squad/workspaces/greedy/x.md .squad/ontology.md" \
+           "tee .squad/ontology.md"; do
+    run_hook "{\"agent_type\":\"greedy\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"$c\"}}"
+    [ "$status" -eq 0 ]
+    [ -z "$output" ]
+  done
+}
+
 @test "reservation: does not disturb ordinary work product (broad scope still works)" {
   run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"src/app.ts"}}'
   [ "$status" -eq 0 ]
