@@ -3,6 +3,43 @@
 All notable changes to cheeky-squad-os are documented here.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follow [SemVer](https://semver.org/).
 
+## [Unreleased]
+
+### Security
+
+- **A receipt can no longer claim files outside the squad's namespace.** A receipt is
+  read back from the export target, so it is untrusted input. Before this, a hand-edited
+  `project` or `user` receipt that listed any existing file with its current hash (a
+  `.zshrc` under home, source code in a repository) put that file in the uninstall and
+  re-export delete plan. `plan_export`, `plan_uninstall_export`, and
+  `validate_installed_export` now reject any receipt path that is not namespaced for the
+  squad, with the same check generated output already passed for `user`; `project`
+  output is now held to it as well. `plugin` receipts are unchanged: that target is a
+  dedicated directory.
+- **The permission hook never auto-approves agent-control files.** A role scoped `**`
+  was auto-approved to write `.claude/settings.json`, another role's
+  `.claude/agents/*.md`, `.git/hooks/*`, `.mcp.json`, `CLAUDE.md`, and CI workflows:
+  only `.squad/` was reserved. `hooks/permission-request.sh` now defers on `.git/`,
+  `.claude/`, `.codex/`, `.agents/`, `.mcp.json`, `.github/workflows/`, and
+  `CLAUDE.md` / `AGENTS.md` at any depth, on both the Edit/Write and the
+  scaffolding-Bash surfaces. Deferring prompts the human; nothing is denied.
+- **The `.squad/` reservation no longer depends on letter case.** On a
+  case-insensitive disk (the macOS default) `.Squad/verification.md` is the reserved
+  file, but the hook matched the exact spelling only, so a broad-scope role was
+  auto-approved to overwrite it. Any other casing of `.squad` now defers.
+
+### Fixed
+
+- **Re-export no longer orphans a modified file.** When a receipt-owned file had been
+  edited and was no longer generated (its role was deactivated, for example), the plan
+  succeeded, left the file on disk, and dropped it from the new receipt, so no later
+  uninstall could find it. The plan now stops with "receipt-owned file was modified and
+  cannot be deleted", as `docs/portability.md` already promised.
+- **`spawn.sh` no longer resets an existing role branch.** `git worktree add -B` moved
+  `squad-<role>` to HEAD even when the branch held commits HEAD did not have, discarding
+  a teammate's work. Such a branch is now attached as it stands and reported with
+  `"branch_state": "kept"`; a branch with nothing unmerged still starts from HEAD.
+
 ## [1.2.0] - 2026-08-15
 
 The apprenticeship release. A squad no longer has to build every role's competence
