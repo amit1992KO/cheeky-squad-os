@@ -594,6 +594,22 @@ JSON
   [ -z "$output" ]
 }
 
+@test "portable v2: a Claude-owned manifest that also selects Hermes and OpenClaw still maps" {
+  cat > "$PROJECT_DIR/.squad/manifest.json" <<'JSON'
+{"schema_version":2,"squad":{"id":"acme.portability-demo","name":"Portability demo"},"execution_mode":"one-time","destination":"project","providers":["claude","codex","hermes","openclaw"],"runtime_owner":"claude","export_version":"1.1.0"}
+JSON
+  cat > "$PROJECT_DIR/.squad/roster.json" <<'JSON'
+{"schema_version":2,"squad_goal_ref":".squad/goal.md","execution_mode":"one-time","roles":[{"id":"report-writer","purpose":"Write report","description":"Write report","file_ownership":{"include":["reports/final/**"],"exclude":[]},"capabilities":["filesystem.write"],"reasoning":{"profile":"balanced","effort":"inherit"},"active":true}]}
+JSON
+  cat > "$PROJECT_DIR/.squad/provider-role-map.json" <<'JSON'
+{"schema_version":1,"roles":{"acme-dportability-hdemo--report-writer":"report-writer"}}
+JSON
+  publish_record report-writer
+  run_hook '{"agent_type":"acme-dportability-hdemo--report-writer","tool_name":"Write","tool_input":{"file_path":"reports/final/report.md"}}'
+  [ "$status" -eq 0 ]
+  printf '%s' "$output" | jq -e '.hookSpecificOutput.decision.behavior == "allow"'
+}
+
 @test "portable v2: a live canonical agent works before any export manifest exists" {
   cat > "$PROJECT_DIR/.squad/roster.json" <<'JSON'
 {"schema_version":2,"squad_goal_ref":".squad/goal.md","execution_mode":"one-time","roles":[{"id":"report-writer","purpose":"Write report","description":"Write report","file_ownership":{"include":["reports/**"],"exclude":[]},"capabilities":["filesystem.write"],"reasoning":{"profile":"balanced","effort":"inherit"},"active":true}]}

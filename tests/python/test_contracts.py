@@ -186,6 +186,66 @@ def test_runtime_owner_must_be_selected() -> None:
     assert errors
 
 
+def _manifest_schema_errors(raw: object) -> list[object]:
+    schema = load_json(SCHEMAS / "manifest.schema.json")
+    return list(validator_for(schema)(schema, registry=schema_registry()).iter_errors(raw))
+
+
+@pytest.mark.parametrize("provider", ["hermes", "openclaw"])
+def test_a_provider_without_lifecycle_hooks_can_never_own_the_runtime(provider: str) -> None:
+    raw = load_json(FIXTURES / "manifest-v2.json")
+    assert isinstance(raw, dict)
+    raw["providers"] = ["claude", provider]
+    raw["runtime_owner"] = provider
+
+    with pytest.raises(ContractError, match=rf"runtime_owner cannot be {provider}.*no Squad OS"):
+        SquadManifest.from_dict(raw)
+    assert _manifest_schema_errors(raw)
+
+
+@pytest.mark.parametrize(
+    "providers", [["hermes"], ["openclaw"], ["hermes", "openclaw"]], ids=["h", "o", "h-o"]
+)
+def test_an_export_with_no_hook_capable_provider_names_no_runtime_owner(
+    providers: list[str],
+) -> None:
+    raw = load_json(FIXTURES / "manifest-v2.json")
+    assert isinstance(raw, dict)
+    raw["providers"] = providers
+    raw["runtime_owner"] = "none"
+
+    manifest = SquadManifest.from_dict(raw)
+
+    assert manifest.runtime_owner.value == "none"
+    assert manifest.to_dict()["runtime_owner"] == "none"
+    assert _manifest_schema_errors(raw) == []
+
+
+@pytest.mark.parametrize("owner_capable", ["claude", "codex"])
+def test_none_is_rejected_when_a_selected_provider_can_own_the_runtime(
+    owner_capable: str,
+) -> None:
+    raw = load_json(FIXTURES / "manifest-v2.json")
+    assert isinstance(raw, dict)
+    raw["providers"] = [owner_capable, "hermes"]
+    raw["runtime_owner"] = "none"
+
+    with pytest.raises(ContractError, match="runtime_owner none"):
+        SquadManifest.from_dict(raw)
+    assert _manifest_schema_errors(raw)
+
+
+def test_all_four_providers_round_trip_with_one_runtime_owner() -> None:
+    raw = load_json(FIXTURES / "manifest-v2.json")
+    assert isinstance(raw, dict)
+    raw["providers"] = ["openclaw", "codex", "hermes", "claude"]
+
+    manifest = SquadManifest.from_dict(raw)
+
+    assert manifest.to_dict()["providers"] == ["claude", "codex", "hermes", "openclaw"]
+    assert _manifest_schema_errors(raw) == []
+
+
 @pytest.mark.parametrize("squad_id", ["foo..bar", "-leading", "trailing-"])
 def test_manifest_schema_and_runtime_reject_the_same_invalid_squad_ids(
     squad_id: str,
