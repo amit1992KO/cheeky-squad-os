@@ -26,8 +26,9 @@ The export path is a compiler followed by a guarded filesystem transaction:
 ```mermaid
 flowchart LR
   INPUT["manifest v2 + roster v2<br/>or legacy roster"] --> CONTRACT["neutral contracts<br/>pure migration"]
-  CONTRACT --> CLAUDE["Claude adapter"]
-  CONTRACT --> CODEX["Codex adapter"]
+  CONTRACT --> REGISTRY["adapter registry"]
+  REGISTRY --> CLAUDE["Claude adapter"]
+  REGISTRY --> CODEX["Codex adapter"]
   CLAUDE --> PLAN["content-addressed plan"]
   CODEX --> PLAN
   PLAN --> APPLY["confirmed atomic apply"]
@@ -41,8 +42,15 @@ flowchart LR
 | Layer | Owns | Must not own |
 | --- | --- | --- |
 | Neutral contracts | squad identity, cadence, destination, role purpose/description, ownership, capabilities, reasoning, environment shape | Claude Markdown, Codex TOML, filesystem targets |
-| Provider adapters | native role IDs, provider fields, model/tool/sandbox mapping, standalone package layout | destination selection, confirmation, writes |
-| Export engine | path boundaries, complete plans, target state, receipts, rollback, validation, uninstall | role authoring or provider syntax |
+| Provider adapters | native role IDs, provider fields, model/tool/sandbox mapping, where their output sits under a target (`.claude/agents/`, `.codex/agents/`, `.agents/skills/`, plugin package layout), the paths they may own, provider artifact validation, activation notes | destination or target-root selection, confirmation, writes |
+| Adapter registry | which adapter compiles each provider; fails closed on a provider with no adapter or a destination its adapter does not support | provider syntax, target state |
+| Export engine | path boundaries, complete plans, target state, receipts and the ownership rule derived from adapter layouts, rollback, validation, uninstall | role authoring, provider syntax, or branching on a provider's identity |
+
+Every adapter satisfies one `ProviderAdapter` Protocol (`adapters/base.py`) and has one
+entry in `adapters/registry.py`, so a new provider is one adapter module plus one
+registry entry and no engine edit. A receipt may claim a path only when the engine's
+own layout or a registered adapter's declared layout owns it, for every destination.
+See [ADR 0004](docs/adr/0004-provider-adapter-registry.md).
 
 This division promotes the central audit conclusion into an invariant: one shared
 contract, provider-owned syntax. A portability bug should not be fixed by leaking a

@@ -58,8 +58,8 @@ flowchart LR
 
 The neutral role carries purpose, discovery description, ownership, capabilities,
 reasoning, environment shape, and optional overrides. Adapters own every provider-native
-field. The export engine owns every destination, path, confirmation, receipt, and
-rollback decision.
+field and declare where their output sits under a target. The export engine owns every
+destination, target boundary, confirmation, receipt, and rollback decision.
 
 ### State and ownership rules
 

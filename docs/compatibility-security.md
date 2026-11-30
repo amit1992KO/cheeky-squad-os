@@ -27,7 +27,7 @@ their runtimes have identical control surfaces.
 | File-scope auto-approval gate | Supported only by the active Claude lifecycle runtime; out-of-scope requests and agent-control files (harness, git, and CI configuration) defer to the human | Supported only when Claude is runtime owner; out-of-scope requests and agent-control files defer to the human | Unsupported | Unsupported |
 | Shared lifecycle hooks | Runtime-owner only | Runtime-owner only | Unsupported as an equivalent file-scope auto-approval gate | Unsupported as an equivalent file-scope auto-approval gate |
 | Standalone vendored package | Supported | Supported | Supported through plugin skills/prompts | Supported |
-| Receipt-based removal | Mechanically enforced by exporter; a project or user receipt is untrusted input and may claim only paths namespaced for its squad | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
+| Receipt-based removal | Mechanically enforced by exporter; every receipt is untrusted input and may claim only paths an export of its squad to that destination can produce | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
 
 The important negative claim is explicit: Codex v1 has no registered file-scope
 auto-approval hook. `file_ownership` coordinates roles and is included in developer instructions, but
