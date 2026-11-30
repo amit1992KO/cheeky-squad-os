@@ -4,8 +4,21 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from dataclasses import dataclass
 from pathlib import PurePosixPath
 
+from squad_portability.adapters.base import (
+    AgentCompiler,
+    PluginCompiler,
+    active_roles,
+    agent_prefix,
+    canonical_roster,
+    json_string,
+    mount_into,
+    require_compiler,
+    runtime_path,
+    validate_package_manifest,
+)
 from squad_portability.contracts import (
     Capability,
     ClaudeOverride,
@@ -18,9 +31,14 @@ from squad_portability.contracts import (
     RuntimeOwner,
     SquadManifest,
 )
-from squad_portability.errors import ContractError
+from squad_portability.errors import ContractError, ExportError
 from squad_portability.json_io import JsonValue, pretty_json
-from squad_portability.migration import load_roster
+from squad_portability.layout import (
+    ArtifactLayout,
+    OwnedRoot,
+    provider_role_map,
+    snapshot_prefix,
+)
 from squad_portability.namespace import provider_namespace, provider_role_id
 
 _CAPABILITY_TO_TOOL = {
@@ -47,30 +65,14 @@ _REQUIRED_HOOKS = (
     "hooks/user-prompt-submit.sh",
 )
 _RUNTIME_PREFIXES = ("commands/", "hooks/", "scripts/", "skills/", "templates/")
+_PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
+_PLUGIN_ROLE_MAP = ".squad/provider-role-map.json"
+_PLUGIN_README = "README.md"
 
 
 def _require_claude(manifest: SquadManifest) -> None:
     if Provider.CLAUDE not in manifest.providers:
         raise ContractError("Claude compilation requires claude in manifest.providers")
-
-
-def _canonical_roster(manifest: SquadManifest, roster: Roster | object) -> Roster:
-    canonical = roster if isinstance(roster, Roster) else load_roster(roster)
-    if canonical.execution_mode is not manifest.execution_mode:
-        raise ContractError("manifest and roster execution_mode must match")
-    return canonical
-
-
-def _safe_artifact_path(path: str) -> str:
-    if not path or "\\" in path:
-        raise ContractError("runtime artifact paths must be POSIX relative paths")
-    candidate = PurePosixPath(path)
-    if candidate.is_absolute() or candidate == PurePosixPath(".") or ".." in candidate.parts:
-        raise ContractError("runtime artifact paths must stay inside the plugin")
-    normalized = candidate.as_posix()
-    if normalized != path:
-        raise ContractError("runtime artifact paths must be normalized")
-    return normalized
 
 
 def _claude_override(role: Role) -> ClaudeOverride | None:
@@ -108,10 +110,6 @@ def _model(role: Role) -> str:
     if override is not None and override.model is not None:
         return override.model
     return _PROFILE_TO_MODEL[role.reasoning.profile]
-
-
-def _yaml_string(value: str) -> str:
-    return json.dumps(value, ensure_ascii=False)
 
 
 def _yaml_list(values: tuple[str, ...]) -> str:
@@ -157,14 +155,18 @@ def _onboarded_skills_lines(role: Role) -> list[str]:
     return lines
 
 
+_SNAPSHOT_ANCHORS = {
+    Destination.PROJECT: "${CLAUDE_PROJECT_DIR}",
+    Destination.USER: "${HOME}",
+    Destination.PLUGIN: "${CLAUDE_PLUGIN_ROOT}",
+}
+
+
 def _snapshot_root(manifest: SquadManifest) -> str:
-    namespace = provider_namespace(manifest.squad.id)
-    if manifest.destination is Destination.PROJECT:
-        return f"${{CLAUDE_PROJECT_DIR}}/.squad/exports/{namespace}"
-    if manifest.destination is Destination.USER:
-        return f"${{HOME}}/.squad/squads/{namespace}"
-    if manifest.destination is Destination.PLUGIN:
-        return "${CLAUDE_PLUGIN_ROOT}/.squad"
+    anchor = _SNAPSHOT_ANCHORS.get(manifest.destination)
+    if anchor is not None:
+        prefix = snapshot_prefix(manifest.destination, provider_namespace(manifest.squad.id))
+        return f"{anchor}/{prefix}"
     raise ContractError("session exports do not compile discoverable Claude agents")
 
 
@@ -205,16 +207,16 @@ def _render_agent(manifest: SquadManifest, role: Role) -> bytes:
     model = _model(role)
     lines = [
         "---",
-        f"name: {_yaml_string(role_id)}",
-        f"description: {_yaml_string(role.description)}",
+        f"name: {json_string(role_id)}",
+        f"description: {json_string(role.description)}",
         f"tools: {_yaml_list(tools)}",
-        f"model: {_yaml_string(model)}",
+        f"model: {json_string(model)}",
     ]
     if role.reasoning.effort is not ReasoningEffort.INHERIT:
-        lines.append(f"effort: {_yaml_string(role.reasoning.effort.value)}")
+        lines.append(f"effort: {json_string(role.reasoning.effort.value)}")
     override = _claude_override(role)
     if override is not None and override.isolation is not None:
-        lines.append(f"isolation: {_yaml_string(override.isolation)}")
+        lines.append(f"isolation: {json_string(override.isolation)}")
     lines.extend(
         [
             "---",
@@ -293,9 +295,9 @@ def compile_claude_agents(manifest: SquadManifest, roster: Roster | object) -> d
     """Compile active roles to Claude's provider-relative ``agents/`` layout."""
 
     _require_claude(manifest)
-    canonical = _canonical_roster(manifest, roster)
+    canonical = canonical_roster(manifest, roster)
     artifacts: dict[str, bytes] = {}
-    for role in sorted((item for item in canonical.roles if item.active), key=lambda item: item.id):
+    for role in active_roles(canonical):
         role_id = claude_role_id(manifest, role)
         artifacts[f"agents/{role_id}.md"] = _render_agent(manifest, role)
     return artifacts
@@ -357,10 +359,7 @@ def _plugin_manifest(manifest: SquadManifest) -> bytes:
 
 
 def _activation_readme(manifest: SquadManifest, roster: Roster) -> bytes:
-    role_ids = [
-        claude_role_id(manifest, role)
-        for role in sorted((item for item in roster.roles if item.active), key=lambda item: item.id)
-    ]
+    role_ids = [claude_role_id(manifest, role) for role in active_roles(roster)]
     hook_status = (
         "Claude owns the shared runtime, so this package registers the vendored lifecycle hooks."
         if manifest.runtime_owner is RuntimeOwner.CLAUDE
@@ -388,20 +387,10 @@ def _activation_readme(manifest: SquadManifest, roster: Roster) -> bytes:
     return "\n".join(lines).encode("utf-8")
 
 
-def _provider_role_map(manifest: SquadManifest, roster: Roster) -> bytes:
-    """Map provider discovery IDs back to canonical role IDs for vendored hooks."""
-
-    roles = {
-        claude_role_id(manifest, role): role.id
-        for role in sorted((item for item in roster.roles if item.active), key=lambda item: item.id)
-    }
-    return pretty_json({"schema_version": 1, "roles": roles}).encode("utf-8")
-
-
 def _vendored_runtime(
     manifest: SquadManifest, runtime_files: Mapping[str, bytes]
 ) -> dict[str, bytes]:
-    normalized = {_safe_artifact_path(path): content for path, content in runtime_files.items()}
+    normalized = {runtime_path(path): content for path, content in runtime_files.items()}
     if "LICENSE" not in normalized:
         raise ContractError("a self-contained Claude plugin requires LICENSE in runtime_files")
     if manifest.runtime_owner is RuntimeOwner.CLAUDE:
@@ -430,12 +419,12 @@ def compile_claude_plugin(
     """Compile a standalone Claude plugin without installing or enabling it."""
 
     _require_claude(manifest)
-    canonical = _canonical_roster(manifest, roster)
+    canonical = canonical_roster(manifest, roster)
     artifacts = _vendored_runtime(manifest, runtime_files)
     generated = {
-        ".claude-plugin/plugin.json": _plugin_manifest(manifest),
-        ".squad/provider-role-map.json": _provider_role_map(manifest, canonical),
-        "README.md": _activation_readme(manifest, canonical),
+        _PLUGIN_MANIFEST: _plugin_manifest(manifest),
+        _PLUGIN_ROLE_MAP: provider_role_map(manifest, canonical),
+        _PLUGIN_README: _activation_readme(manifest, canonical),
         **compile_claude_agents(manifest, canonical),
     }
     collisions = sorted(set(artifacts) & set(generated))
@@ -443,3 +432,101 @@ def compile_claude_plugin(
         raise ContractError(f"runtime artifact collides with generated output: {collisions[0]}")
     artifacts.update(generated)
     return dict(sorted(artifacts.items()))
+
+
+# Claude Code discovers project agents in .claude/agents/ and user agents in
+# ~/.claude/agents/; a project or user export targets that root directly.
+_AGENT_MOUNTS = {"agents/": ".claude/agents/"}
+
+
+@dataclass(frozen=True)
+class ClaudeAdapter:
+    """Claude Code: namespaced Markdown agents, or a standalone Claude plugin."""
+
+    agents: AgentCompiler | None = compile_claude_agents
+    plugin: PluginCompiler | None = compile_claude_plugin
+
+    @property
+    def provider(self) -> Provider:
+        return Provider.CLAUDE
+
+    def supports(self, destination: Destination) -> bool:
+        if destination is Destination.PLUGIN:
+            return self.plugin is not None
+        if destination in {Destination.PROJECT, Destination.USER}:
+            return self.agents is not None
+        return False
+
+    def compile(
+        self,
+        manifest: SquadManifest,
+        roster: Roster,
+        runtime_files: Mapping[str, bytes],
+    ) -> Mapping[str, bytes]:
+        destination = manifest.destination
+        if destination is Destination.PLUGIN:
+            plugin = require_compiler(self.plugin, self.provider, destination)
+            return plugin(manifest, roster, runtime_files)
+        agents = require_compiler(
+            self.agents if self.supports(destination) else None, self.provider, destination
+        )
+        rendered: dict[str, bytes] = {}
+        mount_into(rendered, self.provider, agents(manifest, roster), _AGENT_MOUNTS)
+        return rendered
+
+    def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
+        if destination in {Destination.PROJECT, Destination.USER}:
+            return ArtifactLayout(
+                roots=(OwnedRoot(_AGENT_MOUNTS["agents/"], (agent_prefix(namespace),)),)
+            )
+        if destination is Destination.PLUGIN:
+            # The plugin root is the package: its manifest, role map, README and
+            # license, the squad's agents, and the vendored runtime directories.
+            return ArtifactLayout(
+                files=frozenset({_PLUGIN_MANIFEST, _PLUGIN_ROLE_MAP, _PLUGIN_README, "LICENSE"}),
+                roots=(
+                    OwnedRoot("agents/", (agent_prefix(namespace),)),
+                    *(OwnedRoot(prefix) for prefix in _RUNTIME_PREFIXES),
+                ),
+            )
+        return ArtifactLayout()
+
+    def validate(self, manifest: SquadManifest, files: Mapping[str, bytes]) -> None:
+        namespace = provider_namespace(manifest.squad.id)
+        paths = sorted(files)
+        if manifest.destination is Destination.PLUGIN:
+            required = _PLUGIN_MANIFEST
+            if required not in files:
+                raise ExportError(f"Claude plugin output is missing {required}")
+            validate_package_manifest(required, files[required], manifest.export_version, namespace)
+        elif manifest.destination is not Destination.SESSION and not any(
+            path.startswith(".claude/agents/") and path.endswith(".md") for path in paths
+        ):
+            raise ExportError("Claude agent output must include a namespaced Markdown agent")
+        for path in paths:
+            if path.endswith(".md") and path.startswith(("agents/", ".claude/agents/")):
+                _validate_agent(path, files[path], namespace)
+
+    def activation_notes(self, manifest: SquadManifest) -> str:
+        return "\n## Claude\n\nAdd this directory as a Claude plugin and explicitly enable it.\n"
+
+
+def _validate_agent(path: str, content: bytes, namespace: str) -> None:
+    text = content.decode("utf-8")
+    if not text.startswith("---\n"):
+        raise ExportError(f"Claude agent is missing frontmatter: {path}")
+    try:
+        frontmatter = text.split("---\n", 2)[1]
+    except IndexError as error:
+        raise ExportError(f"Claude agent frontmatter is unterminated: {path}") from error
+    for field in ("name:", "description:"):
+        if not any(line.startswith(field) for line in frontmatter.splitlines()):
+            raise ExportError(f"Claude agent frontmatter is missing {field[:-1]}: {path}")
+    names = [
+        line.removeprefix("name:").strip().strip('"')
+        for line in frontmatter.splitlines()
+        if line.startswith("name:")
+    ]
+    expected = PurePosixPath(path).stem
+    if names != [expected] or not expected.startswith(agent_prefix(namespace)):
+        raise ExportError(f"Claude agent name does not match its namespaced path: {path}")

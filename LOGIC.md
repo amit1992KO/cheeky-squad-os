@@ -58,8 +58,8 @@ flowchart LR
 
 The neutral role carries purpose, discovery description, ownership, capabilities,
 reasoning, environment shape, and optional overrides. Adapters own every provider-native
-field. The export engine owns every destination, path, confirmation, receipt, and
-rollback decision.
+field and declare where their output sits under a target. The export engine owns every
+destination, target boundary, confirmation, receipt, and rollback decision.
 
 ### State and ownership rules
 
@@ -97,7 +97,7 @@ project, and how those pieces talk. Portable compilation is shown separately abo
 flowchart TB
     subgraph PLUGIN["📦 Squad OS (ships)"]
         direction TB
-        subgraph SKILLS["skills/ (9)"]
+        subgraph SKILLS["skills/ (10)"]
             ONB["squad-onboard<br/><i>entry point</i>"]
             GOAL["squad-goal<br/><i>owns goal.md</i>"]
             ROLE["squad-role<br/><i>role generator</i>"]
@@ -107,6 +107,7 @@ flowchart TB
             VER["squad-verify<br/><i>checks definition of done</i>"]
             WLD["squad-world<br/><i>belief ledger + research</i>"]
             PTNR["squad-partner<br/><i>the partner model</i>"]
+            ONTO["squad-ontology<br/><i>the squad vocabulary</i>"]
         end
         subgraph CMDS["commands/"]
             WF["/squad-workflow<br/><i>Workflow dispatch</i>"]
@@ -116,7 +117,7 @@ flowchart TB
             H2["UserPromptSubmit"]
             H3["PermissionRequest"]
         end
-        subgraph TPL["templates/ (10)"]
+        subgraph TPL["templates/ (11)"]
             T1["goal.md"]
             T2["role-goal.md"]
             T3["role-definition.md"]
@@ -127,6 +128,7 @@ flowchart TB
             T8["role-plan.md<br/><i>rule #11</i>"]
             T9["world-claims.md<br/><i>rule #13</i>"]
             T10["partner.md<br/><i>rule #12</i>"]
+            T11["ontology.md<br/><i>rule #17</i>"]
         end
     end
 
@@ -143,6 +145,7 @@ flowchart TB
         RPMD[".squad/role-plan-&lt;role&gt;.md"]
         WCMD[".squad/world/claims-&lt;owner&gt;.md"]
         PMD[".squad/partner.md"]
+        OMD[".squad/ontology.md"]
     end
 
     ONB --> GOAL --> GMD
@@ -157,11 +160,14 @@ flowchart TB
     WLD --> WCMD
     ONB -.offers once, skippable.-> PTNR
     PTNR --> PMD
+    ONB -.proposes starting terms.-> ONTO
+    ONTO --> OMD
     ONB --> SPAWN
     SPAWN --> ENV
     SPAWN -->|One-time| AGENTS
     SPAWN -->|Multi-use| WT
     SPAWN -.bakes into spawn prompt.-> PMD
+    SPAWN -.bakes --index into spawn prompt.-> OMD
     SPAWN -.points user at.-> WF
     WF --> WFJS
     WF --> T5
@@ -179,8 +185,8 @@ flowchart TB
 
     classDef ship fill:#e8f0fe,stroke:#4285f4,color:#111;
     classDef gen fill:#e6f4ea,stroke:#34a853,color:#111;
-    class ONB,GOAL,ROLE,ROST,SPAWN,VER,WLD,PTNR,WF,H1,H2,H3,T1,T2,T3,T4,T5,T6,T7,T8,T9,T10 ship;
-    class GMD,RGMD,RJSON,AGENTS,WT,WFJS,VMD,WS,RPMD,WCMD,PMD gen;
+    class ONB,GOAL,ROLE,ROST,SPAWN,VER,WLD,PTNR,ONTO,WF,H1,H2,H3,T1,T2,T3,T4,T5,T6,T7,T8,T9,T10,T11 ship;
+    class GMD,RGMD,RJSON,AGENTS,WT,WFJS,VMD,WS,RPMD,WCMD,PMD,OMD gen;
 ```
 
 **Reading it:** blue = ships in the plugin (zero role files). Green = generated
@@ -206,6 +212,7 @@ sequenceDiagram
     participant ROST as squad-roster
     participant SPAWN as squad-spawn
     participant WLD as squad-world
+    participant ONT as squad-ontology
     participant W as Worker(s)
 
     U->>ONB: I want to <goal>
@@ -223,16 +230,24 @@ sequenceDiagram
         WLD->>WLD: write .squad/world/claims-research.md (survivors only)
     end
     ONB->>ONB: decompose (rewritten by the findings, or from priors)
+    ONB->>U: workstreams + proposed vocabulary, one message (rule #17)
+    U-->>ONB: confirm, edit, or skip vocabulary
+    opt vocabulary confirmed
+        ONB->>ONT: add terms and questions
+        ONT->>ONT: write .squad/ontology.md, then ontology.sh validates
+    end
     loop per workstream
         ONB->>ROLE: generate role
         ROLE->>U: 6 interactive questions
         ROLE->>ROST: register role
         ROLE->>ROLE: write .claude/agents/<role>.md + role-goal
+        ROLE->>ROLE: ontology.sh --check, rewrite avoided words
     end
     ONB->>SPAWN: dispatch
     SPAWN->>GOAL: read goal (mode)
     SPAWN->>ROST: read active roles
-    SPAWN->>W: spawn with goal+role-goal BAKED in (rule #4)
+    SPAWN->>ONT: ontology.sh --index, once per dispatch
+    SPAWN->>W: spawn with goal+role-goal+vocabulary BAKED in (rule #4)
     W-->>SPAWN: deliverables (written to file_scope)
     SPAWN->>U: synthesized report
     participant VER as squad-verify
@@ -394,7 +409,8 @@ on the One-time path.
 flowchart TD
     START([squad-spawn]) --> PRE{goal.md +<br/>active roles<br/>exist?}
     PRE -->|no| REFUSE["refuse → point at<br/>onboard / role"]
-    PRE -->|yes| MODE{goal.mode?}
+    PRE -->|yes| IDX["compute once per dispatch:<br/>world.sh --index ·<br/>ontology.sh --index<br/><i>(empty output → no section)</i>"]
+    IDX --> MODE{goal.mode?}
 
     MODE -->|one-time| OT{4+ roles or<br/>--force?}
     OT -->|no| DIRECT["Direct dispatch:<br/>N Agent calls<br/>+ hand-synthesize"]
@@ -744,6 +760,7 @@ flowchart TD
     SQ --> RG["role-goal-&lt;role&gt;.md  ✔commit"]
     SQ --> RJ["roster.json  ✔commit"]
     SQ --> RM["roster.md  ✔commit (auto-gen)"]
+    SQ --> ONTF["ontology.md  ✔commit (rule #17)"]
     CL --> AG["agents/&lt;role&gt;.md  ✔commit"]
     CL --> WTREE["worktrees/&lt;role&gt;/  ✘gitignore"]
     SQ --> WSP["workspaces/&lt;role&gt;/  ✘gitignore"]
@@ -751,7 +768,7 @@ flowchart TD
 
     classDef commit fill:#e6f4ea,stroke:#34a853,color:#111;
     classDef ignore fill:#fce8e6,stroke:#ea4335,color:#111;
-    class G,RG,RJ,RM,AG,WFD commit;
+    class G,RG,RJ,RM,ONTF,AG,WFD commit;
     class WTREE,WSP ignore;
 ```
 
@@ -779,6 +796,8 @@ The invariants every diagram above upholds (full text in
 | 13 | A belief with no source is a rumor — a belief block missing `Claim`/`Source`/`Grade`/`Observed` is invalid and never reaches a prompt, enforced by `world.sh`'s parser. Two `live` blocks under one key from different owners are `disputed` (derived, never written); only the human adjudicates. |
 | 14 | Declared bounds — a fired `stop:` bound ends the run with `status: escalated`; an open escalation blocks `met`; only the human's ruling in `verification.md` closes one. |
 | 15 | The human meets the same evidence bar — a NEEDS-HUMAN row or escalation converts to PASS only against a verbatim, attributed, dated ruling — never blocked, always put on the record. |
+| 16 | Five seats per squad — at most five active roles, checked at decomposition, `squad-role` preflight and `squad-roster` Add. |
+| 17 | One word, one meaning — `.squad/ontology.md` gives each term one live definition the human agreed; `ontology.sh` keeps malformed, duplicate, dangling or colliding terms out of every projection, the hook defers role writes to the file, and using the words is instructed, not enforced. |
 
 ---
 
@@ -948,3 +967,36 @@ nothing, so a project that never ran `squad-partner` sees byte-identical
 > `partner.md` — a project with no partner model gets the same defer any
 > other reserved path gets, never a crash on a missing file; nothing above
 > fires until a human runs `squad-partner create`.
+
+---
+
+## 12. The squad ontology (hard rule #17)
+
+`.squad/ontology.md` is the squad's vocabulary: one live definition per term,
+agreed by the human, committed with the project. It is deliberately not part of
+the belief ledger (§10): a belief needs evidence and can be disputed; a meaning
+needs the human's agreement. Format and reason codes: `templates/ontology.md`.
+Enforced-vs-asked rows: `ARCHITECTURE.md § "The honesty table"`.
+
+```mermaid
+flowchart LR
+    HUMAN(["Human, confirms the exact block"]) --> SO["squad-ontology<br/>add / revise / question /<br/>retire / inspect / check / export"]
+    ONB["squad-onboard<br/>proposes 3-8 terms at decomposition"] -.on confirm.-> SO
+    ROLE["squad-role<br/>proposes a missing term at Confirm"] -.on confirm.-> SO
+    SO -->|only writer| OMD[".squad/ontology.md<br/>(committed)"]
+    OMD --> SH["ontology.sh<br/>read-only parser"]
+    SH -->|invalid blocks dropped| IDX["--index<br/>capped, key order"]
+    SH --> CHK["--check<br/>drift report, never blocks"]
+    SH --> SKOS["--skos<br/>Turtle snapshot"]
+    IDX --> BAKE["Squad vocabulary section<br/>baked once per dispatch,<br/>before the world model"]
+    BAKE --> WORKER["Role: use, avoid,<br/>report gaps in Caveats"]
+    WORKER -.Caveats line.-> HUMAN
+    ROLE --> CHK
+
+    classDef ok fill:#e6f4ea,stroke:#34a853,color:#111;
+    class OMD,BAKE ok;
+```
+
+> **Absence contract.** No `.squad/ontology.md`, or no live valid term in it,
+> means `--index` prints nothing and no spawn prompt gets a vocabulary heading:
+> prompts stay byte-identical. Exported snapshots do not carry the ontology yet.

@@ -18,12 +18,14 @@
 # Invoked by the squad-env skill (and by squad-spawn before dispatch) via Bash.
 # NOT invoked directly by users.
 #
-# Inputs (positional, in any order with the flag):
-#   $1 — path to .squad/roster.json (default: .squad/roster.json relative to CWD)
-#   $2 — path to .squad/goal.md     (default: .squad/goal.md relative to CWD)
-#   --install — also EXECUTE the install command of each missing kind:"local"
-#               tool, into its sandbox. Omit for a dry pass (dirs/env/context +
-#               verification + a printed install plan, no installs run).
+# Inputs:
+#   --install — first argument only: also EXECUTE the install command of each
+#               missing kind:"local" tool, into its sandbox. Omit for a dry pass
+#               (dirs/env/context + verification + a printed install plan, no
+#               installs run). Anywhere but first it is an error (exit 2).
+#   then, positional:
+#     path to .squad/roster.json (default: .squad/roster.json relative to CWD)
+#     path to .squad/goal.md     (default: .squad/goal.md relative to CWD)
 #
 # Outputs (stdout, one JSON object per line — easy for the skill to parse):
 #   {"role":"<name>","workspace":"<abs>","dirs":N,"context":M,"tools_ready":R,
@@ -34,14 +36,22 @@
 
 set -euo pipefail
 
+# --install is accepted only as the first argument. The skills pre-approve
+# invocations that start with a .squad/ path, so the dry pass runs unprompted
+# while a run that executes install commands still asks the human; a flag
+# allowed after the paths would slip through that rule.
 INSTALL=0
+if [ "${1:-}" = "--install" ]; then
+  INSTALL=1
+  shift
+fi
 POSITIONAL=()
 for a in "$@"; do
   if [ "$a" = "--install" ]; then
-    INSTALL=1
-  else
-    POSITIONAL+=("$a")
+    echo "provision.sh: --install must be the first argument" >&2
+    exit 2
   fi
+  POSITIONAL+=("$a")
 done
 
 ROSTER="${POSITIONAL[0]:-.squad/roster.json}"

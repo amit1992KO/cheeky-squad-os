@@ -1,0 +1,9 @@
+{
+  "deletes": [],
+  "destination": "session",
+  "providers": [
+    "codex"
+  ],
+  "session_prompt_sha256": "4b5068d26d8eed3cbbfcb454f7b8af1a5f36b57eb7b5c961a11d43b92123b18f",
+  "writes": []
+}

@@ -3,11 +3,13 @@ from __future__ import annotations
 import hashlib
 import json
 import subprocess
-from dataclasses import FrozenInstanceError, replace
+from collections.abc import Mapping
+from dataclasses import FrozenInstanceError, dataclass, field, replace
 from pathlib import Path
 
 import pytest
 
+from squad_portability.adapters import AdapterRegistry, ClaudeAdapter, CodexAdapter
 from squad_portability.cli import run_cli
 from squad_portability.contracts import Destination, Provider, Roster, SquadManifest
 from squad_portability.exporter import (
@@ -21,8 +23,10 @@ from squad_portability.exporter import (
     validate_installed_export,
     validate_prepared_export,
 )
+from squad_portability.layout import ArtifactLayout, OwnedRoot
 from squad_portability.migration import load_roster
 from squad_portability.receipt import ExportReceipt, ReceiptFile
+from squad_portability.runtime import collect_runtime_files
 
 ROOT = Path(__file__).parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "portable"
@@ -123,7 +127,7 @@ def codex_plugin(squad: SquadManifest, _roster: Roster, _runtime: object) -> dic
             json.dumps(marketplace, sort_keys=True) + "\n"
         ).encode(),
         ".codex-plugin/plugin.json": manifest_bytes,
-        f".agents/skills/{namespace}-squad-dispatch/SKILL.md": (
+        f"skills/{namespace}-squad-dispatch/SKILL.md": (
             b"# Dispatch\n\nUse vendored, prompt-baked roles sequentially for mutations.\n"
         ),
         f"plugins/{namespace}/.codex-plugin/plugin.json": manifest_bytes,
@@ -697,6 +701,96 @@ def test_project_receipt_cannot_authorize_files_outside_the_squad_namespace(
     assert (target / "src/app.py").is_file()
 
 
+@pytest.mark.parametrize(
+    "unowned",
+    [
+        "notes.md",
+        "docs/notes.md",
+        "roles/notes.md",
+        "plugins/{namespace}/notes.md",
+        # A squad's live state shares the snapshot's directory name.
+        ".squad/goal.md",
+        ".squad/verification.md",
+        ".squad/role-goal-reader.md",
+    ],
+)
+def test_plugin_receipt_cannot_authorize_files_outside_the_plugin_layout(
+    tmp_path: Path, compilers: ProviderCompilers, unowned: str
+) -> None:
+    target = tmp_path / "portable-plugin"
+    target.mkdir()
+    unused_home = tmp_path / "unused-home"
+    prepared = plan_export(
+        manifest=manifest(Destination.PLUGIN),
+        roster=roster(),
+        compilers=compilers,
+        target_root=target,
+        home=unused_home,
+    )
+    apply_export(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    claimed = unowned.format(namespace=squad_namespace(prepared.plan.manifest.squad.id))
+    (target / claimed).parent.mkdir(parents=True, exist_ok=True)
+    (target / claimed).write_text("The owner's own notes.\n", encoding="utf-8")
+    assert prepared.receipt_path is not None
+    claim_in_receipt(target / prepared.receipt_path, target, claimed)
+
+    with pytest.raises(ExportError, match=rf"not namespaced.*{claimed}"):
+        plan_uninstall_export(
+            target_root=target,
+            destination=Destination.PLUGIN,
+            squad_id=prepared.plan.manifest.squad.id,
+            home=unused_home,
+        )
+    with pytest.raises(ExportError, match=rf"not namespaced.*{claimed}"):
+        plan_export(
+            manifest=prepared.plan.manifest,
+            roster=roster(),
+            compilers=compilers,
+            target_root=target,
+            home=unused_home,
+        )
+    assert (target / claimed).is_file()
+
+
+@pytest.mark.parametrize(
+    "providers",
+    [(Provider.CLAUDE,), (Provider.CODEX,), (Provider.CLAUDE, Provider.CODEX)],
+    ids=["claude", "codex", "claude-codex"],
+)
+def test_real_plugin_receipt_validates_and_uninstalls_cleanly(
+    tmp_path: Path, providers: tuple[Provider, ...]
+) -> None:
+    target = tmp_path / "portable-plugin"
+    target.mkdir()
+    unused_home = tmp_path / "unused-home"
+    runtime = collect_runtime_files(ROOT)
+    arguments = {
+        "manifest": manifest(Destination.PLUGIN, providers),
+        "roster": roster(),
+        "target_root": target,
+        "home": unused_home,
+        "vendored_files": runtime,
+        "executable_paths": {path for path in runtime if path.endswith(".sh")},
+        "license_bytes": runtime["LICENSE"],
+    }
+    prepared = plan_export(**arguments)
+    apply_export(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    squad_id = prepared.plan.manifest.squad.id
+
+    validate_installed_export(
+        target_root=target, destination=Destination.PLUGIN, squad_id=squad_id, home=unused_home
+    )
+    assert plan_export(**arguments).plan.writes == ()
+    uninstall = plan_uninstall_export(
+        target_root=target, destination=Destination.PLUGIN, squad_id=squad_id, home=unused_home
+    )
+    result = apply_uninstall_export(uninstall, confirmed_plan_id=uninstall.plan.plan_id)
+
+    assert result.preserved_modified == ()
+    assert result.receipt_retained is False
+    assert not any(path.is_file() for path in target.rglob("*"))
+
+
 def test_receipt_cannot_claim_a_squad_whose_namespace_extends_its_own(
     tmp_path: Path, compilers: ProviderCompilers
 ) -> None:
@@ -723,6 +817,39 @@ def test_receipt_cannot_claim_a_squad_whose_namespace_extends_its_own(
             squad_id=prepared.plan.manifest.squad.id,
         )
     assert (target / neighbour).is_file()
+
+
+@pytest.mark.parametrize(
+    "unwritten_root",
+    [
+        ".claude/skills/{namespace}--reader/SKILL.md",
+        ".codex/skills/{namespace}-role-reader/SKILL.md",
+    ],
+)
+def test_receipt_cannot_claim_a_provider_root_no_export_writes(
+    tmp_path: Path, compilers: ProviderCompilers, unwritten_root: str
+) -> None:
+    target = repository(tmp_path)
+    prepared = plan_export(
+        manifest=manifest(Destination.PROJECT),
+        roster=roster(),
+        compilers=compilers,
+        target_root=target,
+    )
+    apply_export(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    claimed = unwritten_root.format(namespace=squad_namespace(prepared.plan.manifest.squad.id))
+    (target / claimed).parent.mkdir(parents=True)
+    (target / claimed).write_text("# The owner's own skill\n", encoding="utf-8")
+    assert prepared.receipt_path is not None
+    claim_in_receipt(target / prepared.receipt_path, target, claimed)
+
+    with pytest.raises(ExportError, match="not namespaced"):
+        plan_uninstall_export(
+            target_root=target,
+            destination=Destination.PROJECT,
+            squad_id=prepared.plan.manifest.squad.id,
+        )
+    assert (target / claimed).is_file()
 
 
 def test_validate_detects_hash_tampering_and_placeholders(
@@ -781,6 +908,151 @@ def test_provider_and_engine_owned_collisions_fail_safely(tmp_path: Path) -> Non
             roster=roster(),
             target_root=target,
             compilers=ProviderCompilers(claude_plugin=colliding_plugin),
+        )
+
+
+def test_a_selected_provider_without_a_registered_adapter_fails_closed(tmp_path: Path) -> None:
+    target = repository(tmp_path)
+    claude_only = AdapterRegistry((ClaudeAdapter(agents=claude_agents),))
+
+    with pytest.raises(ExportError, match=r"no adapter .*codex.*project"):
+        plan_export(
+            manifest=manifest(Destination.PROJECT),
+            roster=roster(),
+            target_root=target,
+            adapters=claude_only,
+        )
+    assert list(target.iterdir()) == [target / ".git"]
+
+
+def test_an_adapter_asked_for_a_destination_it_cannot_compile_fails_closed(
+    tmp_path: Path,
+) -> None:
+    target = tmp_path / "plugin"
+    target.mkdir()
+
+    with pytest.raises(ExportError, match=r"claude adapter cannot compile plugin"):
+        plan_export(
+            manifest=manifest(Destination.PLUGIN, (Provider.CLAUDE,)),
+            roster=roster(),
+            target_root=target,
+            compilers=ProviderCompilers(claude_agents=claude_agents),
+        )
+
+
+def test_registry_holds_one_adapter_per_provider_and_one_injection_path(
+    tmp_path: Path, compilers: ProviderCompilers
+) -> None:
+    with pytest.raises(ExportError, match="one adapter per provider"):
+        AdapterRegistry((ClaudeAdapter(), ClaudeAdapter()))
+    with pytest.raises(ExportError, match="not both"):
+        plan_export(
+            manifest=manifest(Destination.PROJECT),
+            roster=roster(),
+            target_root=repository(tmp_path),
+            compilers=compilers,
+            adapters=AdapterRegistry((ClaudeAdapter(), CodexAdapter())),
+        )
+
+
+def test_reexport_without_a_provider_removes_that_providers_files(tmp_path: Path) -> None:
+    # Why receipt ownership spans every registered adapter, not just the selected
+    # ones: the old receipt still owns Codex files after Codex is deselected.
+    target = repository(tmp_path)
+    both = plan_export(manifest=manifest(Destination.PROJECT), roster=roster(), target_root=target)
+    apply_export(both, confirmed_plan_id=both.plan.plan_id)
+    codex_files = [
+        item.path for item in both.writes if item.path.startswith((".codex/", ".agents/"))
+    ]
+    assert codex_files
+
+    claude_only = plan_export(
+        manifest=manifest(Destination.PROJECT, (Provider.CLAUDE,)),
+        roster=roster(),
+        target_root=target,
+    )
+    assert sorted(item.path for item in claude_only.plan.deletes) == sorted(codex_files)
+    apply_export(claude_only, confirmed_plan_id=claude_only.plan.plan_id)
+
+    assert not any((target / path).exists() for path in codex_files)
+    validate_installed_export(
+        target_root=target,
+        destination=Destination.PROJECT,
+        squad_id=claude_only.plan.manifest.squad.id,
+    )
+
+
+@dataclass(frozen=True)
+class RelocatedCodex:
+    """A Codex adapter that discovers its agents from another directory."""
+
+    inner: CodexAdapter = field(default_factory=CodexAdapter)
+    provider: Provider = Provider.CODEX
+
+    def supports(self, destination: Destination) -> bool:
+        return self.inner.supports(destination)
+
+    def compile(
+        self, squad: SquadManifest, squad_roster: Roster, runtime_files: Mapping[str, bytes]
+    ) -> dict[str, bytes]:
+        compiled = self.inner.compile(squad, squad_roster, runtime_files)
+        return {
+            path.replace(".codex/agents/", ".codex/custom/"): content
+            for path, content in compiled.items()
+        }
+
+    def layout(self, destination: Destination, namespace: str) -> ArtifactLayout:
+        return ArtifactLayout(
+            roots=(
+                OwnedRoot(".codex/custom/", (f"{namespace}--",)),
+                OwnedRoot(".agents/skills/", (f"{namespace}-role-",)),
+            )
+        )
+
+    def validate(self, squad: SquadManifest, files: Mapping[str, bytes]) -> None:
+        return None
+
+    def activation_notes(self, squad: SquadManifest) -> str:
+        return ""
+
+
+def test_an_export_made_with_a_custom_registry_validates_and_uninstalls_with_it(
+    tmp_path: Path,
+) -> None:
+    target = repository(tmp_path)
+    registry = AdapterRegistry((ClaudeAdapter(), RelocatedCodex()))
+    prepared = plan_export(
+        manifest=manifest(Destination.PROJECT),
+        roster=roster(),
+        target_root=target,
+        adapters=registry,
+    )
+    apply_export(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    relocated = [item.path for item in prepared.writes if item.path.startswith(".codex/custom/")]
+    assert relocated
+    squad_id = prepared.plan.manifest.squad.id
+
+    validate_installed_export(
+        target_root=target, destination=Destination.PROJECT, squad_id=squad_id, adapters=registry
+    )
+    uninstall = plan_uninstall_export(
+        target_root=target, destination=Destination.PROJECT, squad_id=squad_id, adapters=registry
+    )
+    apply_uninstall_export(uninstall, confirmed_plan_id=uninstall.plan.plan_id)
+    assert not any((target / path).exists() for path in relocated)
+
+    # The built-in registry does not know that directory, so it refuses the receipt
+    # rather than guess at ownership.
+    reapplied = plan_export(
+        manifest=manifest(Destination.PROJECT),
+        roster=roster(),
+        target_root=target,
+        adapters=registry,
+    )
+    apply_export(reapplied, confirmed_plan_id=reapplied.plan.plan_id)
+    with pytest.raises(ExportError, match=r"not namespaced.*\.codex/custom/"):
+        plan_uninstall_export(
+            target_root=target, destination=Destination.PROJECT, squad_id=squad_id
         )
 
 
