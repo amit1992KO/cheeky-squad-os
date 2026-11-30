@@ -9,7 +9,7 @@ description = "Provider-neutral portability contracts for squad-os"
 readme = "README.md"
 requires-python = ">=3.11"
 license = { file = "LICENSE" }
-authors = [{ name = "cheeky-amit" }]
+authors = [{ name = "amit1992KO" }]
 dependencies = []
 
 [project.scripts]
