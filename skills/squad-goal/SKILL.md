@@ -79,21 +79,21 @@ This path is normally invoked by `squad-onboard` at its **Step 3**, with a pre-c
 
 1. Confirm `.squad/goal.md` does not exist. If it does, route to **replace** instead.
 2. Create `.squad/` if needed (`mkdir -p`), then write the managed `.squad/.gitignore`.
-   It keeps the squad's per-run and private files out of git, and it lives inside
+   It keeps the squad's per-run files out of git, and it lives inside
    `.squad/` so the project's root `.gitignore` is never touched. Its patterns are
    relative to `.squad/`:
 
    ```gitignore
-   # Managed by cheeky-squad-os: per-run and private squad files.
-   /partner.md
+   # Managed by cheeky-squad-os: per-run squad files.
    /role-plan-*
    /role-comm-*
    /workspaces/
    ```
 
    If the file already exists, append only the pattern lines it lacks and keep every
-   line already there. Mention the file in the step 5 report, so the human sees it and
-   can delete the `/partner.md` line to commit their partner model on purpose.
+   line already there. Mention the file in the step 5 report, so the human sees it.
+   It deliberately leaves `partner.md` alone: whether the partner model is committed
+   is the human's choice, offered by `squad-partner` when the file is created.
    `.claude/worktrees/` sits outside `.squad/`, so this file cannot cover it.
 3. Compose the file with the schema above, using:
    - `mode`: inferred or user-overridden from onboarding
@@ -105,7 +105,7 @@ This path is normally invoked by `squad-onboard` at its **Step 3**, with a pre-c
    - Definition of done: 3–5 observable signals derived from the outcome
    - Out of scope: anything the user explicitly excluded
 4. Write the file.
-5. Print: *"Squad goal saved to `.squad/goal.md`. The SessionStart hook will inject it into every new session. `.squad/.gitignore` keeps per-run files, sandboxes and your partner model out of git."*
+5. Print: *"Squad goal saved to `.squad/goal.md`. The SessionStart hook will inject it into every new session. `.squad/.gitignore` keeps per-run files and sandboxes out of git."*
 
 ### Replace
 
