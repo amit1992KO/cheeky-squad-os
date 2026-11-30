@@ -1,7 +1,8 @@
 # README hero: source
 
-`index.tsx` and `hero.css` are the scene behind `docs/assets/hero-light.png`,
-`hero-dark.png` and `hero.gif`. They are a [Stageshow](#license) scene: a React
+`index.tsx` and `hero.css` are the scene behind `docs/assets/hero-light.png` and
+`hero-dark.png`. The same scene animates; the GIF is not committed because the
+README does not show it, and step 4 below rebuilds it. They are a [Stageshow](#license) scene: a React
 component built on the Stageshow kit and filmed with its headless-Chrome
 script. Neither the kit nor any `node_modules` lives in this repository.
 
