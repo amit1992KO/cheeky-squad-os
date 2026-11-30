@@ -62,6 +62,21 @@ destination. Their formats were established from source, not from a running CLI;
 | Squad vocabulary (hard rule #17) | Unsupported: snapshots carry no `.squad/ontology.md` and bake no vocabulary section | Unsupported, same |
 | Receipt-based removal | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
 
+## Orca dispatch path
+
+`squad-export orca-dispatch` plans one Orca worker per active role
+([orca.md](orca.md)). An Orca worker is a top-level Claude Code or Codex session, not a
+subagent, so the rows above for Claude do not carry over:
+
+| Boundary | Label on the Orca path |
+| --- | --- |
+| Worktree isolation | Mechanically enforced by Orca and Git: one worktree and branch per worker. Separates working copies; does not restrict writes |
+| File ownership | Instructional. The PermissionRequest hook recognizes a role only by subagent `agent_type`, so it defers every worker write to the normal permission flow. A Codex `workspace-write` sandbox bounds writes to the worktree, not the role |
+| Plan before act (Step 0) | Instructional; the hook's plan gate never sees an Orca worker |
+| Five-seat cap | Mechanically enforced when the plan is generated; workers started by hand are not counted |
+| Stage order and sequential Codex mutation | Instructional; the plan orders stages, the person running it starts them |
+| Plan writes | Mechanically enforced: plan-ID confirmation, a project Git root, only `.squad/dispatch/orca/`, hash-checked replacement and deletion against a ledger that may claim only the paths the planner generates; the planner never invokes `orca` |
+
 ## Destination boundary matrix
 
 | Destination | Target requirement | Confirmation | Filesystem guarantee |

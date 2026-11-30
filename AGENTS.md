@@ -25,6 +25,14 @@ The exporter has three architectural layers:
   selected provider's adapter and never branches on which provider it is. Receipt
   ownership is the union of the engine's layout and every registered adapter's.
 
+Beside the layers, `orca.py` plans an Orca dispatch (`squad-export orca-dispatch`):
+which worker, worktree, agent CLI and prompt each active role gets, in hand-off order.
+Orca is a dispatch layer, not a provider: keep it out of the `Provider` enum and the
+adapter registry, never invoke `orca` from Python, and write only the plan files under
+`.squad/dispatch/orca/` after plan-ID confirmation. Its role specs are rendered from the
+squad-spawn template in `skills/squad-spawn/SKILL.md`, so that template's headings are
+load-bearing. See `docs/adr/0006-orca-as-dispatch-plan.md` and `docs/orca.md`.
+
 The existing ten lifecycle skills remain the authoring surface. `export` is a verb
 of `squad-roster`; do not add a provider-specific role-authoring skill.
 

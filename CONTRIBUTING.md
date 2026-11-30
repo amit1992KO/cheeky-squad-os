@@ -9,6 +9,7 @@ discovery, permissions, and activation honest.
 schemas/                         manifest, roster, role, and export-plan JSON Schemas
 src/squad_portability/   frozen contracts, migration, plans, receipts, exporter
 src/.../adapters/               ProviderAdapter Protocol, registry, Claude, Codex, Hermes, OpenClaw
+src/.../orca.py                 Orca dispatch plan (not a provider; see docs/orca.md)
 .claude-plugin/                 source Claude lifecycle plugin manifest
 .codex-plugin/                  source Codex plugin manifest
 skills/                         ten lifecycle/authoring skills

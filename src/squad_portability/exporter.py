@@ -314,7 +314,7 @@ def _read_context_file(root: Path | None, source: str) -> tuple[str, bytes | Non
     return "included", content
 
 
-def _context_snapshot(roster: Roster, source_root: Path | None) -> ContextSnapshot:
+def context_snapshot(roster: Roster, source_root: Path | None) -> ContextSnapshot:
     root: Path | None = None
     if source_root is not None:
         if not source_root.is_absolute():
@@ -404,7 +404,7 @@ def _source_hash(
     session_prompt: str | None,
 ) -> str:
     file_hashes = {path: sha256_bytes(content) for path, content in sorted(desired_files.items())}
-    return _source_hash_from_hashes(
+    return source_hash_from_hashes(
         manifest,
         roster,
         file_hashes,
@@ -412,7 +412,7 @@ def _source_hash(
     )
 
 
-def _source_hash_from_hashes(
+def source_hash_from_hashes(
     manifest: SquadManifest,
     roster: Roster,
     file_hashes: Mapping[str, str],
@@ -430,7 +430,7 @@ def _source_hash_from_hashes(
     )
 
 
-def _target_path(
+def target_path(
     destination: Destination,
     target_root: Path | None,
     home: Path | None,
@@ -485,7 +485,7 @@ def _validate_git_root(root: Path) -> None:
         raise ExportError("project export target must be the selected Git repository root")
 
 
-def _reject_abandoned_transactions(root: Path) -> None:
+def reject_abandoned_transactions(root: Path) -> None:
     abandoned = sorted(path.name for path in root.glob(f"{_TRANSACTION_PREFIX}*"))
     if abandoned:
         raise ExportError(
@@ -506,8 +506,8 @@ def _reject_symlink_components(path: Path) -> None:
             raise ExportError(f"symlink path components are not allowed: {current}")
 
 
-def _capture_state(root: Path, target_path: str) -> PathState:
-    path = relative_path(target_path, "filesystem path")
+def capture_state(root: Path, relative: str) -> PathState:
+    path = relative_path(relative, "filesystem path")
     candidate = root.joinpath(*PurePosixPath(path).parts)
     _reject_symlink_components(candidate)
     try:
@@ -762,7 +762,7 @@ def _load_receipt(
     destination: Destination | None = None,
     registry: AdapterRegistry = DEFAULT_ADAPTERS,
 ) -> tuple[ExportReceipt | None, PathState]:
-    state = _capture_state(root, receipt_path)
+    state = capture_state(root, receipt_path)
     if state.kind == "missing":
         return None, state
     try:
@@ -787,7 +787,7 @@ def _load_receipt(
 def _validate_receipt_source(
     receipt: ExportReceipt, manifest: SquadManifest, roster: Roster
 ) -> None:
-    expected = _source_hash_from_hashes(
+    expected = source_hash_from_hashes(
         manifest,
         roster,
         {item.path: item.sha256 for item in receipt.files},
@@ -829,10 +829,10 @@ def plan_export(
 
     if manifest.execution_mode is not roster.execution_mode:
         raise ExportError("manifest and roster execution modes must match")
-    root = _target_path(manifest.destination, target_root, home)
+    root = target_path(manifest.destination, target_root, home)
     registry = _registry(compilers, adapters)
     vendored = {} if vendored_files is None else dict(vendored_files)
-    context = _context_snapshot(roster, source_root)
+    context = context_snapshot(roster, source_root)
 
     if manifest.destination is Destination.SESSION:
         prompt = _session_prompt(manifest, roster, context)
@@ -853,7 +853,7 @@ def plan_export(
         )
 
     assert root is not None
-    _reject_abandoned_transactions(root)
+    reject_abandoned_transactions(root)
     desired, _, _, receipt_path = _render_desired_files(
         manifest, roster, registry, vendored, license_bytes, context
     )
@@ -872,7 +872,7 @@ def plan_export(
     deletes: list[str] = []
     preconditions: dict[str, PathState] = {receipt_path: receipt_state}
     for path, content in sorted(desired.items()):
-        state = _capture_state(root, path)
+        state = capture_state(root, path)
         preconditions[path] = state
         old = old_files.get(path)
         desired_hash = sha256_bytes(content)
@@ -891,7 +891,7 @@ def plan_export(
             continue
         if _private_path(path):
             raise ExportError(f"receipt cannot authorize private or live state: {path}")
-        state = _capture_state(root, path)
+        state = capture_state(root, path)
         preconditions[path] = state
         if state.kind != "file":
             continue
@@ -969,15 +969,15 @@ def validate_prepared_export(prepared: PreparedExport) -> ValidationReport:
     )
 
 
-def _assert_preconditions(root: Path, states: Iterable[PathState]) -> None:
+def assert_preconditions(root: Path, states: Iterable[PathState]) -> None:
     for expected in states:
-        if _capture_state(root, expected.path) != expected:
+        if capture_state(root, expected.path) != expected:
             raise ExportError(
                 f"filesystem changed after preview; plan again before applying: {expected.path}"
             )
 
 
-def _atomic_apply(
+def atomic_apply(
     root: Path,
     writes: Mapping[str, bytes],
     deletes: Iterable[str],
@@ -1061,18 +1061,18 @@ def apply_export(
             session_prompt=prepared.session_prompt,
         )
 
-    root = _target_path(
+    root = target_path(
         destination,
         Path(prepared.plan.target_root),
         None if prepared.home_root is None else Path(prepared.home_root),
     )
     assert root is not None
-    _reject_abandoned_transactions(root)
-    _assert_preconditions(root, prepared.preconditions)
+    reject_abandoned_transactions(root)
+    assert_preconditions(root, prepared.preconditions)
     writes = prepared.write_map()
     deletes = tuple(item.path for item in prepared.plan.deletes)
     executables = {item.path for item in prepared.writes if item.executable}
-    _atomic_apply(root, writes, deletes, executables, fault_hook)
+    atomic_apply(root, writes, deletes, executables, fault_hook)
     return ApplyResult(
         plan_id=prepared.plan.plan_id,
         written=tuple(sorted(writes)),
@@ -1098,7 +1098,7 @@ def validate_installed_export(
     built-in providers.
     """
 
-    root = _target_path(destination, target_root, home)
+    root = target_path(destination, target_root, home)
     if root is None:
         raise ExportError("session exports have no installed files to validate")
     manifest_path, roster_path, receipt_path = _installed_common_paths(destination, squad_id)
@@ -1110,7 +1110,7 @@ def validate_installed_export(
         raise ExportError("installed export receipt is missing")
     files: dict[str, bytes] = {}
     for item in receipt.files:
-        state = _capture_state(root, item.path)
+        state = capture_state(root, item.path)
         if state.kind != "file" or state.sha256 != item.sha256:
             raise ExportError(f"installed artifact does not match its receipt: {item.path}")
         content = root.joinpath(*PurePosixPath(item.path).parts).read_bytes()
@@ -1156,9 +1156,9 @@ def plan_uninstall_export(
 
     if destination is Destination.SESSION:
         raise ExportError("session exports create nothing to uninstall")
-    root = _target_path(destination, target_root, home)
+    root = target_path(destination, target_root, home)
     assert root is not None
-    _reject_abandoned_transactions(root)
+    reject_abandoned_transactions(root)
     manifest_path, _, receipt_path = _installed_common_paths(destination, squad_id)
     receipt, receipt_state = _load_receipt(
         root,
@@ -1174,7 +1174,7 @@ def plan_uninstall_export(
     manifest_file = owned.get(manifest_path)
     if manifest_file is None:
         raise ExportError("export receipt does not own its canonical manifest")
-    manifest_state = _capture_state(root, manifest_path)
+    manifest_state = capture_state(root, manifest_path)
     if manifest_state.kind != "file" or manifest_state.sha256 != manifest_file.sha256:
         raise ExportError("canonical manifest was modified; uninstall cannot be authorized")
     try:
@@ -1190,7 +1190,7 @@ def plan_uninstall_export(
     preserved: list[ReceiptFile] = []
     preconditions: list[PathState] = [receipt_state]
     for item in receipt.files:
-        state = _capture_state(root, item.path)
+        state = capture_state(root, item.path)
         preconditions.append(state)
         if state.kind == "missing":
             continue
@@ -1254,17 +1254,17 @@ def apply_uninstall_export(
     destination = prepared.plan.manifest.destination
     if destination is Destination.USER and not global_write_confirmed:
         raise ExportError("user uninstall requires separate explicit global-write confirmation")
-    root = _target_path(
+    root = target_path(
         destination,
         Path(prepared.plan.target_root),
         None if prepared.home_root is None else Path(prepared.home_root),
     )
     assert root is not None
-    _reject_abandoned_transactions(root)
-    _assert_preconditions(root, prepared.preconditions)
+    reject_abandoned_transactions(root)
+    assert_preconditions(root, prepared.preconditions)
     deletes = tuple(item.path for item in prepared.plan.deletes)
     writes = prepared.write_map()
-    _atomic_apply(root, writes, deletes, set(), fault_hook)
+    atomic_apply(root, writes, deletes, set(), fault_hook)
     return UninstallResult(
         deleted=tuple(sorted(deletes)),
         preserved_modified=prepared.preserved_modified,

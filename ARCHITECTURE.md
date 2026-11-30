@@ -49,12 +49,17 @@ flowchart LR
 | Provider adapters | native role IDs, provider fields, model/tool/sandbox mapping, where their output sits under a target (`.claude/agents/`, `.codex/agents/`, `.agents/skills/`, `.hermes/skills/`, `.openclaw/`, plugin package layout), the paths they may own, provider artifact validation, activation notes | destination or target-root selection, confirmation, writes |
 | Adapter registry | which adapter compiles each provider; fails closed on a provider with no adapter or a destination its adapter does not support | provider syntax, target state |
 | Export engine | path boundaries, complete plans, target state, receipts and the ownership rule derived from adapter layouts, rollback, validation, uninstall | role authoring, provider syntax, or branching on a provider's identity |
+| Orca dispatch plan (`orca.py`) | stage order from declared hand-offs, one worker spec per active role rendered from the squad-spawn template, the exact quoted `orca` commands, per-boundary enforcement labels, its own hash ledger under `.squad/dispatch/orca/` | a `Provider` value or adapter, running `orca`, starting or stopping workers |
 
 Every adapter satisfies one `ProviderAdapter` Protocol (`adapters/base.py`) and has one
 entry in `adapters/registry.py`, so a new provider is one adapter module plus one
 registry entry and no engine edit. A receipt may claim a path only when the engine's
 own layout or a registered adapter's declared layout owns it, for every destination.
-See [ADR 0004](docs/adr/0004-provider-adapter-registry.md).
+See [ADR 0004](docs/adr/0004-provider-adapter-registry.md). Orca answers a different
+question from a provider (who runs the agents and where, not which files a runtime
+loads), so it is a dispatch plan beside the engine, reusing its plan-ID confirmation and
+atomic apply; see [ADR 0006](docs/adr/0006-orca-as-dispatch-plan.md) and
+[docs/orca.md](docs/orca.md).
 
 This division promotes the central audit conclusion into an invariant: one shared
 contract, provider-owned syntax. A portability bug should not be fixed by leaking a

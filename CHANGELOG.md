@@ -7,6 +7,16 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Added
 
+- **Run a squad through Orca.** `squad-export orca-dispatch` plans one Orca worker per
+  active role, each in its own Git worktree, in the order role goals declare under
+  `## Hand-offs`. After the same preview and plan-ID confirmation as an export, it
+  writes `.squad/dispatch/orca/`: `DISPATCH.md` with the exact `orca` commands,
+  `dispatch.json`, and one self-contained prompt per role rendered from the squad-spawn
+  template. It never invokes `orca`. File ownership and Step 0 are instructional on this
+  path; each plan says so. `spawn.sh collect --from <role>=<dir>` collects from a
+  worktree Orca placed, and `spawn.sh handoffs <role>` prints ready hand-offs for a
+  worker's prompt. See `docs/orca.md` and `docs/adr/0006-orca-as-dispatch-plan.md`.
+
 - **Export to Hermes Agent and OpenClaw.** `providers` accepts `hermes` and `openclaw`.
   Hermes exports to `project` (`.hermes/skills/`, active after `hermes skills trust`)
   and `user` (`~/.hermes/skills/`); OpenClaw exports to `user` (`~/.openclaw/skills/`

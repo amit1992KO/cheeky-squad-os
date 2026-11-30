@@ -34,12 +34,14 @@ evidence.
    exposes an official, testable per-role blocking mechanism. Until then ownership stays
    instructional and mutating roles stay sequential.
 6. **More runtimes.** Hermes Agent (project, user) and OpenClaw (user) exports are
-   implemented as skill bundles and await a smoke test in each real CLI. Still open: a
-   Hermes `pre_tool_call` shell hook and an OpenClaw `before_tool_call` plugin that port
-   the file-scope gate, which would make either a valid runtime owner, and an Orca
-   dispatch plan that starts each role as a worker in its own worktree. Each lands behind
-   the same rule as Codex: a capability is labelled mechanical only where the runtime has
-   a tested blocking mechanism.
+   implemented as skill bundles and await a smoke test in each real CLI. The Orca
+   dispatch plan shipped (`squad-export orca-dispatch`, [orca.md](orca.md)). Still open:
+   a Hermes `pre_tool_call` shell hook and an OpenClaw `before_tool_call` plugin that
+   port the file-scope gate, which would make either a valid runtime owner, and a
+   mechanical file-ownership gate for Orca's top-level worker sessions, which the
+   PermissionRequest hook does not recognize as roles today. Each lands behind the same
+   rule as Codex: a capability is labelled mechanical only where the runtime has a
+   tested blocking mechanism.
 7. **Windows support.** Replace or isolate Bash-dependent shared runtime pieces before
    claiming Windows compatibility.
 8. **Remote roster transport.** Consider explicit encrypted/signed transport after local

@@ -301,6 +301,18 @@ You (a skill) **cannot launch a workflow yourself** — the only triggers are th
 
 Then stop, or proceed with the direct-`Agent` path if the user prefers it. See the ["Dynamic Workflows"](../../ARCHITECTURE.md) section of `ARCHITECTURE.md` for where this fits and the canonical script shape in `${CLAUDE_PLUGIN_ROOT}/templates/squad-dispatch.workflow.js`.
 
+#### Optional: dispatch through Orca (one worker and worktree per role)
+
+Check `command -v orca` (or `$ORCA_CLI_COMMAND`). Only when it resolves, offer this path once: each active role runs as an Orca worker in its own Git worktree, Claude Code or Codex, started in hand-off order. It needs `.squad/manifest.json` (written by the `squad-roster` export flow), which selects the agent CLI. You do **not** start any worker. Offer the plan instead:
+
+```sh
+PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m squad_portability.cli orca-dispatch \
+  --manifest .squad/manifest.json --roster .squad/roster.json --target "$PWD" \
+  --plan-file /tmp/squad-orca-plan.json
+```
+
+Show the preview, and only after the user confirms its `plan_id`, re-run with `--confirm-plan-id <plan_id>`. That writes `.squad/dispatch/orca/` (a `DISPATCH.md` with the exact `orca` commands, one self-contained spec per role built from the template above, and `dispatch.json`), and nothing else. The user, or an agent following Orca's orchestration skill, runs the commands. Tell the user plainly what this path loses: the PermissionRequest hook does not recognize an Orca worker as a role, so file ownership and the Step 0 gate are instructional there, and a worktree separates working copies without restricting writes. Full walkthrough: [`docs/orca.md`](../../docs/orca.md).
+
 ### Mode: Multi-use
 
 1. **Check Agent Teams.** Read `$CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` from environment (use Bash: `echo "$CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"`).
