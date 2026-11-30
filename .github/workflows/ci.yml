@@ -36,6 +36,30 @@ jobs:
       - name: Scan tracked source and fixtures for credential material
         run: bash tests/secret-scan.sh
 
+  shell-macos:
+    # The hooks and scripts run on the user's machine, and macOS is where they
+    # differ: bash 3.2, BSD userland, and a case-insensitive disk by default.
+    # The permission hook's path matching exists because of that last one.
+    name: bats (macos-latest)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install bats + jq
+        run: brew install bats-core jq
+
+      - name: Run bats suites under the system bash (3.2)
+        # Put /bin first so `env bash` resolves to the bash macOS ships, not a
+        # newer one from Homebrew. Fail loudly if that ever stops being 3.2,
+        # because then this job no longer tests what it claims to.
+        run: |
+          export PATH="/bin:$PATH"
+          case "$(bash -c 'echo "$BASH_VERSION"')" in
+            3.2.*) bash --version | head -1 ;;
+            *) echo "::error::expected the macOS system bash 3.2"; exit 1 ;;
+          esac
+          bats tests/*.bats
+
   shell:
     name: shellcheck + bats
     runs-on: ubuntu-latest

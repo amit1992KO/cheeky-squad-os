@@ -1,6 +1,6 @@
 # Compatibility and security
 
-Version 1.1.0 treats Claude Code and Codex as first-class outputs without pretending
+cheeky-squad-os treats Claude Code and Codex as first-class outputs without pretending
 their runtimes have identical control surfaces.
 
 ## Enforcement labels

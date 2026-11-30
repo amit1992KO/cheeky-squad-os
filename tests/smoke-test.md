@@ -1,4 +1,4 @@
-# Smoke test — cheeky-squad-os end-to-end (v1.1.0)
+# Smoke test — cheeky-squad-os end-to-end
 
 Copy-pasteable manual verification. Part I exercises portable Claude/Codex exports in
 temporary homes and package directories. Part II exercises every lifecycle skill, every

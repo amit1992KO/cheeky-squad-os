@@ -32,13 +32,17 @@ evidence.
 5. **Provider capability evolution.** Add mechanical Codex file ownership only if Codex
    exposes an official, testable per-role blocking mechanism. Until then ownership stays
    instructional and mutating roles stay sequential.
-6. **Windows support.** Replace or isolate Bash-dependent shared runtime pieces before
+6. **More runtimes.** Compile the same roster for Hermes Agent and OpenClaw, and emit an
+   Orca dispatch plan that starts each role as a worker in its own worktree. Each lands
+   behind the same rule as Codex: a capability is labelled mechanical only where the
+   runtime has a tested blocking mechanism.
+7. **Windows support.** Replace or isolate Bash-dependent shared runtime pieces before
    claiming Windows compatibility.
-7. **Remote roster transport.** Consider explicit encrypted/signed transport after local
+8. **Remote roster transport.** Consider explicit encrypted/signed transport after local
    receipts, collision policy, and private-state exclusions remain the default.
-8. **Public marketplace presence.** Separate product decision. Generation and release
+9. **Public marketplace presence.** Separate product decision. Generation and release
    tooling must never submit automatically.
-9. **Vendor onboarded-skill payloads.** Export packages currently carry only the
+10. **Vendor onboarded-skill payloads.** Export packages currently carry only the
    `onboarded_skills` manifest entries (name, source, local path, purpose, approval
    record) as part of the portable roster contract. The skill files themselves, under
    `.squad/skills/**`, are not copied into the snapshot — an exported squad's

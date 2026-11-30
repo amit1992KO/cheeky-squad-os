@@ -1,6 +1,6 @@
 # Portable squad exports
 
-Version 1.1.0 turns an authored squad into a content-addressed, vendored snapshot for
+The exporter turns an authored squad into a content-addressed, vendored snapshot for
 Claude Code, Codex, or both. Export does not create roles and does not change execution
 cadence. It is an `export` verb on the lifecycle skill that already owns the roster.
 

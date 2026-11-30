@@ -174,6 +174,33 @@ disciplines, one release.
   orphans. No internal jargon; this is the "show, don't narrate" lesson, applied by
   default. Mints no new hard rule either.
 
+### Security
+
+These fixes merged between 1.1.0 and 1.2.0 and first shipped in 1.2.0. They were
+missing from these notes when 1.2.0 was cut.
+
+- **Provisioning no longer word-splits or glob-expands a roster-controlled path
+  (#22).** `provision.sh` ran `cp -R $FROM` and `ln -s $FROM` unquoted, so a
+  `context.source` from the roster could inject arguments at execution time. Sources
+  are now quoted, `--`-terminated, resolved against the project root, and rejected when
+  they look like an option, contain a glob, or pass through a symlink.
+- **The permission hook defers on glob metacharacters in a Bash operand (#22).** A
+  textual `*` passed the workspace-prefix check and could expand to a symlink outside
+  the workspace.
+- **Hooks validate the whole manifest before enabling Claude runtime behavior (#22).**
+  `session-start.sh` and `user-prompt-submit.sh` checked only `schema_version`,
+  `runtime_owner`, and `providers`; they now apply the permission hook's strict
+  validation, with `squad.id` bounded to 63 characters.
+- **An unrecognized roster `schema_version` is rejected (#22)** instead of being read as
+  a legacy roster. Generated Claude agents resolve their goal from the vendored
+  snapshot and stop rather than fall back to a live `.squad/goal.md`.
+
+### Fixed
+
+- **`squad-verify` counts each owned file once and honors v2 exclusions (#21).**
+  `verify.sh` summed matches per include glob, so overlapping includes double-counted a
+  role's deliverables, and `file_ownership.exclude` was never consulted.
+
 ### Known limitations
 
 - **Skill payload vendoring is out of scope.** `onboarded_skills` manifest entries
