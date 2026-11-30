@@ -185,7 +185,10 @@ session, or generate a plugin:
 
 1. Read/canonicalize `.squad/roster.json` and read `.squad/goal.md`.
 2. Ask or infer only missing export decisions: stable namespaced squad ID, destination,
-   provider selection (Claude and Codex by default), and one selected runtime owner.
+   provider selection (Claude and Codex by default; Hermes Agent and OpenClaw on
+   request), and one selected runtime owner: `claude` or `codex`, or `none` when only
+   Hermes and OpenClaw are selected. Hermes supports `project` and `user`; OpenClaw only
+   `user`; neither supports `plugin`.
    Cadence comes from the goal and is not reinterpreted as destination.
 3. Draft `.squad/manifest.json` schema v2 and show it before any write.
 4. Run `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m squad_portability.cli plan`

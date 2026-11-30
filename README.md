@@ -5,12 +5,12 @@
 ### Ship the discipline, not the team.
 
 *Give it a goal. It builds the team that goal needs, holds that team to evidence, and
-packages the same roles for Claude Code, Codex, or both.*
+packages the same roles for Claude Code, Codex, Hermes Agent and OpenClaw.*
 
 [![CI](https://github.com/cheeky-amit/squad-os/actions/workflows/ci.yml/badge.svg)](https://github.com/cheeky-amit/squad-os/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.2.0-blue.svg)](CHANGELOG.md)
-[![Providers](https://img.shields.io/badge/providers-Claude_Code_%2B_Codex-6f42c1.svg)](docs/compatibility-security.md)
+[![Providers](https://img.shields.io/badge/providers-Claude_Code_%7C_Codex_%7C_Hermes_%7C_OpenClaw-6f42c1.svg)](docs/compatibility-security.md)
 
 **[Quickstart](#quickstart)** · **[How it works](#how-it-works)** ·
 **[Export](#export-a-squad)** · **[Examples](#examples)** ·
@@ -98,6 +98,8 @@ flowchart LR
   ROSTER --> EXPORT["squad-roster export"]
   EXPORT --> CLAUDE["Claude Code snapshot"]
   EXPORT --> CODEX["Codex snapshot"]
+  EXPORT --> HERMES["Hermes Agent skills"]
+  EXPORT --> OPENCLAW["OpenClaw skills"]
 ```
 
 Nine skills and three hooks. Five ideas carry most of the weight:
@@ -124,7 +126,11 @@ dispatched. [ARCHITECTURE.md](ARCHITECTURE.md) has the full design and
 ## Export a squad
 
 A squad you authored once can be compiled into a self-contained snapshot for Claude
-Code, Codex, or both. The snapshot works without this plugin installed.
+Code, Codex, Hermes Agent, OpenClaw, or any mix of them. The snapshot works without this
+plugin installed. Hermes exports to a project or your home; OpenClaw only to your home;
+neither has a plugin export. Neither can own the lifecycle hooks, so a squad exported
+only to them sets `runtime_owner` to `none`, and neither export edits a shared config
+file: its activation notes print what to add yourself.
 
 Inside Claude Code, ask `/squad-os:squad-roster` to export and it runs these
 steps for you. From a terminal:
@@ -196,6 +202,9 @@ Two limits worth knowing before you rely on it:
   yes. It never auto-approves files that configure an agent harness, git, or CI.
 - **Codex file ownership is instructional.** Codex exports do not register a
   file-scope gate, and Codex roles that write run one at a time.
+- **Hermes and OpenClaw exports carry no hooks.** Their roles are skills; tools, models
+  and file ownership per role are instructions, except an OpenClaw read-only role's tool
+  denial once you add its printed agent entry.
 
 The full matrix is in
 [docs/compatibility-security.md](docs/compatibility-security.md). To report a
@@ -209,7 +218,7 @@ vulnerability, see [SECURITY.md](SECURITY.md).
 | [LOGIC.md](LOGIC.md) | Decision flow of each hook and skill, as diagrams |
 | [docs/portability.md](docs/portability.md) | Export destinations, plans, receipts |
 | [docs/compatibility-security.md](docs/compatibility-security.md) | What each provider enforces |
-| [docs/providers/claude.md](docs/providers/claude.md), [codex.md](docs/providers/codex.md) | Activating an exported squad |
+| [docs/providers/claude.md](docs/providers/claude.md), [codex.md](docs/providers/codex.md), [hermes.md](docs/providers/hermes.md), [openclaw.md](docs/providers/openclaw.md) | Activating an exported squad |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | What is shipped and what is next |
 | [CHANGELOG.md](CHANGELOG.md) | Release history |
 

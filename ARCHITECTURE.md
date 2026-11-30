@@ -29,8 +29,12 @@ flowchart LR
   CONTRACT --> REGISTRY["adapter registry"]
   REGISTRY --> CLAUDE["Claude adapter"]
   REGISTRY --> CODEX["Codex adapter"]
+  REGISTRY --> HERMES["Hermes adapter"]
+  REGISTRY --> OPENCLAW["OpenClaw adapter"]
   CLAUDE --> PLAN["content-addressed plan"]
   CODEX --> PLAN
+  HERMES --> PLAN
+  OPENCLAW --> PLAN
   PLAN --> APPLY["confirmed atomic apply"]
   APPLY --> RECEIPT["ownership receipt"]
   RECEIPT --> VALIDATE["validate"]
@@ -42,7 +46,7 @@ flowchart LR
 | Layer | Owns | Must not own |
 | --- | --- | --- |
 | Neutral contracts | squad identity, cadence, destination, role purpose/description, ownership, capabilities, reasoning, environment shape | Claude Markdown, Codex TOML, filesystem targets |
-| Provider adapters | native role IDs, provider fields, model/tool/sandbox mapping, where their output sits under a target (`.claude/agents/`, `.codex/agents/`, `.agents/skills/`, plugin package layout), the paths they may own, provider artifact validation, activation notes | destination or target-root selection, confirmation, writes |
+| Provider adapters | native role IDs, provider fields, model/tool/sandbox mapping, where their output sits under a target (`.claude/agents/`, `.codex/agents/`, `.agents/skills/`, `.hermes/skills/`, `.openclaw/`, plugin package layout), the paths they may own, provider artifact validation, activation notes | destination or target-root selection, confirmation, writes |
 | Adapter registry | which adapter compiles each provider; fails closed on a provider with no adapter or a destination its adapter does not support | provider syntax, target state |
 | Export engine | path boundaries, complete plans, target state, receipts and the ownership rule derived from adapter layouts, rollback, validation, uninstall | role authoring, provider syntax, or branching on a provider's identity |
 
@@ -77,7 +81,8 @@ User/global is never the default.
 Exports vendor all static runtime material they need and have no continuing dependency
 on the generator. They are immutable until explicit re-export. One selected provider is
 the `runtime_owner`, preventing both provider packages from registering shared lifecycle
-behavior for the same snapshot.
+behavior for the same snapshot. Only Claude and Codex can own it; Hermes Agent and
+OpenClaw carry no lifecycle hooks, and an export of only them names `none`.
 
 Static runtime does not mean live squad state. `.squad/partner.md`, `.env*`, workspaces,
 worktrees, engagement/hand-off records, secrets, and caches are excluded by default.
@@ -91,7 +96,15 @@ plugin package does not directly install the generated custom-agent discovery su
 
 Codex v1 ownership is instructional, and mutating roles dispatch sequentially. The
 active Codex sandbox enforces its sandbox mode; no file-scope auto-approval hook is
-registered or claimed. See [docs/compatibility-security.md](docs/compatibility-security.md) for the
+registered or claimed.
+
+Hermes Agent and OpenClaw compile skills: a role skill per role and a lead skill that
+dispatches each role as a sub-agent (`delegate_task`, `sessions_spawn`). Hermes writes to
+a project's or the home's `.hermes/skills/`; OpenClaw writes to `~/.openclaw/skills/`
+plus one workspace `AGENTS.md` per role. Neither edits a shared config file; the lead
+skill's activation notes print what the human adds. Their per-role tools, models and
+file ownership are instructional, except an OpenClaw read-only role's tool denial once
+the human adds its entry. See [docs/compatibility-security.md](docs/compatibility-security.md) for the
 complete labeled matrix.
 
 ## What the plugin contains (and does not)
@@ -109,9 +122,9 @@ complete labeled matrix.
 | Verification report | — | Yes, by `squad-verify` | `.squad/verification.md` — per-signal evidence + met/partial/unmet verdict against the goal's Definition of done |
 | Partner model | — | Yes, by `squad-partner` | `.squad/partner.md` — the human's own brief about themselves, told not inferred (hard rule #12); one per project, survives every park/switch |
 | Portable manifest | — | Yes, by `squad-roster export` | `.squad/manifest.json` v2 separates cadence from destination and selects providers/runtime owner |
-| Provider-neutral roster | — | Yes, by `squad-role`/`squad-roster` | Schema v2 compiles to Claude and Codex; legacy rosters migrate only in memory |
+| Provider-neutral roster | — | Yes, by `squad-role`/`squad-roster` | Schema v2 compiles to Claude, Codex, Hermes Agent and OpenClaw; legacy rosters migrate only in memory |
 | Export plan/receipt | — | Yes, by `squad-export` | Complete hash-bound mutation preview and exact file ownership ledger |
-| Claude/Codex export artifacts | — | Yes, by adapters | Project/user discovery or standalone package; vendored snapshot, never auto-installed |
+| Provider export artifacts | — | Yes, by adapters | Project/user discovery or standalone package; vendored snapshot, never auto-installed |
 
 The plugin is **discipline**. Everything else is **generated** from the user's goal.
 

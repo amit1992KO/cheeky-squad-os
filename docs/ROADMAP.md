@@ -17,6 +17,7 @@ evidence.
 | Scoped export | Shipped in 1.1.0 | Session/project/user/plugin plan-confirm-apply flow |
 | Safe lifecycle | Shipped in 1.1.0 | Hash-bound plans, receipts, rollback, validation, conservative uninstall |
 | Standalone portability | Shipped in 1.1.0 | Fresh-home packages work without the generator installed |
+| Hermes Agent and OpenClaw compilation | Unreleased | Skill goldens, plan goldens, receipt round trips; format research in `docs/research/`; not yet loaded by a real runtime |
 | Honest provider governance | Shipped in 1.1.0 | Capability matrix labels mechanical, sandbox, instructional, unsupported |
 
 ## Next priorities
@@ -32,10 +33,13 @@ evidence.
 5. **Provider capability evolution.** Add mechanical Codex file ownership only if Codex
    exposes an official, testable per-role blocking mechanism. Until then ownership stays
    instructional and mutating roles stay sequential.
-6. **More runtimes.** Compile the same roster for Hermes Agent and OpenClaw, and emit an
-   Orca dispatch plan that starts each role as a worker in its own worktree. Each lands
-   behind the same rule as Codex: a capability is labelled mechanical only where the
-   runtime has a tested blocking mechanism.
+6. **More runtimes.** Hermes Agent (project, user) and OpenClaw (user) exports are
+   implemented as skill bundles and await a smoke test in each real CLI. Still open: a
+   Hermes `pre_tool_call` shell hook and an OpenClaw `before_tool_call` plugin that port
+   the file-scope gate, which would make either a valid runtime owner, and an Orca
+   dispatch plan that starts each role as a worker in its own worktree. Each lands behind
+   the same rule as Codex: a capability is labelled mechanical only where the runtime has
+   a tested blocking mechanism.
 7. **Windows support.** Replace or isolate Bash-dependent shared runtime pieces before
    claiming Windows compatibility.
 8. **Remote roster transport.** Consider explicit encrypted/signed transport after local
@@ -55,7 +59,7 @@ evidence.
 - Silent global installation or auto-enablement.
 - Treating `project` output as a plugin package.
 - Ongoing generated-package dependency on this repository.
-- Claiming identical enforcement across Claude and Codex.
+- Claiming identical enforcement across providers.
 - Exporting partner models, secrets, workspaces, or live engagement state by default.
 
 ## Release evidence
@@ -69,6 +73,7 @@ Every release keeps Ubuntu and macOS CI green and runs:
 - path-boundary, receipt, rollback, idempotency, uninstall-preservation, and fresh-home
   package tests;
 - version consistency and secret scanning;
-- real Claude and Codex smoke tests appropriate to each provider surface.
+- real Claude and Codex smoke tests appropriate to each provider surface, and Hermes
+  Agent and OpenClaw smoke tests once their exports have been loaded by those CLIs.
 
 Synthesis summarizes; verification decides. That standard applies to the product too.

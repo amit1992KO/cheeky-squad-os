@@ -5,6 +5,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **Export to Hermes Agent and OpenClaw.** `providers` accepts `hermes` and `openclaw`.
+  Hermes exports to `project` (`.hermes/skills/`, active after `hermes skills trust`)
+  and `user` (`~/.hermes/skills/`); OpenClaw exports to `user` (`~/.openclaw/skills/`
+  plus one workspace `AGENTS.md` per role). Each writes a role skill per role and a lead
+  skill whose `references/ACTIVATION.md` holds the manual steps, including the
+  `openclaw.json` entries to paste for optional role agents. Neither edits a shared
+  config file, neither has a `plugin` export, and neither registers lifecycle hooks.
+  Formats come from `docs/research/2026-11-hermes-openclaw-formats.md`; no export has
+  been loaded by a real Hermes or OpenClaw runtime yet. See `docs/providers/hermes.md`
+  and `docs/providers/openclaw.md`.
+- **`runtime_owner: "none"`.** Only Claude and Codex can own the shared lifecycle
+  runtime. A manifest naming `hermes` or `openclaw` as owner is rejected with a reason,
+  and a manifest that selects only those two names `none`. The Claude hooks now accept a
+  Claude-owned manifest that also selects the new providers.
+
 ### Changed (breaking)
 
 - **The product is now Squad OS.** The plugin and marketplace ID is `squad-os`, the
