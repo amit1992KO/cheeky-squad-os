@@ -261,7 +261,7 @@ def test_claude_owner_requires_complete_runtime_hooks(
 def test_manifest_and_roster_cadence_must_match(manifest: SquadManifest, roster: Roster) -> None:
     mismatched = replace(roster, execution_mode=ExecutionMode.EVERGREEN)
 
-    with pytest.raises(ContractError, match="execution_mode must match"):
+    with pytest.raises(ContractError, match="execution modes must match"):
         compile_claude_agents(manifest, mismatched)
 
 

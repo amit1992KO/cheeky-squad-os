@@ -7,10 +7,15 @@ equivalent user directories.
 
 from __future__ import annotations
 
-import json
 from collections.abc import Mapping
 from pathlib import PurePosixPath
 
+from squad_portability.adapters.base import (
+    active_roles,
+    canonical_roster,
+    json_string,
+    runtime_path,
+)
 from squad_portability.contracts import (
     Capability,
     CodexOverride,
@@ -24,7 +29,7 @@ from squad_portability.contracts import (
 )
 from squad_portability.errors import ContractError
 from squad_portability.json_io import pretty_json
-from squad_portability.migration import load_roster
+from squad_portability.layout import snapshot_prefix
 from squad_portability.namespace import (
     provider_dispatch_skill_id,
     provider_namespace,
@@ -61,7 +66,7 @@ def compile_codex_agents(manifest: SquadManifest, roster: Roster | object) -> di
     canonical = _canonical_roster(manifest, roster)
     return {
         f"agents/{codex_role_id(manifest, role)}.toml": _agent_toml(manifest, role)
-        for role in _active_roles(canonical)
+        for role in active_roles(canonical)
     }
 
 
@@ -73,7 +78,7 @@ def compile_codex_skills(manifest: SquadManifest, roster: Roster | object) -> di
         f"skills/{provider_role_skill_id(manifest.squad.id, role.id)}/SKILL.md": (
             _role_skill(manifest, role)
         )
-        for role in _active_roles(canonical)
+        for role in active_roles(canonical)
     }
 
 
@@ -91,7 +96,7 @@ def compile_codex_plugin(
     """
 
     canonical = _canonical_roster(manifest, roster)
-    roles = _active_roles(canonical)
+    roles = active_roles(canonical)
     plugin_name = provider_namespace(manifest.squad.id)
     mutating = any(_is_mutating(role) for role in roles)
     source_description = manifest.squad.description or (
@@ -153,7 +158,7 @@ def compile_codex_plugin(
         }
     )
     for path, content in sorted(runtime_files.items()):
-        _validate_runtime_path(path)
+        runtime_path(path)
         if is_private_runtime_path(PurePosixPath(path)):
             raise ContractError(f"runtime file path {path!r} is private or live state")
         if not isinstance(content, bytes):
@@ -174,14 +179,7 @@ def compile_codex_plugin(
 def _canonical_roster(manifest: SquadManifest, roster: Roster | object) -> Roster:
     if Provider.CODEX not in manifest.providers:
         raise ContractError("manifest.providers must select codex for Codex compilation")
-    canonical = roster if isinstance(roster, Roster) else load_roster(roster)
-    if manifest.execution_mode is not canonical.execution_mode:
-        raise ContractError("manifest and roster execution modes must match")
-    return canonical
-
-
-def _active_roles(roster: Roster) -> tuple[Role, ...]:
-    return tuple(sorted((role for role in roster.roles if role.active), key=lambda role: role.id))
+    return canonical_roster(manifest, roster)
 
 
 def _is_mutating(role: Role) -> bool:
@@ -220,21 +218,17 @@ def _reasoning_effort(role: Role) -> ReasoningEffort:
 def _agent_toml(manifest: SquadManifest, role: Role) -> bytes:
     override = _codex_override(role)
     lines = [
-        f"name = {_toml_string(codex_role_id(manifest, role))}",
-        f"description = {_toml_string(role.description)}",
-        f"developer_instructions = {_toml_string(_developer_instructions(manifest, role))}",
+        f"name = {json_string(codex_role_id(manifest, role))}",
+        f"description = {json_string(role.description)}",
+        f"developer_instructions = {json_string(_developer_instructions(manifest, role))}",
     ]
     if override is not None and override.model is not None:
-        lines.append(f"model = {_toml_string(override.model)}")
+        lines.append(f"model = {json_string(override.model)}")
     effort = _reasoning_effort(role)
     if effort is not ReasoningEffort.INHERIT:
-        lines.append(f"model_reasoning_effort = {_toml_string(effort.value)}")
-    lines.append(f"sandbox_mode = {_toml_string(_sandbox_mode(role))}")
+        lines.append(f"model_reasoning_effort = {json_string(effort.value)}")
+    lines.append(f"sandbox_mode = {json_string(_sandbox_mode(role))}")
     return ("\n".join(lines) + "\n").encode("utf-8")
-
-
-def _toml_string(value: str) -> str:
-    return json.dumps(value, ensure_ascii=False)
 
 
 def _developer_instructions(manifest: SquadManifest, role: Role) -> str:
@@ -312,7 +306,7 @@ def _role_skill(manifest: SquadManifest, role: Role) -> bytes:
     body = (
         "---\n"
         f"name: {role_id}\n"
-        f"description: {_yaml_string(_skill_description(role.description))}\n"
+        f"description: {json_string(_skill_description(role.description))}\n"
         "---\n\n"
         f"# {role_id}\n\n"
         "Apply the following packaged role instructions to the current task.\n\n"
@@ -328,7 +322,7 @@ def _dispatch_skill(manifest: SquadManifest, roles: tuple[Role, ...]) -> bytes:
         "---",
         f"name: {skill_name}",
         "description: "
-        + _yaml_string(_skill_description(f"Dispatch the packaged {manifest.squad.name} squad")),
+        + json_string(_skill_description(f"Dispatch the packaged {manifest.squad.name} squad")),
         "---",
         "",
         f"# Dispatch {manifest.squad.name}",
@@ -354,10 +348,6 @@ def _dispatch_skill(manifest: SquadManifest, roles: tuple[Role, ...]) -> bytes:
     return ("\n".join(sections) + "\n").encode("utf-8")
 
 
-def _yaml_string(value: str) -> str:
-    return json.dumps(value, ensure_ascii=False)
-
-
 def _bounded_text(value: str, limit: int) -> str:
     if len(value) <= limit:
         return value
@@ -369,12 +359,10 @@ def _skill_description(value: str) -> str:
 
 
 def _snapshot_prefix(manifest: SquadManifest) -> str:
-    namespace = provider_namespace(manifest.squad.id)
-    if manifest.destination is Destination.PROJECT:
-        return f".squad/exports/{namespace}"
+    prefix = snapshot_prefix(manifest.destination, provider_namespace(manifest.squad.id))
     if manifest.destination is Destination.USER:
-        return f"${{HOME}}/.squad/squads/{namespace}"
-    return ".squad"
+        return f"${{HOME}}/{prefix}"
+    return prefix
 
 
 def _role_context_instructions(manifest: SquadManifest, role: Role) -> list[str]:
@@ -409,17 +397,3 @@ def _dispatch_context_instructions(manifest: SquadManifest) -> list[str]:
         "status. Never substitute live `.squad/goal.md` or role-goal files for the "
         "vendored snapshot.",
     ]
-
-
-def _validate_runtime_path(path: str) -> None:
-    candidate = PurePosixPath(path)
-    if (
-        not path
-        or "\\" in path
-        or candidate.is_absolute()
-        or path != candidate.as_posix()
-        or any(part in {"", ".", ".."} for part in candidate.parts)
-    ):
-        raise ContractError(
-            f"runtime file path {path!r} must be a normalized relative path without traversal"
-        )

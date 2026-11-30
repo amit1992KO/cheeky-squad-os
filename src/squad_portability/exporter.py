@@ -22,11 +22,9 @@ from squad_portability.contracts import (
     SquadManifest,
 )
 from squad_portability.json_io import canonical_json_bytes, pretty_json, sha256_bytes
+from squad_portability.layout import provider_role_map, snapshot_prefix
 from squad_portability.migration import load_roster
-from squad_portability.namespace import (
-    provider_namespace,
-    provider_role_id,
-)
+from squad_portability.namespace import provider_namespace
 from squad_portability.plan import ExportPlan, build_export_plan
 from squad_portability.receipt import (
     ExportReceipt,
@@ -279,16 +277,8 @@ def _json_bytes(value: object) -> bytes:
     return pretty_json(value).encode("utf-8")  # type: ignore[arg-type]
 
 
-def _snapshot_prefix(destination: Destination, namespace: str) -> str:
-    if destination is Destination.PROJECT:
-        return f".squad/exports/{namespace}"
-    if destination is Destination.USER:
-        return f".squad/squads/{namespace}"
-    return ".squad"
-
-
 def _canonical_paths(destination: Destination, namespace: str) -> tuple[str, str, str]:
-    prefix = _snapshot_prefix(destination, namespace)
+    prefix = snapshot_prefix(destination, namespace)
     receipt = (
         f".squad/receipts/{namespace}.json"
         if destination is Destination.USER
@@ -595,7 +585,7 @@ def _validate_owned_namespaces(
 
     if destination not in {Destination.PROJECT, Destination.USER}:
         return
-    canonical_prefix = f"{_snapshot_prefix(destination, namespace)}/"
+    canonical_prefix = f"{snapshot_prefix(destination, namespace)}/"
     _, _, receipt = _canonical_paths(destination, namespace)
     agent_marker = f"{namespace}--"
     # A skill directory needs its kind marker, not just "<namespace>-": a squad
@@ -671,7 +661,7 @@ def _validate_artifacts(
             namespace=namespace,
         )
 
-    context_index = f"{_snapshot_prefix(destination, namespace)}/context/index.json"
+    context_index = f"{snapshot_prefix(destination, namespace)}/context/index.json"
     if context_index not in files:
         raise ExportError("export output is missing its authored-context index")
     _validate_context_index(files[context_index], files, roster, destination, namespace)
@@ -726,10 +716,10 @@ def _validate_artifacts(
             _validate_codex_agent(path, files[path], namespace)
 
     if destination in {Destination.PROJECT, Destination.USER}:
-        role_map = f"{_snapshot_prefix(destination, namespace)}/provider-role-map.json"
+        role_map = f"{snapshot_prefix(destination, namespace)}/provider-role-map.json"
         if role_map not in files:
             raise ExportError("installed output is missing its provider role map")
-        _validate_provider_role_map(files[role_map], manifest, roster, namespace)
+        _validateprovider_role_map(files[role_map], manifest, roster, namespace)
 
     if destination is Destination.PLUGIN:
         required_common = {
@@ -777,11 +767,11 @@ def _validate_codex_marketplace(content: bytes, *, namespace: str, nested_manife
         raise ExportError("Codex marketplace source does not match the generated plugin")
 
 
-def _validate_provider_role_map(
+def _validateprovider_role_map(
     content: bytes, manifest: SquadManifest, roster: Roster, namespace: str
 ) -> None:
     value = json.loads(content)
-    expected = json.loads(_provider_role_map(manifest, roster))
+    expected = json.loads(provider_role_map(manifest, roster))
     if value != expected:
         raise ExportError("provider role map does not match the canonical active roles")
     roles = value.get("roles") if isinstance(value, dict) else None
@@ -818,7 +808,7 @@ def _validate_context_index(
     if set(entries) != {role.id for role in roster.roles}:
         raise ExportError("context index role entries do not match the roster")
 
-    prefix = _snapshot_prefix(destination, namespace)
+    prefix = snapshot_prefix(destination, namespace)
     records = [squad_goal, *entries.values()]
     allowed_statuses = {"included", "missing", "not-declared", "source-unavailable"}
     for record in records:
@@ -864,23 +854,10 @@ def _validate_codex_agent(path: str, content: bytes, namespace: str) -> None:
         raise ExportError(f"Codex agent name does not match its namespaced path: {path}")
 
 
-def _provider_role_map(manifest: SquadManifest, roster: Roster) -> bytes:
-    roles = {
-        provider_role_id(manifest.squad.id, role.id): role.id
-        for role in sorted((item for item in roster.roles if item.active), key=lambda item: item.id)
-    }
-    return _json_bytes(
-        {
-            "schema_version": 1,
-            "roles": roles,
-        }
-    )
-
-
 def _mount_context(
     target: dict[str, bytes], destination: Destination, namespace: str, context: ContextSnapshot
 ) -> None:
-    prefix = _snapshot_prefix(destination, namespace)
+    prefix = snapshot_prefix(destination, namespace)
     _add_engine_output(target, f"{prefix}/context/index.json", context.index)
     for path, content in context.files:
         _add_engine_output(target, f"{prefix}/{path}", content)
@@ -930,10 +907,8 @@ def _render_desired_files(
     _add_engine_output(rendered, roster_path, roster_bytes)
     _mount_context(rendered, manifest.destination, namespace, context)
     if manifest.destination in {Destination.PROJECT, Destination.USER}:
-        role_map_path = (
-            f"{_snapshot_prefix(manifest.destination, namespace)}/provider-role-map.json"
-        )
-        _add_engine_output(rendered, role_map_path, _provider_role_map(manifest, roster))
+        role_map_path = f"{snapshot_prefix(manifest.destination, namespace)}/provider-role-map.json"
+        _add_engine_output(rendered, role_map_path, provider_role_map(manifest, roster))
     if manifest.destination is Destination.PLUGIN:
         for path, content in {
             "ACTIVATION.md": _activation_bytes(manifest),
