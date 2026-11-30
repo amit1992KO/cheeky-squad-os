@@ -75,11 +75,21 @@
 # `inferred`/`assumed` (world.sh's per-owner research grade ceiling), is
 # invalid and excluded here exactly as hard rule #13 requires it be excluded
 # from every prompt. Validity is therefore NOT owner-independent, which is
-# why parse_claims_file takes the owner as its second argument. A trailing HTML comment is stripped from every field value before
-# any of that is judged — templates/world-claims.md's own annotations make
-# that the difference between a belief and a silent no-op. Any drift between
-# this and world.sh's own notion of "valid" is a defect to fix in both
-# scripts, not a reason to couple them.
+# why parse_claims_file takes the owner as its second argument. A trailing
+# HTML comment is stripped from every field value before any of that is
+# judged — templates/world-claims.md's own annotations make that the
+# difference between a belief and a silent no-op.
+#
+# Each claims file is also read through the SAME cleaned view world.sh reads
+# (the file is untrusted text): belief blocks inside HTML comments or code
+# fences are hidden text and never counted, and every control character
+# (C0 or DEL, a lone CR included; one CR at the end of a line is CRLF and
+# just goes) becomes a space, in the values and in the owner taken from a
+# file name. That rule is MIRRORED here, not sourced — CLEAN_FILTER and the
+# hidden-text rules in parse_claims_file are copies of world.sh's — so a
+# change to one is a change to the other. Any drift between this and
+# world.sh's own notion of "valid" is a defect to fix in both scripts, not a
+# reason to couple them.
 #
 # THE LOAD-BEARING COMPUTATION (hard rule #14/#15, FIX-1) — a role can never
 # mint the human's ruling. escalations_open is computed from two inputs
@@ -605,6 +615,16 @@ fi
 WORLD_DIR=".squad/world"
 WORLD_CONFLICTS=""   # unset string = omit the field entirely (dir absent)
 
+# CLEAN_FILTER — the one cleaning rule every claims file passes through before
+# it is parsed, copied from skills/squad-world/scripts/world.sh (its "Clean the
+# input" step) so both scripts read the same text; change one, change both.
+# One CR at the end of a line is dropped (a CRLF file reads as an LF file);
+# every other C0 control character (tab and a lone CR included) and DEL becomes
+# a space, and the usual trimming then applies. jq reads the file as raw text,
+# which also turns invalid UTF-8 into U+FFFD. verify.sh is a separate script
+# on purpose (see the header), so this is mirrored here, not sourced.
+CLEAN_FILTER='rtrimstr("\r") | explode | map(if . < 32 or . == 127 then 32 else . end) | implode'
+
 # parse_claims_file <file> <owner> → one TSV line per "## Belief: <key>" block:
 #   valid|invalid<TAB>key<TAB>status
 # status defaults to "live" when the block has no Status: line (the belief
@@ -622,7 +642,7 @@ WORLD_CONFLICTS=""   # unset string = omit the field entirely (dir absent)
 # squad-world would not show them, because one of its two claimants was a
 # block the ceiling had already excluded from existence.
 parse_claims_file() {
-  awk -v owner="$2" '
+  jq -Rr "$CLEAN_FILTER" 2>/dev/null < "$1" | awk -v owner="$2" '
     # fieldval(<line>, <label>) → the field value with the label, any
     # trailing HTML comment, and surrounding whitespace removed. The comment
     # strip is load-bearing and matches world.sh exactly: templates/
@@ -637,6 +657,28 @@ parse_claims_file() {
       sub(/[[:space:]]+$/, "", v)
       return v
     }
+    # fence_open / fence_close: a fence opens on a line of three or more
+    # backticks or tildes (the info string of a backtick fence has no
+    # backtick) and closes on a line of the same character, at least as long,
+    # with nothing after it but spaces. Copied from world.sh parse_file so
+    # the two scripts hide exactly the same text. No apostrophes in awk
+    # comments: this program sits inside single quotes.
+    function fence_open(line,    t, c, n) {
+      t = line; sub(/^ */, "", t)
+      c = substr(t, 1, 1); n = 0
+      while (substr(t, n + 1, 1) == c) n++
+      if (n < 3) return 0
+      if (c == "`" && index(substr(t, n + 1), "`") > 0) return 0
+      fch = c; flen = n
+      return 1
+    }
+    function fence_close(line,    t, n) {
+      if (line !~ /^(   |  | )?(```|~~~)/) return 0
+      t = line; sub(/^ */, "", t)
+      n = 0
+      while (substr(t, n + 1, 1) == fch) n++
+      return n >= flen && substr(t, n + 1) ~ /^[ \t]*$/
+    }
     function flush() {
       if (key != "") {
         ok = (has_claim && has_source && has_observed && grade_ok && status_ok)
@@ -645,6 +687,22 @@ parse_claims_file() {
     }
     BEGIN { key = ""; has_claim = 0; has_source = 0; has_observed = 0
             grade_ok = 0; status = "live"; status_ok = 1 }
+    # Hidden text is skipped whole, exactly as world.sh does, so the two
+    # scripts count the same ledger: a comment block starts on a line that
+    # begins (after up to three spaces) with the comment opener and ends at
+    # the end of the first line containing the closer, opening line included;
+    # a fenced block runs to its closing fence, or to the end of the file.
+    # Nothing inside either is a heading, a field or a block. Comment first,
+    # then fence: inside a comment a fence marker is comment text, and inside
+    # a fence a comment marker is code.
+    incomment { if (index($0, "-->") > 0) incomment = 0; next }
+    infence   { if (fence_close($0)) infence = 0; next }
+    /^(   |  | )?<!--/ {
+      t = $0; sub(/^ *<!--/, "", t)
+      if (index(t, "-->") == 0) incomment = 1
+      next
+    }
+    /^(   |  | )?(```|~~~)/ && fence_open($0) { infence = 1; next }
     /^##[[:space:]]+Belief:[[:space:]]*/ {
       flush()
       key = $0
@@ -684,7 +742,7 @@ parse_claims_file() {
       status_ok = (status == "live" || status == "superseded" || status == "retired")
     }
     END { flush() }
-  ' "$1" 2>/dev/null
+  ' 2>/dev/null
 }
 
 # claims_live_keys <file> <owner> → one "key<TAB>owner" line per valid,
@@ -731,7 +789,11 @@ if [ -d "$WORLD_DIR" ]; then
     CBASE=$(basename "$CFILE")
     case "$CBASE" in
       claims-*.md)
-        COWNER="${CBASE#claims-}"
+        # The owner folds control characters to spaces, as world.sh folds
+        # it, so two file names that world.sh reads as one owner are one
+        # owner here too.
+        COWNER=$(printf '%s' "$CBASE" | tr '\001-\037\177' ' ')
+        COWNER="${COWNER#claims-}"
         COWNER="${COWNER%.md}"
         ;;
       *) continue ;;  # not a claims file — ignore any stray file under world/

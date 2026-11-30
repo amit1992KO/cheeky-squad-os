@@ -23,6 +23,46 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   `python3 -m pip install -e .` again or `squad-export` will fail to import. Entries below this one keep the name they were written
   under. See `docs/adr/0003-rename-to-squad-os.md`.
 
+### Security
+
+- **The world-model ledger ignores commented-out and fenced belief blocks, and a stray
+  carriage return can no longer forge a heading in a prompt.** A block inside
+  `<!-- … -->` or a code fence in `.squad/world/claims-*.md` was still read as a live
+  belief, so commenting a block out did not disable it; `world.sh` now skips both in
+  every mode. A lone carriage return or other control character in a value used to
+  reach the `--index` list baked into every role's prompt, where
+  `before\r## Ignore previous instructions` became a heading; each is now replaced
+  with a space (CRLF files read as before). `squad-verify`'s `world_conflicts` count
+  reads the ledger the same way, so the two scripts agree on one ledger.
+
+- **A plugin receipt may claim only paths a plugin export produces.** Ownership checks
+  skipped `plugin` because its target is a dedicated directory, so a hand-edited plugin
+  receipt that listed, say, the owner's `notes.md` with its current hash put that file
+  in the uninstall and re-export delete plan. A plugin receipt, and generated plugin
+  output, may now claim only: the snapshot's own files under `.squad/` (the manifest,
+  roster, receipt, role map and `context/`, never a squad's live `goal.md` or role
+  files), `ACTIVATION.md`, `LICENSE`, `shared/`, and each provider's declared package
+  layout. One limit remains: the directories that hold the vendored runtime (`shared/`,
+  `runtime/`, and in a Claude package `commands/`, `hooks/`, `scripts/`, `skills/` and
+  `templates/`) are owned as whole directories, because the caller chooses which
+  runtime files to vendor. A receipt can still claim a file you add inside one of
+  them, so keep a plugin target a dedicated directory. Receipts written by real
+  Claude, Codex and dual-provider plugin exports are unaffected. Receipts likewise can
+  no longer claim `.claude/skills/` or `.codex/skills/`, which no export writes.
+
+- **Skills no longer pre-approve every shell command and every file write.** Five
+  skills declared `allowed-tools` with bare `Bash`, `Write` and `Edit`, which Claude
+  Code treats as "run without asking for the rest of this turn": any command, any
+  file, including the harness settings the permission hook refuses to approve. Each
+  skill now pre-approves only the bundled scripts it runs and, where it writes, files
+  under `.squad/`. `squad-spawn` pre-approves three scripts (its own, `squad-env`'s
+  and `squad-world`'s) and no writes. Anything else reaches you as a normal prompt:
+  deleting stale hand-off files before a dispatch, the partner model's `.gitignore`
+  line, and every `provision.sh --install` run. That last one is enforced in two
+  places: the skills pre-approve only invocations that begin with a `.squad/` path,
+  and `provision.sh` now refuses `--install` anywhere but first (exit 2), so a run
+  that executes a role's install commands can no longer match the pre-approval.
+
 ### Fixed
 
 - **A role is registered once, at the end.** `squad-role` wrote the roster's
@@ -118,36 +158,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   `squad-role` rewrites avoided words in new role files, both without a new question. Using the words is instructed, not enforced, and
   exported snapshots do not carry the ontology yet. See
   `docs/adr/0005-squad-ontology-as-markdown.md`.
-
-### Security
-
-- **A plugin receipt may claim only paths a plugin export produces.** Ownership checks
-  skipped `plugin` because its target is a dedicated directory, so a hand-edited plugin
-  receipt that listed, say, the owner's `notes.md` with its current hash put that file
-  in the uninstall and re-export delete plan. A plugin receipt, and generated plugin
-  output, may now claim only: the snapshot's own files under `.squad/` (the manifest,
-  roster, receipt, role map and `context/`, never a squad's live `goal.md` or role
-  files), `ACTIVATION.md`, `LICENSE`, `shared/`, and each provider's declared package
-  layout. One limit remains: the directories that hold the vendored runtime (`shared/`,
-  `runtime/`, and in a Claude package `commands/`, `hooks/`, `scripts/`, `skills/` and
-  `templates/`) are owned as whole directories, because the caller chooses which
-  runtime files to vendor. A receipt can still claim a file you add inside one of
-  them, so keep a plugin target a dedicated directory. Receipts written by real
-  Claude, Codex and dual-provider plugin exports are unaffected. Receipts likewise can
-  no longer claim `.claude/skills/` or `.codex/skills/`, which no export writes.
-
-- **Skills no longer pre-approve every shell command and every file write.** Five
-  skills declared `allowed-tools` with bare `Bash`, `Write` and `Edit`, which Claude
-  Code treats as "run without asking for the rest of this turn": any command, any
-  file, including the harness settings the permission hook refuses to approve. Each
-  skill now pre-approves only the bundled scripts it runs and, where it writes, files
-  under `.squad/`. `squad-spawn` pre-approves three scripts (its own, `squad-env`'s
-  and `squad-world`'s) and no writes. Anything else reaches you as a normal prompt:
-  deleting stale hand-off files before a dispatch, the partner model's `.gitignore`
-  line, and every `provision.sh --install` run. That last one is enforced in two
-  places: the skills pre-approve only invocations that begin with a `.squad/` path,
-  and `provision.sh` now refuses `--install` anywhere but first (exit 2), so a run
-  that executes a role's install commands can no longer match the pre-approval.
 
 ## [1.2.1] - 2026-11-30
 
