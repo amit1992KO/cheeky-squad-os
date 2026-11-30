@@ -497,3 +497,37 @@ b.md"
   [ "$(printf '%s\n' "$output" | wc -l | tr -d ' ')" -eq 5 ]
   printf '%s\n' "$output" | tail -n 1 | jq -e '. == {"summary":true,"files":1,"drift":2,"skipped":2}'
 }
+
+# --- invalid UTF-8 ---------------------------------------------------------------------------
+
+# valid_utf8 — fails if $output holds an invalid UTF-8 sequence (jq -R
+# replaces each one, so a round trip through it changes nothing only when
+# there was none).
+valid_utf8() {
+  [ "$(printf '%s\n' "$output" | jq -Rr .)" = "$output" ]
+}
+
+@test "an invalid UTF-8 byte becomes U+FFFD and never reaches any output" {
+  write_ontology "$(term latin-term $'Caf\351' thing $'A Latin-1 caf\351 order.' $'Avoid: bad\300word')"
+  run_onto
+  valid_utf8
+  lines_of term | jq -e '.label == "Caf�" and .definition == "A Latin-1 caf� order."
+    and .avoid == ["bad�word"]'
+  run_onto --index
+  valid_utf8
+  run_onto --skos
+  valid_utf8
+  expected='@prefix skos: <http://www.w3.org/2004/02/skos/core#> .
+@prefix term: <urn:squad-os:term:> .
+
+term:latin-term a skos:Concept ;
+    skos:prefLabel "Caf'$'\357\277\275''" ;
+    skos:definition "A Latin-1 caf'$'\357\277\275'' order." ;
+    skos:hiddenLabel "bad'$'\357\277\275''word" .'
+  [ "$output" = "$expected" ]
+  # Some file systems refuse such a name, so the path need not exist: the
+  # skipped line carries it too.
+  run_args --check "n"$'\377'".md"
+  valid_utf8
+  [ "$(lines_of skipped)" = '{"skipped":"n'$'\357\277\275''.md"}' ]
+}
