@@ -5,6 +5,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-11-30
+
+A security release. Update with `/plugin marketplace update cheeky-squad-os`, then
+`claude plugin update cheeky-squad-os@cheeky-squad-os`.
+
 ### Security
 
 - **A receipt can no longer claim files outside the squad's namespace.** A receipt is
