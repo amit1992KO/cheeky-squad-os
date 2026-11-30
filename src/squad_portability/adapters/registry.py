@@ -11,6 +11,7 @@ from squad_portability.adapters.base import AgentCompiler, PluginCompiler, Provi
 from squad_portability.adapters.claude import ClaudeAdapter
 from squad_portability.adapters.codex import CodexAdapter
 from squad_portability.adapters.hermes import HermesAdapter
+from squad_portability.adapters.openclaw import OpenClawAdapter
 from squad_portability.contracts import Destination, Provider
 from squad_portability.errors import ExportError
 
@@ -44,7 +45,9 @@ class AdapterRegistry:
         return adapter
 
 
-DEFAULT_ADAPTERS = AdapterRegistry((ClaudeAdapter(), CodexAdapter(), HermesAdapter()))
+DEFAULT_ADAPTERS = AdapterRegistry(
+    (ClaudeAdapter(), CodexAdapter(), HermesAdapter(), OpenClawAdapter())
+)
 
 
 @dataclass(frozen=True)
