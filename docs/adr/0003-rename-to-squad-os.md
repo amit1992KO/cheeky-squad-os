@@ -28,7 +28,8 @@ It is a clean break. A Claude Code plugin has exactly one name, so the old plugi
 cannot be kept as an alias, and no compatibility shim is shipped.
 
 What does not change: the `squad-export` command, the nine skill names, every file
-under `.squad/`, the manifest and roster schemas, and receipts. The repository owner
+under `.squad/`, the shape of the manifest and roster schemas (only their `$id`
+moves, see below), and receipts. The repository owner
 (`cheeky-amit`) and the copyright holder are a person's account and name, not the
 product, and stay.
 

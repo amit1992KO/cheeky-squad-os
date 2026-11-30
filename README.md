@@ -39,7 +39,6 @@ Seats: 5/5
 ```
 
 ```mermaid
-```mermaid
 graph TD
   goal["🎯 Kettleworks acquisition cost to $58 or under by mid-November, on numbers everyone trusts"]
   studio-producer["studio-producer<br/>Runs the program and owns everything the client sees<br/>skills: 2"]
@@ -103,8 +102,8 @@ flowchart LR
 
 Nine skills and three hooks. Five ideas carry most of the weight:
 
-1. **One goal, written down.** Every role reads the same `.squad/goal.md`. A prompt that
-   drifts from it is tagged, so the drift is visible.
+1. **One goal, written down.** Every role reads the same `.squad/goal.md`, and
+   every prompt you send carries a reminder of it.
 2. **Five seats.** A squad holds at most five active roles. A plan that wants a sixth is
    consolidated, not exempted.
 3. **Roles own files.** Each role declares the paths it may write. Writes inside that
@@ -142,12 +141,12 @@ squad-export plan \
 
 ```json
 {
-  "plan_id": "8a7b2cffcd46e384…",
+  "plan_id": "b8a38dec58f2a3c0…",
   "deletes": [],
   "writes": [
-    { "path": ".claude/agents/acme-dportability-hdemo--evidence-reader.md", "size": 2276 },
-    { "path": ".codex/agents/acme-dportability-hdemo--evidence-reader.toml", "size": 1374 },
-    { "path": ".agents/skills/acme-dportability-hdemo-role-evidence-hreader/SKILL.md", "size": 1408 }
+    { "path": ".claude/agents/acme-dportability-hdemo--evidence-reader.md", "size": 2261 },
+    { "path": ".codex/agents/acme-dportability-hdemo--evidence-reader.toml", "size": 1368 },
+    { "path": ".agents/skills/acme-dportability-hdemo-role-evidence-hreader/SKILL.md", "size": 1400 }
   ]
 }
 ```
@@ -163,7 +162,7 @@ written.
 | `user` | Your home directory | Needs a second `--confirm-global-write` |
 | `plugin` | Nowhere until you install it | Generates a package; never installs it |
 
-Every export leaves a receipt. Re-export and uninstall touch only files that receipt
+Every export that writes files leaves a receipt. Re-export and uninstall touch only files that receipt
 owns and that you have not edited since. [docs/portability.md](docs/portability.md)
 covers each destination, and [examples/portable-export.md](examples/portable-export.md)
 walks through one end to end.
@@ -173,7 +172,7 @@ walks through one end to end.
 | Example | Kind of work | Cadence | Roles |
 | --- | --- | --- | --- |
 | [Klaviyo lifecycle audit](examples/klaviyo-audit.md) | Business infrastructure | One-time | 3 |
-| [Homepage redesign](examples/landing-page-redesign.md) | Engineering | Multi-use | 3 |
+| [Homepage redesign](examples/landing-page-redesign.md) | Engineering | Multi-use | 4 |
 | [Weekly competitive intel](examples/weekly-competitive-intel.md) | Operations | Evergreen | 3 |
 | [Full-funnel marketing agency](examples/full-funnel-agency.md) | Marketing | Multi-use | 5, consolidated from 8 |
 | [Portable export](examples/portable-export.md) | Packaging for Claude Code and Codex | n/a | 2 |
