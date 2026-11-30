@@ -21,7 +21,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from squad_portability.adapters.codex import _MUTATING_CAPABILITIES
+from squad_portability.adapters.role_prompts import is_mutating
 from squad_portability.contracts import (
     MAX_ACTIVE_ROLES,
     Destination,
@@ -48,6 +48,8 @@ from squad_portability.layout import relative_path
 from squad_portability.plan import ExportPlan, build_export_plan
 
 DISPATCH_DIR = ".squad/dispatch/orca"
+ORCA_AGENTS = (Provider.CLAUDE, Provider.CODEX)
+"""The agents Orca can start as a worker. Other providers are export targets only."""
 """Where the plan lives inside the project. ``dispatch.json`` there is also the
 ownership ledger: a re-plan may replace or delete only files it lists, unmodified."""
 
@@ -212,10 +214,6 @@ def _bullets(items: Sequence[str]) -> str:
     return "\n".join(f"- {item}" for item in items)
 
 
-def _is_mutating(role: Role) -> bool:
-    return bool(_MUTATING_CAPABILITIES.intersection(role.capabilities))
-
-
 def _declared_consumers(role_goal: str, role_id: str, active: Sequence[str]) -> tuple[str, ...]:
     """Roles named in a role goal's ``## Hand-offs`` bullets, as ``- <role>: <what>``.
 
@@ -254,8 +252,8 @@ def _stages(
             raise ExportError(f"declared hand-offs form a cycle among: {names}")
         if agent is Provider.CODEX:
             # Mutating Codex roles run sequentially: at most one per stage.
-            writers = [role for role in ready if _is_mutating(role)]
-            ready = [role for role in ready if not _is_mutating(role)] + writers[:1]
+            writers = [role for role in ready if is_mutating(role)]
+            ready = [role for role in ready if not is_mutating(role)] + writers[:1]
             ready.sort(key=roles.index)
         stage = tuple(role.id for role in ready)
         stages.append(stage)
@@ -632,7 +630,18 @@ def plan_orca_dispatch(
 
     if manifest.execution_mode is not roster.execution_mode:
         raise ExportError("manifest and roster execution modes must match")
-    selected = Provider(manifest.runtime_owner.value) if agent is None else agent
+    owner = manifest.runtime_owner.value
+    selected = (
+        agent
+        if agent is not None
+        else next((item for item in ORCA_AGENTS if item.value == owner), None)
+    )
+    if selected not in ORCA_AGENTS:
+        named = owner if agent is None else agent.value
+        raise ExportError(
+            f"Orca workers run claude or codex, not {named}; pass --agent with one of "
+            "those that the manifest selects"
+        )
     if selected not in manifest.providers:
         raise ExportError(
             f"Orca workers would run {selected.value}, which the manifest does not select"
@@ -728,7 +737,7 @@ def plan_orca_dispatch(
                 "spec_file": _spec_path(role.id),
                 "producers": list(producers[role.id]),
                 "consumers": list(consumers[role.id]),
-                "mutating": _is_mutating(role),
+                "mutating": is_mutating(role),
             }
             for role in roles
         ],

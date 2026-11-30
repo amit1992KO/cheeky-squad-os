@@ -504,3 +504,20 @@ def test_cli_apply_requires_the_reviewed_plan_file(
 
     assert _cli(root, "--confirm-plan-id", "0" * 64) == 2
     assert "--plan-file" in capsys.readouterr().err
+
+
+def test_a_worker_agent_orca_cannot_launch_is_refused(tmp_path: Path) -> None:
+    # Orca starts Claude Code or Codex sessions. Hermes Agent and OpenClaw are export
+    # targets, not Orca worker agents, and a manifest that selects only those has no
+    # runtime owner to default to.
+    root = _project(tmp_path)
+    raw = json.loads((root / ".squad" / "manifest.json").read_text())
+    raw.update(providers=["claude", "hermes"], runtime_owner="claude")
+    (root / ".squad" / "manifest.json").write_text(json.dumps(raw))
+    with pytest.raises(ExportError, match="Orca workers run claude or codex"):
+        _plan(root, agent=Provider.HERMES)
+
+    raw.update(providers=["hermes"], runtime_owner="none")
+    (root / ".squad" / "manifest.json").write_text(json.dumps(raw))
+    with pytest.raises(ExportError, match="Orca workers run claude or codex"):
+        _plan(root)

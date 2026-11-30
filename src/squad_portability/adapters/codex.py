@@ -25,8 +25,16 @@ from squad_portability.adapters.base import (
     runtime_path,
     validate_package_manifest,
 )
+from squad_portability.adapters.role_prompts import (
+    RuntimeDialect,
+    bounded_text,
+    developer_instructions,
+    dispatch_skill,
+    is_mutating,
+    role_prompt,
+    role_skill,
+)
 from squad_portability.contracts import (
-    Capability,
     CodexOverride,
     Destination,
     Provider,
@@ -38,7 +46,7 @@ from squad_portability.contracts import (
 )
 from squad_portability.errors import ContractError, ExportError
 from squad_portability.json_io import pretty_json
-from squad_portability.layout import ArtifactLayout, OwnedRoot, snapshot_prefix
+from squad_portability.layout import ArtifactLayout, OwnedRoot
 from squad_portability.namespace import (
     provider_dispatch_skill_id,
     provider_namespace,
@@ -47,14 +55,7 @@ from squad_portability.namespace import (
 )
 from squad_portability.runtime import is_private_runtime_path
 
-_MUTATING_CAPABILITIES = frozenset(
-    {
-        Capability.FILESYSTEM_EDIT.value,
-        Capability.FILESYSTEM_WRITE.value,
-        Capability.NOTEBOOK_EDIT.value,
-        Capability.SHELL_EXECUTE.value,
-    }
-)
+_RUNTIME = RuntimeDialect(label="Codex v1", policy="the active Codex sandbox and tool policy")
 _MARKETPLACE = ".agents/plugins/marketplace.json"
 _PACKAGE_MANIFEST = ".codex-plugin/plugin.json"
 _PROFILE_EFFORT = {
@@ -109,11 +110,11 @@ def compile_codex_plugin(
     canonical = _canonical_roster(manifest, roster)
     roles = active_roles(canonical)
     plugin_name = provider_namespace(manifest.squad.id)
-    mutating = any(_is_mutating(role) for role in roles)
+    mutating = any(is_mutating(role) for role in roles)
     source_description = manifest.squad.description or (
         f"Portable Codex squad snapshot for {manifest.squad.name}"
     )
-    description = _bounded_text(source_description, 512)
+    description = bounded_text(source_description, 512)
     plugin_manifest = {
         "author": {"name": "squad-os export"},
         "description": description,
@@ -121,12 +122,12 @@ def compile_codex_plugin(
             "capabilities": ["Interactive", "Read", *(["Write"] if mutating else [])],
             "category": "Productivity",
             "defaultPrompt": [
-                _bounded_text(f"Dispatch the packaged {manifest.squad.name} squad", 128)
+                bounded_text(f"Dispatch the packaged {manifest.squad.name} squad", 128)
             ],
             "developerName": "squad-os",
-            "displayName": _bounded_text(manifest.squad.name, 64),
-            "longDescription": _bounded_text(source_description, 1024),
-            "shortDescription": _bounded_text(description, 96),
+            "displayName": bounded_text(manifest.squad.name, 64),
+            "longDescription": bounded_text(source_description, 1024),
+            "shortDescription": bounded_text(description, 96),
         },
         "keywords": ["squad", "portable-agents", "prompt-baked-roles"],
         "license": "MIT",
@@ -135,7 +136,7 @@ def compile_codex_plugin(
         "version": manifest.export_version,
     }
     marketplace = {
-        "interface": {"displayName": _bounded_text(f"{manifest.squad.name} portable squad", 64)},
+        "interface": {"displayName": bounded_text(f"{manifest.squad.name} portable squad", 64)},
         "name": plugin_name,
         "plugins": [
             {
@@ -193,10 +194,6 @@ def _canonical_roster(manifest: SquadManifest, roster: Roster | object) -> Roste
     return canonical_roster(manifest, roster)
 
 
-def _is_mutating(role: Role) -> bool:
-    return bool(_MUTATING_CAPABILITIES.intersection(role.capabilities))
-
-
 def _codex_override(role: Role) -> CodexOverride | None:
     if role.provider_overrides is None:
         return None
@@ -206,7 +203,7 @@ def _codex_override(role: Role) -> CodexOverride | None:
 def _sandbox_mode(role: Role) -> str:
     override = _codex_override(role)
     requested = None if override is None else override.sandbox_mode
-    if _is_mutating(role):
+    if is_mutating(role):
         if requested is not None and requested != "workspace-write":
             raise ContractError(
                 f"mutating role {role.id!r} must use Codex sandbox_mode workspace-write"
@@ -243,171 +240,30 @@ def _agent_toml(manifest: SquadManifest, role: Role) -> bytes:
 
 
 def _developer_instructions(manifest: SquadManifest, role: Role) -> str:
-    lines = [
-        f"You are the {role.id} role in the {manifest.squad.name} squad.",
-        f"Purpose: {role.purpose}",
-        f"Execution cadence: {manifest.execution_mode.value}.",
-        *_role_context_instructions(manifest, role),
-        "Requested capabilities: " + ", ".join(sorted(role.capabilities)) + ".",
-        "File ownership is an instructional coordination boundary in Codex v1; "
-        "it is not mechanically enforced.",
-        "Work only within these instructed paths: " + ", ".join(role.file_ownership.include) + ".",
-    ]
-    if role.file_ownership.exclude:
-        lines.append("Do not modify these paths: " + ", ".join(role.file_ownership.exclude) + ".")
-    if role.environment is not None:
-        lines.extend(_environment_instructions(role))
-    if role.onboarded_skills:
-        lines.extend(_onboarded_skills_instructions(role))
-    if _is_mutating(role):
-        lines.append(
-            "This role mutates the workspace. Dispatch it sequentially; do not run it "
-            "concurrently with another mutating squad role."
-        )
-    else:
-        lines.append("This role is read-only and may run concurrently with other read-only roles.")
-    lines.append(
-        "Capabilities and ownership remain subject to the active Codex sandbox and tool policy."
-    )
-    return "\n".join(lines)
-
-
-def _environment_instructions(role: Role) -> list[str]:
-    assert role.environment is not None
-    environment = role.environment
-    lines = [f"Workspace hint: {environment.workspace}"]
-    if environment.directories:
-        lines.append("Expected workspace directories: " + ", ".join(environment.directories) + ".")
-    if environment.variables:
-        variables = ", ".join(key for key, _ in environment.variables)
-        lines.append(
-            f"Expected environment variable names: {variables}. "
-            "Values are intentionally not embedded."
-        )
-    if environment.context:
-        context = ", ".join(
-            f"{item.source} -> {item.target} ({item.kind})" for item in environment.context
-        )
-        lines.append(f"Expected context material: {context}.")
-    if environment.tools:
-        rendered_tools = [f"{tool.name} ({tool.kind})" for tool in environment.tools]
-        tools = ", ".join(rendered_tools)
-        lines.append(f"Expected tools: {tools}.")
-    return lines
-
-
-def _onboarded_skills_instructions(role: Role) -> list[str]:
-    lines = ["Onboarded skills for this role:"]
-    for skill in role.onboarded_skills:
-        attribution = skill.source_url if skill.source_url is not None else "original"
-        lines.append(
-            f"- {skill.name} ({skill.kind}): {skill.local_path} — {skill.purpose} "
-            f"(source: {attribution})"
-        )
-    return lines
+    return developer_instructions(manifest, role, _RUNTIME)
 
 
 def _role_prompt(manifest: SquadManifest, role: Role) -> bytes:
-    title = f"# {codex_role_id(manifest, role)}\n\n"
-    return (title + _developer_instructions(manifest, role) + "\n").encode("utf-8")
+    return role_prompt(manifest, role, _RUNTIME)
 
 
 def _role_skill(manifest: SquadManifest, role: Role) -> bytes:
-    role_id = provider_role_skill_id(manifest.squad.id, role.id)
-    body = (
-        "---\n"
-        f"name: {role_id}\n"
-        f"description: {json_string(_skill_description(role.description))}\n"
-        "---\n\n"
-        f"# {role_id}\n\n"
-        "Apply the following packaged role instructions to the current task.\n\n"
-        + _developer_instructions(manifest, role)
-        + "\n"
-    )
-    return body.encode("utf-8")
+    return role_skill(manifest, role, provider_role_skill_id(manifest.squad.id, role.id), _RUNTIME)
 
 
 def _dispatch_skill(manifest: SquadManifest, roles: tuple[Role, ...]) -> bytes:
-    skill_name = provider_dispatch_skill_id(manifest.squad.id)
-    sections = [
-        "---",
-        f"name: {skill_name}",
-        "description: "
-        + json_string(_skill_description(f"Dispatch the packaged {manifest.squad.name} squad")),
-        "---",
-        "",
-        f"# Dispatch {manifest.squad.name}",
-        "",
-        "Codex plugins do not directly install custom-agent discovery files. This skill "
-        "prompt-bakes the packaged roles for standalone dispatch.",
-        "",
-        "Run read-only roles in any dependency-safe order. Run every mutating role "
-        "sequentially, never concurrently with another mutating role.",
-        "",
-        *_dispatch_context_instructions(manifest),
-    ]
-    for role in roles:
-        mode = "mutating, sequential" if _is_mutating(role) else "read-only"
-        sections.extend(
-            [
-                "",
-                f"## {codex_role_id(manifest, role)} ({mode})",
-                "",
-                _developer_instructions(manifest, role),
-            ]
-        )
-    return ("\n".join(sections) + "\n").encode("utf-8")
-
-
-def _bounded_text(value: str, limit: int) -> str:
-    if len(value) <= limit:
-        return value
-    return value[: limit - 1].rstrip() + "…"
-
-
-def _skill_description(value: str) -> str:
-    return _bounded_text(value.replace("<", "[").replace(">", "]"), 1024)
-
-
-def _snapshot_prefix(manifest: SquadManifest) -> str:
-    prefix = snapshot_prefix(manifest.destination, provider_namespace(manifest.squad.id))
-    if manifest.destination is Destination.USER:
-        return f"${{HOME}}/{prefix}"
-    return prefix
-
-
-def _role_context_instructions(manifest: SquadManifest, role: Role) -> list[str]:
-    prefix = _snapshot_prefix(manifest)
-    context_root = f"{prefix}/context"
-    return [
-        f"Load the vendored context index from {context_root}/index.json before working.",
-        "Require squad_goal.status to be included and its snapshot body to exist. "
-        f"Resolve snapshot paths relative to {prefix}.",
-        f"Require the role_goals entry for {role.id} to declare a source, have status "
-        "included, and have its snapshot body present.",
-        "Prompt-bake the squad goal and this role goal verbatim into the task context. "
-        "If any declared context is absent or unavailable, stop and report the exact "
-        "status; do not work or reconstruct it from live source files.",
-    ]
-
-
-def _dispatch_context_instructions(manifest: SquadManifest) -> list[str]:
-    prefix = _snapshot_prefix(manifest)
-    context_root = f"{prefix}/context"
-    return [
-        "## Required vendored context",
-        "",
-        f"Before dispatch, read `{context_root}/index.json`. Require the squad goal to "
-        "have `status: included` and load its snapshot body, resolving the recorded "
-        f"`snapshot` path relative to `{prefix}`.",
-        "For every selected role, require exactly one matching `role_goals` entry with a "
-        "declared source, `status: included`, and an existing snapshot body. Load that "
-        "body and prompt-bake the squad goal plus role goal verbatim into the role task.",
-        "If the index, squad goal, selected role entry, or any declared snapshot body is "
-        "missing or unavailable, stop before dispatch and report the exact recorded "
-        "status. Never substitute live `.squad/goal.md` or role-goal files for the "
-        "vendored snapshot.",
-    ]
+    return dispatch_skill(
+        manifest,
+        roles,
+        skill_id=provider_dispatch_skill_id(manifest.squad.id),
+        guidance=(
+            "Codex plugins do not directly install custom-agent discovery files. This skill "
+            "prompt-bakes the packaged roles for standalone dispatch.",
+            "Run read-only roles in any dependency-safe order. Run every mutating role "
+            "sequentially, never concurrently with another mutating role.",
+        ),
+        runtime=_RUNTIME,
+    )
 
 
 # Codex discovers custom agents in .codex/agents/ and skills in .agents/skills/,

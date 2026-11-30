@@ -2,8 +2,9 @@
 
 Each fixture under ``tests/fixtures/plans/`` records, for one provider selection and
 one destination, every planned write path with the SHA-256 of its bytes and its
-executable bit. They were generated once from the engine as it stood before the
-provider adapter registry, then reviewed and committed.
+executable bit. The Claude and Codex fixtures were generated once from the engine as
+it stood before the provider adapter registry; the Hermes and OpenClaw fixtures once
+when those adapters were added. Each was reviewed and committed.
 
 Never regenerate them to make a failing test pass. A mismatch means the engine now
 plans a different path or different bytes than it did: treat that as a regression in
@@ -53,16 +54,29 @@ PROVIDER_SELECTIONS: dict[str, tuple[Provider, ...]] = {
     "claude": (Provider.CLAUDE,),
     "codex": (Provider.CODEX,),
     "claude-codex": (Provider.CLAUDE, Provider.CODEX),
+    "hermes": (Provider.HERMES,),
+    "openclaw": (Provider.OPENCLAW,),
+    "all-four": (Provider.CLAUDE, Provider.CODEX, Provider.HERMES, Provider.OPENCLAW),
 }
-COMBINATIONS = [
+# Claude and Codex export to every destination, and ``ProviderCompilers`` can
+# rebuild their adapters from bare compile functions.
+COMPILER_COMBINATIONS = [
     (selection, destination)
-    for selection in PROVIDER_SELECTIONS
+    for selection in ("claude", "codex", "claude-codex")
     for destination in (
         Destination.SESSION,
         Destination.PROJECT,
         Destination.USER,
         Destination.PLUGIN,
     )
+]
+# Hermes supports project and user; OpenClaw, and so all four together, only user.
+COMBINATIONS = [
+    *COMPILER_COMBINATIONS,
+    ("hermes", Destination.PROJECT),
+    ("hermes", Destination.USER),
+    ("openclaw", Destination.USER),
+    ("all-four", Destination.USER),
 ]
 
 
@@ -74,7 +88,8 @@ def _manifest(providers: tuple[Provider, ...], destination: Destination) -> Squa
     raw = json.loads((PORTABLE / "manifest-v2.json").read_text(encoding="utf-8"))
     raw["destination"] = destination.value
     raw["providers"] = [provider.value for provider in providers]
-    raw["runtime_owner"] = providers[0].value
+    hook_capable = [item for item in providers if item in {Provider.CLAUDE, Provider.CODEX}]
+    raw["runtime_owner"] = hook_capable[0].value if hook_capable else "none"
     return SquadManifest.from_dict(raw)
 
 
@@ -147,8 +162,8 @@ def plan_summary(
 
 @pytest.mark.parametrize(
     ("selection", "destination"),
-    COMBINATIONS,
-    ids=[f"{selection}-{destination.value}" for selection, destination in COMBINATIONS],
+    COMPILER_COMBINATIONS,
+    ids=[f"{selection}-{destination.value}" for selection, destination in COMPILER_COMBINATIONS],
 )
 def test_fresh_export_plan_matches_its_golden(
     tmp_path: Path, selection: str, destination: Destination

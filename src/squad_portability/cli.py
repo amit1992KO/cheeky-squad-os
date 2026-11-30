@@ -21,7 +21,12 @@ from squad_portability.exporter import (
 )
 from squad_portability.json_io import pretty_json
 from squad_portability.migration import load_roster
-from squad_portability.orca import DISPATCH_DIR, apply_orca_dispatch, plan_orca_dispatch
+from squad_portability.orca import (
+    DISPATCH_DIR,
+    ORCA_AGENTS,
+    apply_orca_dispatch,
+    plan_orca_dispatch,
+)
 from squad_portability.runtime import collect_runtime_files
 
 
@@ -73,7 +78,7 @@ def _parser() -> argparse.ArgumentParser:
     orca.add_argument("--manifest", type=Path, required=True)
     orca.add_argument("--roster", type=Path, required=True)
     orca.add_argument("--target", type=Path, required=True)
-    orca.add_argument("--agent", choices=[item.value for item in Provider])
+    orca.add_argument("--agent", choices=[item.value for item in ORCA_AGENTS])
     orca.add_argument("--runtime-root", type=Path)
     orca.add_argument("--source-root", type=Path)
     orca.add_argument("--plan-file", type=Path)

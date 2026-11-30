@@ -8,7 +8,7 @@ discovery, permissions, and activation honest.
 ```text
 schemas/                         manifest, roster, role, and export-plan JSON Schemas
 src/squad_portability/   frozen contracts, migration, plans, receipts, exporter
-src/.../adapters/               ProviderAdapter Protocol, registry, Claude and Codex adapters
+src/.../adapters/               ProviderAdapter Protocol, registry, Claude, Codex, Hermes, OpenClaw
 src/.../orca.py                 Orca dispatch plan (not a provider; see docs/orca.md)
 .claude-plugin/                 source Claude lifecycle plugin manifest
 .codex-plugin/                  source Codex plugin manifest
@@ -27,7 +27,7 @@ docs/                           ADRs, provider guides, compatibility/security
 ### Shared contract, provider-owned syntax
 
 Provider-neutral dataclasses and schemas own purpose, description, ownership,
-capabilities, reasoning, environment, and overrides. Claude and Codex adapters own their
+capabilities, reasoning, environment, and overrides. Each provider adapter owns its
 own file formats and mappings. Do not put `.claude`, `.codex`, TOML, or plugin layout
 decisions in the neutral contract.
 
@@ -101,13 +101,25 @@ a new preview or human decision.
 
 ### Adding a provider
 
-1. Add the provider to `Provider` and `RuntimeOwner` in `contracts.py` and to
-   `schemas/manifest.schema.json`.
-2. Write `src/squad_portability/adapters/<provider>.py`: pure compile functions plus a
-   frozen adapter class satisfying `ProviderAdapter`, reusing `adapters/base.py`.
-3. Register it in `DEFAULT_ADAPTERS` in `adapters/registry.py`.
-4. Add adapter tests and goldens under `tests/fixtures/providers/<provider>/`, a receipt
-   test per destination it supports, and a provider guide under `docs/providers/`.
+1. Establish the provider's install format from primary sources, with a URL per claim
+   and a "not confirmed" list, under `docs/research/`.
+2. Add the provider to `Provider` in `contracts.py` and to the `providers` enum in
+   `schemas/manifest.schema.json`. Add it to `RuntimeOwner` (and the `runtime_owner`
+   enum) only if the adapter registers the Squad OS lifecycle hooks; otherwise add it to
+   `_NO_LIFECYCLE_RUNTIME` so naming it as owner fails clearly, and to the provider list
+   the hooks in `hooks/` accept.
+3. Write `src/squad_portability/adapters/<provider>.py`: pure compile functions plus a
+   frozen adapter class satisfying `ProviderAdapter`, reusing `adapters/base.py`, and
+   `role_prompts.py` and `skill_files.py` for a skill-based runtime.
+4. Register it in `DEFAULT_ADAPTERS` in `adapters/registry.py`.
+5. Add adapter tests and goldens under `tests/fixtures/providers/<provider>/`, a receipt
+   test per destination it supports, its plans in the golden matrix, and a provider
+   guide under `docs/providers/`.
+
+Write only standalone, squad-namespaced files. Never edit a provider's shared config
+file; print the snippet the human must add in the activation notes instead. If a
+skill-based provider reads another provider's skill directory in the same discovery
+tier, give its skills their own kind marker (`provider_role_skill_id(..., marker)`).
 
 Do not edit `exporter.py`. If the engine seems to need provider knowledge, the
 Protocol is missing a question; raise that instead. A provider that registers shared
@@ -141,6 +153,16 @@ actually implemented. Sandbox restrictions are accurately labeled sandbox-enforc
 
 Official plugin contract:
 [Build plugins](https://developers.openai.com/plugins/build/plugins).
+
+### Hermes Agent and OpenClaw
+
+Both compile skills, not agent files: role skills (`-seat-`) and a lead skill
+(`-squad-lead`) whose `references/ACTIVATION.md` holds the manual steps. Hermes supports
+`project` and `user`; OpenClaw supports `user` only. Neither supports `plugin`, and
+neither may be `runtime_owner`. Keep every claim traceable to
+[the format research](docs/research/2026-11-hermes-openclaw-formats.md); see
+[docs/providers/hermes.md](docs/providers/hermes.md) and
+[docs/providers/openclaw.md](docs/providers/openclaw.md).
 
 ## Documentation rules
 

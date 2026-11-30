@@ -3,7 +3,8 @@
 ## Product contract
 
 Squad OS generates a bespoke squad from a goal, then exports an immutable,
-self-contained snapshot for Claude Code, Codex, or both. Execution cadence
+self-contained snapshot for Claude Code, Codex, Hermes Agent, OpenClaw, or any
+combination. Execution cadence
 (`one-time`, `multi-use`, `evergreen`) and export destination (`session`, `project`,
 `user`, `plugin`) are independent choices.
 
@@ -15,7 +16,10 @@ The exporter has three architectural layers:
   adapter satisfies the `ProviderAdapter` Protocol in `adapters/base.py` and has one
   entry in `adapters/registry.py`. An adapter compiles bytes for the destinations it
   supports, places them relative to the target, and declares every path it may own.
-  It never chooses or touches the target root.
+  It never chooses or touches the target root. Claude and Codex compile agents;
+  Hermes (`hermes.py`) and OpenClaw (`openclaw.py`) compile skills. Shared prompt-baked
+  role text lives in `role_prompts.py`, and `SKILL.md` layout and validation in
+  `skill_files.py`.
 - the export engine (`exporter.py`) owns target boundaries, receipts, atomic
   application, validation, and receipt-based uninstall. It asks the registry for each
   selected provider's adapter and never branches on which provider it is. Receipt
@@ -49,6 +53,10 @@ of `squad-roster`; do not add a provider-specific role-authoring skill.
   or other live/private state by default.
 - Codex v1 file ownership is instructional. Mutating Codex roles run sequentially.
   Do not claim a file-scope blocking hook exists.
+- Only a provider that carries the Squad OS lifecycle hooks may be `runtime_owner`
+  (Claude, Codex). Hermes and OpenClaw never may; an export of only them names `none`.
+- An adapter writes only standalone, squad-namespaced files. It never edits a shared
+  provider config (`config.yaml`, `openclaw.json`); it prints the snippet a human adds.
 
 ## Development standards
 
@@ -72,6 +80,9 @@ Preserve unrelated working-tree changes and never commit credentials or `.env` f
 - [docs/portability.md](docs/portability.md): export contract and destinations
 - [docs/compatibility-security.md](docs/compatibility-security.md): provider matrix and
   security posture
-- [docs/providers/claude.md](docs/providers/claude.md) and
-  [docs/providers/codex.md](docs/providers/codex.md): provider-specific activation
+- [docs/providers/claude.md](docs/providers/claude.md),
+  [docs/providers/codex.md](docs/providers/codex.md),
+  [docs/providers/hermes.md](docs/providers/hermes.md) and
+  [docs/providers/openclaw.md](docs/providers/openclaw.md): provider-specific activation
+- [docs/research/](docs/research/): primary-source research behind provider formats
 - [SECURITY.md](SECURITY.md): how to report a vulnerability and what is in scope

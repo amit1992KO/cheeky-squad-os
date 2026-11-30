@@ -29,8 +29,12 @@ flowchart LR
   CONTRACT --> REGISTRY["adapter registry"]
   REGISTRY --> CLAUDE["Claude adapter"]
   REGISTRY --> CODEX["Codex adapter"]
+  REGISTRY --> HERMES["Hermes adapter"]
+  REGISTRY --> OPENCLAW["OpenClaw adapter"]
   CLAUDE --> PLAN["content-addressed plan"]
   CODEX --> PLAN
+  HERMES --> PLAN
+  OPENCLAW --> PLAN
   PLAN --> APPLY["confirmed atomic apply"]
   APPLY --> RECEIPT["ownership receipt"]
   RECEIPT --> VALIDATE["validate"]
@@ -42,7 +46,7 @@ flowchart LR
 | Layer | Owns | Must not own |
 | --- | --- | --- |
 | Neutral contracts | squad identity, cadence, destination, role purpose/description, ownership, capabilities, reasoning, environment shape | Claude Markdown, Codex TOML, filesystem targets |
-| Provider adapters | native role IDs, provider fields, model/tool/sandbox mapping, where their output sits under a target (`.claude/agents/`, `.codex/agents/`, `.agents/skills/`, plugin package layout), the paths they may own, provider artifact validation, activation notes | destination or target-root selection, confirmation, writes |
+| Provider adapters | native role IDs, provider fields, model/tool/sandbox mapping, where their output sits under a target (`.claude/agents/`, `.codex/agents/`, `.agents/skills/`, `.hermes/skills/`, `.openclaw/`, plugin package layout), the paths they may own, provider artifact validation, activation notes | destination or target-root selection, confirmation, writes |
 | Adapter registry | which adapter compiles each provider; fails closed on a provider with no adapter or a destination its adapter does not support | provider syntax, target state |
 | Export engine | path boundaries, complete plans, target state, receipts and the ownership rule derived from adapter layouts, rollback, validation, uninstall | role authoring, provider syntax, or branching on a provider's identity |
 | Orca dispatch plan (`orca.py`) | stage order from declared hand-offs, one worker spec per active role rendered from the squad-spawn template, the exact quoted `orca` commands, per-boundary enforcement labels, its own hash ledger under `.squad/dispatch/orca/` | a `Provider` value or adapter, running `orca`, starting or stopping workers |
@@ -82,7 +86,8 @@ User/global is never the default.
 Exports vendor all static runtime material they need and have no continuing dependency
 on the generator. They are immutable until explicit re-export. One selected provider is
 the `runtime_owner`, preventing both provider packages from registering shared lifecycle
-behavior for the same snapshot.
+behavior for the same snapshot. Only Claude and Codex can own it; Hermes Agent and
+OpenClaw carry no lifecycle hooks, and an export of only them names `none`.
 
 Static runtime does not mean live squad state. `.squad/partner.md`, `.env*`, workspaces,
 worktrees, engagement/hand-off records, secrets, and caches are excluded by default.
@@ -96,7 +101,15 @@ plugin package does not directly install the generated custom-agent discovery su
 
 Codex v1 ownership is instructional, and mutating roles dispatch sequentially. The
 active Codex sandbox enforces its sandbox mode; no file-scope auto-approval hook is
-registered or claimed. See [docs/compatibility-security.md](docs/compatibility-security.md) for the
+registered or claimed.
+
+Hermes Agent and OpenClaw compile skills: a role skill per role and a lead skill that
+dispatches each role as a sub-agent (`delegate_task`, `sessions_spawn`). Hermes writes to
+a project's or the home's `.hermes/skills/`; OpenClaw writes to `~/.openclaw/skills/`
+plus one workspace `AGENTS.md` per role. Neither edits a shared config file; the lead
+skill's activation notes print what the human adds. Their per-role tools, models and
+file ownership are instructional, except an OpenClaw read-only role's tool denial once
+the human adds its entry. See [docs/compatibility-security.md](docs/compatibility-security.md) for the
 complete labeled matrix.
 
 ## What the plugin contains (and does not)
@@ -114,9 +127,9 @@ complete labeled matrix.
 | Verification report | — | Yes, by `squad-verify` | `.squad/verification.md` — per-signal evidence + met/partial/unmet verdict against the goal's Definition of done |
 | Partner model | — | Yes, by `squad-partner` | `.squad/partner.md` — the human's own brief about themselves, told not inferred (hard rule #12); one per project, survives every park/switch |
 | Portable manifest | — | Yes, by `squad-roster export` | `.squad/manifest.json` v2 separates cadence from destination and selects providers/runtime owner |
-| Provider-neutral roster | — | Yes, by `squad-role`/`squad-roster` | Schema v2 compiles to Claude and Codex; legacy rosters migrate only in memory |
+| Provider-neutral roster | — | Yes, by `squad-role`/`squad-roster` | Schema v2 compiles to Claude, Codex, Hermes Agent and OpenClaw; legacy rosters migrate only in memory |
 | Export plan/receipt | — | Yes, by `squad-export` | Complete hash-bound mutation preview and exact file ownership ledger |
-| Claude/Codex export artifacts | — | Yes, by adapters | Project/user discovery or standalone package; vendored snapshot, never auto-installed |
+| Provider export artifacts | — | Yes, by adapters | Project/user discovery or standalone package; vendored snapshot, never auto-installed |
 
 The plugin is **discipline**. Everything else is **generated** from the user's goal.
 
@@ -861,7 +874,7 @@ Two properties of this list are load-bearing enough to name separately, because 
 - **It applies to both auto-approve surfaces, not just Edit/Write.** A `.squad/` operand of a scaffolding-Bash call takes the same five-step decision. `cp` and `ln` write real content, so a surface that checked only the workspace prefix was a full forgery channel for any roster declaring `workspace: ".squad"`.
 - **It is decided on a normalized path.** The reservation is a textual prefix test, and a prefix test is only as strong as the set of spellings it recognizes. `//`, `/./`, and a leading `./` are collapsed before any containment check, so `./.squad/verification.md` cannot slip past the auto-approval rule written for `.squad/verification.md`. `..` is never resolved — only rejected — because resolving it textually would change what a path means across a symlink. Stated plainly, because the previous invariant was cleaner: this is a net *widening* of three derived paths (a role now gets automatic approval for its own record, outbox, and sandbox whether or not the human registered them) and a net *narrowing* of automatic eligibility everywhere else under `.squad/`.
 
-**Agent-control files are never scope-approved (mechanically enforced by the Claude lifecycle hook).** A file scope is a claim on work product. Files that configure an agent harness, git, or CI decide what the next tool call may do — grant permissions, rewrite another role's prompt, run code on the next commit or push — so they are checked before the `.squad/` reservation and before `file_scope`, on both surfaces, and always defer. The list is exact, not a category: `.git/`, `.gitmodules`, `.githooks/`, `.husky/`, `.pre-commit-config.yaml`, `lefthook.yml`; `.github/`, `.gitlab-ci.yml`, `.circleci/`; `.claude/`, `.codex/`, `.agents/`, `.gemini/`, `.cursor/`, `.vscode/`, `.claude-plugin/`, `.codex-plugin/`, `.mcp.json`; and the instruction files `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`. A path defers when any of its segments is one of those names, at any depth, because a monorepo package or a submodule has its own hooks and workflows. Build files that can also run code (`package.json`, a `Makefile`) are ordinary work product and stay under `file_scope`. One exception: `spawn.sh` puts role worktrees under `.claude/worktrees/<role>/`, and a path there is judged by what it names inside the worktree, so `.claude/worktrees/alpha/src/app.ts` reaches `file_scope` while `.claude/worktrees/alpha/.claude/settings.json` defers.
+**Agent-control files are never scope-approved (mechanically enforced by the Claude lifecycle hook).** A file scope is a claim on work product. Files that configure an agent harness, git, or CI decide what the next tool call may do — grant permissions, rewrite another role's prompt, run code on the next commit or push — so they are checked before the `.squad/` reservation and before `file_scope`, on both surfaces, and always defer. The list is exact, not a category: `.git/`, `.gitmodules`, `.githooks/`, `.husky/`, `.pre-commit-config.yaml`, `lefthook.yml`; `.github/`, `.gitlab-ci.yml`, `.circleci/`; `.claude/`, `.codex/`, `.agents/`, `.gemini/`, `.cursor/`, `.vscode/`, `.hermes/`, `.openclaw/`, `.claude-plugin/`, `.codex-plugin/`, `.mcp.json`; and the instruction files `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, `GEMINI.md`, `.hermes.md`, `.cursorrules`. A path defers when any of its segments is one of those names, at any depth, because a monorepo package or a submodule has its own hooks and workflows. Build files that can also run code (`package.json`, a `Makefile`) are ordinary work product and stay under `file_scope`. One exception: `spawn.sh` puts role worktrees under `.claude/worktrees/<role>/`, and a path there is judged by what it names inside the worktree, so `.claude/worktrees/alpha/src/app.ts` reaches `file_scope` while `.claude/worktrees/alpha/.claude/settings.json` defers.
 
 **A protection is only as strong as the spellings it recognizes.** Every check above is a textual match, and a filesystem may treat two different texts as one file. The match is therefore case-insensitive (`.Claude/settings.json` is `.claude/settings.json` on a case-insensitive disk), and any casing of `.squad` other than the exact one defers instead of falling through to `file_scope`. The two aliasing mechanisms that are known are modelled: a case-insensitive disk folds U+017F to `s` and U+212A to `k`, and some filesystems ignore zero-width characters wherever they sit. A path with a non-ASCII byte is folded, stripped of every remaining non-ASCII byte, and checked again, so `.ſquad/verification.md`, `AGENTſ.md` and a zero-width character in front of `.git` all defer. Any other non-ASCII byte in a dot-segment defers too, because folding rules differ per filesystem and are not all modelled. Non-ASCII names elsewhere (`src/café.ts`, `docs/סיכום.md`) are ordinary work product.
 
