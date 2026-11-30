@@ -45,6 +45,13 @@
 //                          // never "" and never a placeholder. The absence
 //                          // contract is the same one every other
 //                          // .squad/world/-touching surface honors.
+//     "ontologyIndex": "<verbatim stdout of ontology.sh --index>", // optional;
+//                          // hard rule #17 — the squad vocabulary. Squad-wide,
+//                          // computed ONCE by the runner, identical in every
+//                          // role's prompt. OMIT THE KEY ENTIRELY when that
+//                          // stdout was empty — never "" and never a
+//                          // placeholder; the absence contract is
+//                          // byte-identical prompts.
 //     "partner": "<full text of .squad/partner.md>",           // optional;
 //                          // hard rule #12 — the human's own standing brief.
 //                          // PROJECT-wide (not even squad-wide): read ONCE by
@@ -91,6 +98,11 @@ const roles = Array.isArray(squad.roles) ? squad.roles : [];
 // section drops out of every prompt below; never render an empty heading.
 const worldIndex =
 	typeof squad.worldIndex === "string" ? squad.worldIndex.trim() : "";
+// hard rule #17 — the squad vocabulary. Squad-wide, so it is read once here
+// rather than per role. Absent/blank collapses to "" and the whole section
+// drops out of every prompt below; never render an empty heading.
+const ontologyIndex =
+	typeof squad.ontologyIndex === "string" ? squad.ontologyIndex.trim() : "";
 // hard rule #12 — the human's own standing brief. Project-wide, so read once
 // here rather than per role. Absent/blank collapses to "" and the whole
 // section drops out of every prompt below; never render an empty heading.
@@ -193,6 +205,23 @@ Binding on this run, on top of what the file itself says:
 # Your role's goal
 ${role.roleGoal || `(role goal not supplied — read .squad/role-goal-${role.name}.md before doing anything)`}
 ${
+	ontologyIndex
+		? `
+# Squad vocabulary (hard rule #17) — what this squad's words mean
+${ontologyIndex}
+
+Binding on this run:
+- Use these words with these meanings, in your work and in your hand-offs.
+- Do not use the avoided words listed in brackets; write the term instead.
+- If a term you need is missing or a definition looks wrong, report it in
+  the ## Caveats section of your hand-off manifest and in your follow_ups,
+  instead of redefining it. The human owns .squad/ontology.md and decides.
+  Never write that file: elsewhere the PermissionRequest hook defers that
+  write to the human; on THIS path you run under acceptEdits, so nothing
+  mechanically stops you — police it yourself.
+`
+		: ""
+}${
 	worldIndex
 		? `
 # Shared world model (hard rule #13) — what this squad already believes
