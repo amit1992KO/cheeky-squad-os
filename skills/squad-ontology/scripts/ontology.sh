@@ -107,8 +107,10 @@ jq -Rr 'rtrimstr("\r") | explode | map(if . < 32 or . == 127 then 32 else . end)
 #
 # A block ends at the next markdown heading of ANY level, so a field line
 # under an unrelated heading can never complete a block from outside it
-# (the same rule world.sh follows). A trailing HTML comment is stripped from
-# every field value. A repeated field inside one block: the last one wins.
+# (the same rule world.sh follows). Inside a heading key or a field value,
+# every closed "<!-- ... -->" on that line is removed; a "<!--" with no
+# "-->" after it on the same line stays as text. A repeated field inside one
+# block: the last one wins.
 #
 # Hidden text is skipped whole, as a Markdown renderer hides it, so a human
 # can disable a block by commenting it out and can show an example in a
@@ -122,8 +124,20 @@ jq -Rr 'rtrimstr("\r") | explode | map(if . < 32 or . == 127 then 32 else . end)
 # block inside either is seen.
 RECORDS="$TMP/records"
 awk -v max="$FIELD_MAX" '
+  # Every closed "<!-- ... -->" pair on the line is removed, left to right;
+  # an unclosed "<!--" is ordinary text, as a Markdown renderer shows it.
+  function uncomment(s,    out, a, b) {
+    out = ""
+    while ((a = index(s, "<!--")) > 0) {
+      b = index(substr(s, a + 4), "-->")
+      if (b == 0) break
+      out = out substr(s, 1, a - 1)
+      s = substr(s, a + b + 6)
+    }
+    return out s
+  }
   function trim(s) {
-    sub(/[[:space:]]*<!--.*$/, "", s)
+    s = uncomment(s)
     sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s
   }
   function fence_open(line,    s, c, n) {

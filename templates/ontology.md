@@ -27,8 +27,18 @@ Lifecycle: COMMITTED with the project. It is not in the managed
 THE FORMAT. One block per term or question. A block starts at its
 `## Term:` or `## Question:` heading and ends at the next markdown
 heading of ANY level, so a field line under an unrelated heading never
-completes a block. Each field is ONE line. A trailing HTML comment on a
-field line is ignored.
+completes a block. Each field is ONE line.
+
+Hidden text is hidden from the parser too, as a Markdown preview hides it:
+  - A block inside an HTML comment, or inside a fenced code block (``` or
+    ~~~), is not read. Wrap a block in a comment to disable it. A comment
+    that hides blocks starts on its own line with the comment opener and
+    ends at the end of the line that closes it.
+  - On a field line, each comment opened and closed on that line is removed
+    from the value. An opener with no closer on the same line is kept as
+    text.
+  - Control characters (a tab, a lone carriage return) become spaces. A
+    file with Windows line endings parses as usual.
 
 Term fields:
   Label       REQUIRED  the words a person writes in prose.

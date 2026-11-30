@@ -579,3 +579,20 @@ $(term small-def 'Small' thing 'Small.')"
   printf '%s\n' "$output" | tail -n 1 | jq -e --argjson t "$terms" --argjson i "$invalid" \
     '.terms == $t and .invalid == $i and $t == 1 and $i == 1'
 }
+
+# --- inline comments ----------------------------------------------------------------------
+
+@test "a closed inline comment is stripped from a value; an unclosed <!-- is kept as text" {
+  write_ontology "## Term: commented-key <!-- renamed 2026-11 -->
+
+Label: Less <!-- than it looks
+Kind: thing <!-- was: metric -->
+Definition: Spend<!-- tracked --> in the window, <!-- a --> then more text.
+Avoid: old word <!-- legacy -->, other word
+Source: goal
+"
+  run_onto
+  lines_of term | jq -e '. == {"term":"commented-key","label":"Less <!-- than it looks","kind":"thing",
+    "definition":"Spend in the window,  then more text.","avoid":["old word","other word"],
+    "relates":[],"source":"goal","status":"live"}'
+}
