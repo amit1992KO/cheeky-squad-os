@@ -459,6 +459,29 @@ def test_namespace_encoding_is_injective_for_dots_and_hyphens() -> None:
     assert codex_role_id(dotted, roster.roles[0]) != codex_role_id(hyphenated, roster.roles[0])
 
 
+@pytest.mark.parametrize("marker", ["-hermes-", "-dispatch-", "-a1-", "-role", "seat-", "-Seat-"])
+def test_a_skill_marker_that_could_continue_a_namespace_is_rejected(marker: str) -> None:
+    # "acme-ermes" encodes to "acme-hermes", so a "-hermes-" marker after the
+    # namespace "acme" could name that other squad's skill.
+    with pytest.raises(ContractError, match="could alias another namespace"):
+        provider_role_skill_id("acme", "reader", marker)
+
+
+@pytest.mark.parametrize("suffix", ["-hub", "-deploy", "-squad-", "squad-lead"])
+def test_a_dispatch_suffix_that_could_continue_a_namespace_is_rejected(suffix: str) -> None:
+    with pytest.raises(ContractError, match="could alias another namespace"):
+        provider_dispatch_skill_id("acme", suffix)
+
+
+def test_marked_skill_ids_keep_the_codex_defaults() -> None:
+    assert provider_role_skill_id("acme", "evidence-reader") == "acme-role-evidence-hreader"
+    assert provider_role_skill_id("acme", "evidence-reader", "-seat-") == (
+        "acme-seat-evidence-hreader"
+    )
+    assert provider_dispatch_skill_id("acme") == "acme-squad-dispatch"
+    assert provider_dispatch_skill_id("acme", "-squad-lead") == "acme-squad-lead"
+
+
 def test_legacy_roster_compiles_identically_for_codex() -> None:
     manifest, roster = load_contracts()
     legacy = json.loads((PORTABLE_FIXTURES / "legacy-roster.json").read_text(encoding="utf-8"))
