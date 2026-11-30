@@ -278,10 +278,10 @@ From the directory containing this repo's checkout:
 ```
 
 Should show `squad-os@squad-os` as installed. The plugin's
-three hooks should be wired (confirm with `/hooks`); all nine skills should
+three hooks should be wired (confirm with `/hooks`); all ten skills should
 be visible in your skill listing (`squad-onboard`, `squad-goal`,
 `squad-role`, `squad-env`, `squad-spawn`, `squad-roster`, `squad-verify`,
-`squad-world`, `squad-partner`).
+`squad-world`, `squad-partner`, `squad-ontology`).
 
 ---
 

@@ -11,7 +11,7 @@ src/squad_portability/   frozen contracts, migration, plans, receipts, exporter
 src/.../adapters/               pure Claude and Codex byte compilers
 .claude-plugin/                 source Claude lifecycle plugin manifest
 .codex-plugin/                  source Codex plugin manifest
-skills/                         nine lifecycle/authoring skills
+skills/                         ten lifecycle/authoring skills
 hooks/                          Claude SessionStart, UserPromptSubmit, PermissionRequest
 templates/                      lifecycle and dispatch templates
 examples/                       cadence examples and portable export walkthrough

@@ -5,6 +5,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ## [Unreleased]
 
+### Added
+
+- **The squad ontology (hard rule #17: one word, one meaning).** `.squad/ontology.md`
+  holds the squad's vocabulary: each term with one definition the human agreed, the
+  words to avoid for it, its relations, and competency questions that say which terms
+  the Definition of done needs. The new `squad-ontology` skill (the tenth) is its
+  editor; no role writes it. `skills/squad-ontology/scripts/ontology.sh` validates it,
+  projects the live terms into a capped `--index` that `squad-spawn` and the workflow
+  template (`args.ontologyIndex`) bake into every prompt, reports avoided words in
+  files with `--check`, and exports SKOS Turtle with `--skos`. `squad-onboard` proposes
+  starting terms at decomposition and `squad-role` rewrites avoided words in new role
+  files, both without a new question. Using the words is instructed, not enforced, and
+  exported snapshots do not carry the ontology yet. See
+  `docs/adr/0005-squad-ontology-as-markdown.md`.
+
 ### Changed (breaking)
 
 - **The product is now Squad OS.** The plugin and marketplace ID is `squad-os`, the

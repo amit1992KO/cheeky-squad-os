@@ -16,7 +16,7 @@ The exporter has three architectural layers:
 - the export engine owns target boundaries, receipts, atomic application,
   validation, and receipt-based uninstall.
 
-The existing nine lifecycle skills remain the authoring surface. `export` is a verb
+The existing ten lifecycle skills remain the authoring surface. `export` is a verb
 of `squad-roster`; do not add a provider-specific role-authoring skill.
 
 ## Safety invariants
