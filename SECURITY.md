@@ -24,7 +24,9 @@ This project makes specific safety claims, and a way around any of them is in sc
 - The Claude permission hook auto-approves a write outside a role's declared scope, a
   reserved `.squad/` file, or a file that configures an agent harness, git, or CI.
 - A script in `hooks/` or `skills/**/scripts/` executes content taken from a roster,
-  manifest, or receipt.
+  manifest, or receipt without your approval of that exact content. (`squad-env`
+  running a role's install commands after you approve the printed batch is the
+  designed behavior, not a vulnerability.)
 - An export includes private state (`.squad/partner.md`, `.env*`, role workspaces).
 
 ## What does not

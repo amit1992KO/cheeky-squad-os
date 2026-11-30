@@ -42,7 +42,7 @@ evidence.
    receipts, collision policy, and private-state exclusions remain the default.
 9. **Public marketplace presence.** Separate product decision. Generation and release
    tooling must never submit automatically.
-9. **Vendor onboarded-skill payloads.** Export packages currently carry only the
+10. **Vendor onboarded-skill payloads.** Export packages currently carry only the
    `onboarded_skills` manifest entries (name, source, local path, purpose, approval
    record) as part of the portable roster contract. The skill files themselves, under
    `.squad/skills/**`, are not copied into the snapshot — an exported squad's

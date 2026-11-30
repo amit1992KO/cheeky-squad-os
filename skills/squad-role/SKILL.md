@@ -311,8 +311,9 @@ Build the system prompt body from these answers. The template lives at `${CLAUDE
   your engagement record to `.squad/role-plan-{{name}}.md`, with exactly
   this shape: frontmatter `role: {{name}}`, `created: <ISO-8601>`,
   `status: active`; body sections in order — `## Task read`,
-  `## Intended approach`, `## Deliverables` (one path per bullet),
-  `## Assumptions`, `## Amendments`. `status` is `active`, `amended`
+  `## Intended approach`, `## Deliverables` (one backtick-quoted path per
+  bullet), `## Assumptions` (each bullet starts with its grade tag, as in
+  `- [assumed] …`), `## Amendments`. `status` is `active`, `amended`
   (append a timestamped note under `## Amendments`; never rewrite the
   sections above it), or `escalated` (see your stop conditions) — no other
   value. Grade every assumption `[confirmed]`,

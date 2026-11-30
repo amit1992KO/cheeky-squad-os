@@ -429,7 +429,7 @@ Should show:
 - `.squad/role-goal-readme-auditor.md` and `.squad/role-goal-readme-rewriter.md`, each with a `## Stop conditions` section — 2–4 bullets, each starting `needs:` or `stop:`, never a bare bullet
 - `.squad/roster.json` with both roles, `active: true`
 - `.squad/roster.md` (auto-generated human view)
-- if you answered yes to Q7, `readme-auditor`'s entry has an `environment` block and `.squad/workspaces/readme-auditor/**` is in its `file_scope`
+- if you answered yes to Q7, `readme-auditor`'s entry has an `environment` block whose `workspace` is `.squad/workspaces/readme-auditor`, and its `file_scope` is unchanged (the permission hook grants a role its own workspace; the sandbox is never added to `file_scope`)
 
 ---
 

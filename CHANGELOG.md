@@ -34,7 +34,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
   A project's `.squad/` directory, its exported snapshots and the `squad-export`
   command are unchanged. The Python package is `squad_portability` (was
-  `cheeky_squad_portability`). Entries below this one keep the name they were written
+  `cheeky_squad_portability`), so if you installed the exporter from a checkout, run
+  `python3 -m pip install -e .` again or `squad-export` will fail to import. Entries below this one keep the name they were written
   under. See `docs/adr/0003-rename-to-squad-os.md`.
 
 ### Security
@@ -118,9 +119,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   "no goal yet" nudge in every project where the plugin was enabled. It now prints
   nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
   descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
-- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run and private
-  files (`partner.md`, `role-plan-*`, `role-comm-*`, `workspaces/`). The project's root
-  `.gitignore` is never edited.
+- **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run
+  files (`role-plan-*`, `role-comm-*`, `workspaces/`). It never edits the project's root
+  `.gitignore`, and it leaves `partner.md` to the offer `squad-partner` makes when that
+  file is created.
 - **A sandbox no longer widens file ownership.** `squad-env` added
   `<workspace>/**` to the role's `file_scope`; the permission hook already grants
   in-sandbox writes from `environment.workspace`, so the extra entry is gone.
@@ -199,7 +201,7 @@ disciplines, one release.
 
 ### Security
 
-These two fixes merged between 1.1.0 and 1.2.0 and first shipped in 1.2.0. They were
+These fixes merged between 1.1.0 and 1.2.0 and first shipped in 1.2.0. They were
 missing from these notes when 1.2.0 was cut.
 
 - **Provisioning no longer word-splits or glob-expands a roster-controlled path
