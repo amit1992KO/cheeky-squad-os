@@ -23,8 +23,9 @@ squad-export orca-dispatch --manifest .squad/manifest.json --roster .squad/roste
   --target "$PWD" --plan-file /tmp/orca-plan.json
 ```
 
-This prints the plan (writes, deletes, `plan_id`) and writes only the preview file.
-Review it, then confirm with the exact ID:
+This prints the plan (writes, deletes, `plan_id`, `warnings`) and writes only the
+preview file. Each warning is also printed on stderr. Review it, then confirm with the
+exact ID:
 
 ```sh
 squad-export orca-dispatch --manifest .squad/manifest.json --roster .squad/roster.json \
@@ -52,6 +53,34 @@ trusts it only for paths it generates itself (`DISPATCH.md`, `.gitignore` and
 `specs/worker-<role>.md`); a ledger listing any other path is rejected before anything
 is planned, so no other file in the directory is ever replaced or deleted.
 
+## How stages are ordered
+
+The roster has no hand-off field, so the planner reads each active role's role goal.
+Under a heading that starts with `Hand-off`, `Handoff` or `Hand off` (singular or
+plural, any level, any case), every bullet or paragraph that contains another active role's exact ID as a whole
+word, in any case, makes that role wait for this one. Bold, backticks and prose all
+count: `- report-writer: findings`, `- The **report-writer** consumes…` and
+`## Hand-offs (outputs)` order the same way. A longer ID does not match a shorter one
+(`report-writer-2` does not name `report-writer`). Roles are then layered so every
+producer sits in an earlier stage than its consumers; a cycle is refused.
+
+Matching errs towards waiting: an ID that appears in a line for another reason (a file
+path, say) still makes that role wait, which costs time but never runs a consumer
+early. The opposite mistake is the dangerous one, so no line that orders nothing is
+dropped silently. Each of these becomes a warning, shown in the preview, on stderr, in
+`dispatch.json` under `warnings` and at the top of `DISPATCH.md`:
+
+- a role goal with no hand-off section, or an empty one;
+- a line that names no active role by its exact ID (a nickname such as "the writer",
+  a typo, a role not in the roster);
+- a line that names an inactive role, or only the role itself.
+
+`- user: …` and `- none` end a chain and are not warnings. A plan with warnings can
+still be applied: a hand-off to the person, or a note, legitimately orders nothing, and
+the plan-ID confirmation means you have seen the warnings first. If a warning line means
+a role, rewrite it to start with that role's ID (`- <role-id>: <what it needs>`, the
+shape `templates/role-goal.md` prescribes) and preview again.
+
 ## 2. Run it
 
 Open `DISPATCH.md` and run its commands from an Orca terminal in the project, or hand
@@ -62,12 +91,16 @@ it to an agent that follows Orca's orchestration skill. In order:
    `orca orchestration run-create --environment local --objective '...'`.
 3. Per stage: one `orca orchestration worker-start` per role, all together. A consumer's
    command pipes its spec plus `spawn.sh handoffs <role>` into `--spec-file -`, so the
-   ready hand-off manifests from earlier stages ride in its prompt.
+   ready hand-off manifests from earlier stages ride in its prompt. It runs `handoffs`
+   once first as a check: `handoffs` refuses a manifest that is a symbolic link or not
+   a regular file, reports it on stderr and exits 1, and then the worker is not started.
 4. When every worker of the stage has reported (`orca orchestration task-list` shows
    their status): `spawn.sh collect --from <role>="<worktree path>"` copies each
-   engagement record, claims file and hand-off outbox into the project's `.squad/`.
-5. Review each worker's branch, then `git merge --no-ff` it, so the next stage starts
-   from its deliverables.
+   engagement record, claims file and hand-off outbox into the project's `.squad/`. It
+   copies only regular files reached through no symbolic link, on either side; anything
+   else is reported on stderr as skipped, counted as an error, and the command exits 1.
+5. Review each worker's branch, then `git merge --no-ff --` it, so the next stage
+   starts from its deliverables.
 6. After the last stage: `/squad-os:squad-verify`.
 
 Each worker's worktree is named `squad-<role>`; the commands look its path and branch up

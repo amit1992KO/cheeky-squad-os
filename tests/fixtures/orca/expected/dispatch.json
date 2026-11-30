@@ -37,13 +37,13 @@
     {
       "kind": "merge",
       "role": "evidence-reader",
-      "shell": "git merge --no-ff \"$(orca worktree show --worktree name:squad-evidence-reader --json | jq -r .result.worktree.branch)\"",
+      "shell": "git merge --no-ff -- \"$(orca worktree show --worktree name:squad-evidence-reader --json | jq -r .result.worktree.branch)\"",
       "stage": 1
     },
     {
       "kind": "start-worker",
       "role": "report-writer",
-      "shell": "{ cat .squad/dispatch/orca/specs/worker-report-writer.md; bash <RUNTIME_ROOT>/skills/squad-spawn/scripts/spawn.sh handoffs report-writer; } | orca orchestration worker-start --environment local --spec-file - --worktree new-child --name squad-report-writer --display-name squad-report-writer --base-branch main --agent claude --task-title 'squad report-writer'",
+      "shell": "bash <RUNTIME_ROOT>/skills/squad-spawn/scripts/spawn.sh handoffs report-writer > /dev/null && { cat .squad/dispatch/orca/specs/worker-report-writer.md; bash <RUNTIME_ROOT>/skills/squad-spawn/scripts/spawn.sh handoffs report-writer; } | orca orchestration worker-start --environment local --spec-file - --worktree new-child --name squad-report-writer --display-name squad-report-writer --base-branch main --agent claude --task-title 'squad report-writer'",
       "stage": 2
     },
     {
@@ -59,7 +59,7 @@
     {
       "kind": "merge",
       "role": "report-writer",
-      "shell": "git merge --no-ff \"$(orca worktree show --worktree name:squad-report-writer --json | jq -r .result.worktree.branch)\"",
+      "shell": "git merge --no-ff -- \"$(orca worktree show --worktree name:squad-report-writer --json | jq -r .result.worktree.branch)\"",
       "stage": 2
     }
   ],
@@ -86,9 +86,10 @@
     }
   },
   "files": {
-    ".squad/dispatch/orca/DISPATCH.md": "146e4fde1bbac1da64dfed888b009abecd0a502c3706e19317dba760a2b36d27",
+    ".squad/dispatch/orca/.gitignore": "143728b409e68f3005eb5c0c6648140f20022dffe0cb2798c0a5733da087c66f",
+    ".squad/dispatch/orca/DISPATCH.md": "2044fc063754db756907e40a6e6b70a16f47065d7f45eee5568344aa51d6174a",
     ".squad/dispatch/orca/specs/worker-evidence-reader.md": "0fbbe1f4e2bd0277b3b49179ee0e4dbcc80e8a339ac1c24599fa1a1c2548c554",
-    ".squad/dispatch/orca/specs/worker-report-writer.md": "e96e3cf969c09963b8c5df434b82f286e6965689b147d56a348bf30e5f5d0d80"
+    ".squad/dispatch/orca/specs/worker-report-writer.md": "391d6269e8d61c43940d5be4ca38f07139eab9c460b435349736c0656a53f736"
   },
   "kind": "squad-os/orca-dispatch-plan",
   "omitted_from_prompts": [
@@ -138,5 +139,6 @@
       ],
       "stage": 2
     }
-  ]
+  ],
+  "warnings": []
 }

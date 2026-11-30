@@ -14,10 +14,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
+import re
 import shlex
 import shutil
-import stat
 import subprocess
 from pathlib import Path
 
@@ -245,6 +244,154 @@ def test_roles_without_a_declared_hand_off_share_one_stage(tmp_path: Path) -> No
     ]
 
 
+READER_GOAL = ".squad/role-goal-evidence-reader.md"
+READER_HAND_OFF = "- report-writer: the cited findings in `reports/evidence/findings.md`"
+
+
+def _edit_reader_goal(root: Path, old: str, new: str) -> None:
+    goal = root / READER_GOAL
+    text = goal.read_text()
+    assert old in text
+    goal.write_text(text.replace(old, new))
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        (READER_HAND_OFF, "- The **report-writer** consumes the cited findings"),
+        (READER_HAND_OFF, "- **report-writer** — the cited findings"),
+        (READER_HAND_OFF, "- `report-writer` reads `reports/evidence/findings.md`"),
+        (READER_HAND_OFF, "* _report-writer_ builds the final report from them"),
+        (READER_HAND_OFF, "1. Findings go to Report-Writer, who cites them."),
+        (READER_HAND_OFF, "The findings go to the report-writer role."),
+        ("## Hand-offs\n", "## Hand-offs (outputs)\n"),
+        ("## Hand-offs\n", "## Handoffs\n"),
+        ("## Hand-offs\n", "### Hand-offs:\n"),
+    ],
+)
+def test_a_prose_hand_off_orders_the_consumer_after_its_producer(
+    tmp_path: Path, old: str, new: str
+) -> None:
+    # Running a consumer beside its producer is the dangerous direction: it starts
+    # before the producer's deliverables are merged. The bullet shape must not matter.
+    root = _project(tmp_path)
+    _edit_reader_goal(root, old, new)
+
+    prepared = _plan(root)
+    dispatch = _dispatch(prepared)
+
+    assert [stage["roles"] for stage in dispatch["stages"]] == [
+        ["evidence-reader"],
+        ["report-writer"],
+    ]
+    assert dispatch["warnings"] == []
+    assert prepared.warnings == ()
+
+
+def test_a_role_id_inside_a_longer_name_is_not_a_hand_off(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    _edit_reader_goal(root, READER_HAND_OFF, "- report-writer-2: a role this squad lacks")
+
+    dispatch = _dispatch(_plan(root))
+
+    assert [stage["roles"] for stage in dispatch["stages"]] == [
+        ["evidence-reader", "report-writer"]
+    ]
+    assert "`report-writer-2`" in dispatch["warnings"][0]["problem"]
+
+
+def _warnings_everywhere(
+    root: Path, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> list[dict]:
+    """The plan's warnings, checked to be identical in every place a person looks."""
+
+    prepared = _plan(root)
+    warnings = [item.to_dict() for item in prepared.warnings]
+    writes = prepared.write_map()
+    assert _dispatch(prepared)["warnings"] == warnings
+    guide = writes[f"{DISPATCH_DIR}/DISPATCH.md"].decode()
+    top = guide.split("## Stages", 1)[0]
+    assert "## Warnings" in top
+    for item in warnings:
+        assert item["problem"] in top
+        assert item["line"] in top
+    plan_file = tmp_path / "preview.json"
+    assert _cli(root, "--plan-file", str(plan_file)) == 0
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["warnings"] == warnings
+    for item in warnings:
+        assert item["problem"] in captured.err
+    # A plan with warnings can still be applied: a note with no consumer is legitimate.
+    plan_id = json.loads(captured.out)["plan_id"]
+    assert _cli(root, "--plan-file", str(plan_file), "--confirm-plan-id", plan_id) == 0
+    assert (root / DISPATCH_DIR / "DISPATCH.md").is_file()
+    return warnings
+
+
+@pytest.mark.parametrize(
+    ("new", "problem"),
+    [
+        ("- the report writer: the cited findings", "names no active role"),
+        ("- reviewer: the cited findings", "`reviewer`, which is not a role in the roster"),
+        ("- evidence-reader: my own notes", "names only this role"),
+    ],
+)
+def test_a_hand_off_line_that_orders_nothing_is_a_warning_everywhere(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], new: str, problem: str
+) -> None:
+    root = _project(tmp_path)
+    _edit_reader_goal(root, READER_HAND_OFF, new)
+
+    warnings = _warnings_everywhere(root, capsys, tmp_path)
+
+    assert warnings == [
+        {
+            "role": "evidence-reader",
+            "role_goal": READER_GOAL,
+            "line": new,
+            "problem": warnings[0]["problem"],
+        }
+    ]
+    assert problem in warnings[0]["problem"]
+
+
+def test_a_hand_off_to_an_inactive_role_is_a_warning(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _project(tmp_path)
+    roster = _roster_dict(root)
+    roster["roles"][1]["active"] = False
+    _save_roster(root, roster)
+
+    warnings = _warnings_everywhere(root, capsys, tmp_path)
+
+    assert [item["line"] for item in warnings] == [READER_HAND_OFF]
+    assert "inactive role `report-writer`" in warnings[0]["problem"]
+
+
+def test_a_role_goal_without_a_hand_off_section_is_a_warning(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    root = _project(tmp_path)
+    _edit_reader_goal(root, "## Hand-offs\n", "## Consumers\n")
+
+    warnings = _warnings_everywhere(root, capsys, tmp_path)
+
+    assert [(item["role"], item["line"]) for item in warnings] == [("evidence-reader", "")]
+    assert "no hand-off section" in warnings[0]["problem"]
+
+
+def test_user_and_none_end_a_chain_without_a_warning(tmp_path: Path) -> None:
+    root = _project(tmp_path)
+    _edit_reader_goal(root, READER_HAND_OFF, "- none\n- **User**: a summary")
+
+    prepared = _plan(root)
+
+    assert prepared.warnings == ()
+    guide = prepared.write_map()[f"{DISPATCH_DIR}/DISPATCH.md"].decode()
+    assert "## Warnings" not in guide
+
+
 def test_codex_workers_never_mutate_in_parallel(tmp_path: Path) -> None:
     root = _project(tmp_path)
     for goal in (root / ".squad").glob("role-goal-*.md"):
@@ -343,48 +490,197 @@ def test_the_roster_schema_rejects_a_shell_significant_role_id() -> None:
         )
 
 
-def _stub_orca(tmp_path: Path) -> Path:
-    bin_dir = tmp_path / "bin"
-    bin_dir.mkdir()
-    stub = bin_dir / "orca"
-    stub.write_text(
-        '#!/bin/sh\nfor arg in "$@"; do printf "%s\\0" "$arg"; done >> "$ORCA_ARGV_LOG"\n'
-        'printf "\\n" >> "$ORCA_ARGV_LOG"\n'
+_LOOKUP = re.compile(
+    r"\$\(orca worktree show --worktree name:squad-[a-z0-9-]+ --json "
+    r"\| jq -r \.result\.worktree\.(?:path|branch)\)"
+)
+_BARE_SAFE = re.compile(r"[A-Za-z0-9_@%+=:,./-]+")
+
+
+def _assert_only_lookups_expand(line: str) -> None:
+    """Every character bash could expand is single-quoted, except worktree lookups.
+
+    shlex alone cannot tell ``'$(x)'`` from ``"$(x)"``; bash runs only the second.
+    So this walks the quoting: single-quoted text is inert; double-quoted text must be
+    a worktree lookup (role IDs are kebab-case by contract) or hold nothing bash
+    expands; bare text may hold only shlex.quote's safe characters and the operators
+    the plan uses as whole words.
+    """
+
+    bare: list[str] = []
+    index = 0
+    while index < len(line):
+        char = line[index]
+        if char in "'\"":
+            end = line.index(char, index + 1)
+            quoted = line[index + 1 : end]
+            if char == '"':
+                assert _LOOKUP.fullmatch(quoted) or not set(quoted) & set("$`\\!"), line
+            bare.append(" ")
+            index = end + 1
+            continue
+        bare.append(char)
+        index += 1
+    spaced = "".join(bare)
+    for operator in ("&&", "|", ";", ">"):
+        spaced = spaced.replace(operator, " ")
+    for word in spaced.split():
+        assert word in {"{", "}"} or _BARE_SAFE.fullmatch(word), (word, line)
+
+
+def _argvs(line: str) -> list[list[str]]:
+    """The simple commands on one line, each as the argument vector shlex parses."""
+
+    lexer = shlex.shlex(line, posix=True, punctuation_chars=True)
+    lexer.whitespace_split = True
+    commands: list[list[str]] = [[]]
+    for token in lexer:
+        if token in {"|", "&&", ";"}:
+            commands.append([])
+        elif token not in {"{", "}"}:
+            commands[-1].append(token)
+    return [argv for argv in commands if argv]
+
+
+def _lookup(role: str, field: str) -> str:
+    return (
+        f"$(orca worktree show --worktree name:squad-{role} --json "
+        f"| jq -r .result.worktree.{field})"
     )
-    stub.chmod(stub.stat().st_mode | stat.S_IXUSR)
-    return bin_dir
 
 
-def test_hostile_paths_and_branch_names_cannot_break_out_of_a_command(tmp_path: Path) -> None:
-    # Git admits `$`, `;`, quotes and parentheses in a branch name, a directory name
-    # admits nearly anything, and an ownership glob is free text. None may escape.
+def test_every_guide_command_parses_to_its_intended_argv_with_hostile_names(
+    tmp_path: Path,
+) -> None:
+    # Contract-valid but hostile: Git admits `$`, `;`, quotes and parentheses in a
+    # branch name, a directory admits nearly anything (here also a leading dash and
+    # glob characters), and a squad name and an ownership glob are free text. Every
+    # command line a person pastes from DISPATCH.md must parse to exactly the argument
+    # vector intended, with no extra words, and run only orca, git or bash on the two
+    # shipped scripts (plus cd, cat on a spec, and jq inside a worktree lookup).
+    # Nothing here executes a generated line.
+    hostile = '-n [x]* it\'s a $(touch PWNED) `id` "q" dir'
     branch = "feat/$(touch${IFS}PWNED);`touch${IFS}PWNED`'q'\"x\""
-    root = _project(tmp_path, name="it's a $(touch PWNED) dir", branch=branch)
+    root = _project(tmp_path, name=hostile, branch=branch)
+    runtime = tmp_path / f"runtime {hostile}"
+    (runtime / "skills" / "squad-spawn").mkdir(parents=True)
+    shutil.copy(ROOT / "skills" / "squad-spawn" / "SKILL.md", runtime / "skills" / "squad-spawn")
+    manifest = json.loads((root / ".squad" / "manifest.json").read_text())
+    manifest["squad"]["name"] = "-rf * $(touch PWNED) `id` 'q' \"x\""
+    (root / ".squad" / "manifest.json").write_text(json.dumps(manifest))
     roster = _roster_dict(root)
     roster["roles"][0]["file_ownership"]["include"] = ["reports/$(touch PWNED)/`id`/**"]
     _save_roster(root, roster)
-    prepared = _plan(root)
-    apply_orca_dispatch(prepared, confirmed_plan_id=prepared.plan.plan_id)
+
+    prepared = plan_orca_dispatch(
+        manifest=_manifest(root),
+        roster=load_roster(roster),
+        target_root=root,
+        runtime_root=runtime,
+    )
     dispatch = _dispatch(prepared)
-    log = tmp_path / "argv.log"
-    env = {**os.environ, "PATH": f"{_stub_orca(tmp_path)}:{os.environ['PATH']}"}
-    env["ORCA_ARGV_LOG"] = str(log)
+    guide = prepared.write_map()[f"{DISPATCH_DIR}/DISPATCH.md"].decode()
+    lines = [
+        line
+        for block in re.findall(r"^```sh\n(.*?)\n```$", guide, flags=re.DOTALL | re.MULTILINE)
+        for line in block.splitlines()
+    ]
+    assert lines == [command["shell"] for command in dispatch["commands"]]
 
+    spawn = str(runtime / "skills/squad-spawn/scripts/spawn.sh")
+    squad = manifest["squad"]
+
+    def start(role: str, spec: str) -> list[str]:
+        return [
+            "orca",
+            "orchestration",
+            "worker-start",
+            "--environment",
+            "local",
+            "--spec-file",
+            spec,
+            "--worktree",
+            "new-child",
+            "--name",
+            f"squad-{role}",
+            "--display-name",
+            f"squad-{role}",
+            "--base-branch",
+            branch,
+            "--agent",
+            "claude",
+            "--task-title",
+            f"squad {role}",
+        ]
+
+    stages = {item["stage"]: item["roles"] for item in dispatch["stages"]}
+    producers = {item["id"]: item["producers"] for item in dispatch["roles"]}
+    expected = {
+        "enter-project": lambda _: [["cd", str(root)]],
+        "check-agent": lambda _: [["orca", "agent", "installed", "--json"]],
+        "provision": lambda _: [
+            [
+                "bash",
+                str(runtime / "skills/squad-env/scripts/provision.sh"),
+                ".squad/roster.json",
+                ".squad/goal.md",
+            ]
+        ],
+        "create-run": lambda _: [
+            [
+                "orca",
+                "orchestration",
+                "run-create",
+                "--environment",
+                "local",
+                "--objective",
+                f"Squad OS squad {squad['name']} ({squad['id']})",
+            ]
+        ],
+        "start-worker": lambda command: (
+            [
+                ["bash", spawn, "handoffs", command["role"], ">", "/dev/null"],
+                ["cat", f"{DISPATCH_DIR}/specs/worker-{command['role']}.md"],
+                ["bash", spawn, "handoffs", command["role"]],
+                start(command["role"], "-"),
+            ]
+            if producers[command["role"]]
+            else [start(command["role"], f"{DISPATCH_DIR}/specs/worker-{command['role']}.md")]
+        ),
+        "check-stage": lambda _: [["orca", "orchestration", "task-list", "--environment", "local"]],
+        "collect": lambda command: [
+            ["bash", spawn, "collect", ".squad/roster.json"]
+            + [
+                word
+                for role in stages[command["stage"]]
+                for word in ("--from", f"{role}={_lookup(role, 'path')}")
+            ]
+        ],
+        "merge": lambda command: [
+            ["git", "merge", "--no-ff", "--", _lookup(command["role"], "branch")]
+        ],
+    }
+
+    programs: set[str] = set()
     for command in dispatch["commands"]:
-        if command["kind"] not in {"enter-project", "create-run", "start-worker"}:
-            continue
-        script = f"{dispatch['commands'][0]['shell']} && {command['shell']}"
-        subprocess.run(["bash", "-c", script], cwd=tmp_path, env=env, check=True)
-
-    assert not list(tmp_path.rglob("PWNED"))
+        line = command["shell"]
+        _assert_only_lookups_expand(line)
+        argvs = _argvs(line)
+        assert argvs == expected[command["kind"]](command), line
+        for argv in argvs:
+            programs.add(argv[0])
+            for word in argv:
+                for lookup in _LOOKUP.findall(word):
+                    role = lookup.split("name:squad-", 1)[1].split(" ", 1)[0]
+                    field = lookup.rsplit(".", 1)[1].rstrip(")")
+                    assert _argvs(lookup[2:-1]) == [
+                        ["orca", "worktree", "show", "--worktree", f"name:squad-{role}", "--json"],
+                        ["jq", "-r", f".result.worktree.{field}"],
+                    ]
+    assert programs == {"cd", "orca", "bash", "cat", "git"}
+    assert {"collect", "merge", "start-worker"} <= {item["kind"] for item in dispatch["commands"]}
     assert "reports/$(touch PWNED)" not in json.dumps(dispatch["commands"])
-    calls = [line.split("\0")[:-1] for line in log.read_text().splitlines()]
-    starts = [call for call in calls if call[:2] == ["orchestration", "worker-start"]]
-    assert len(starts) == 2
-    for call in starts:
-        assert call[call.index("--base-branch") + 1] == branch
-    enter = shlex.split(dispatch["commands"][0]["shell"])
-    assert enter == ["cd", str(root)]
+    assert not list(tmp_path.rglob("PWNED"))
 
 
 def test_nothing_is_written_before_confirmation(tmp_path: Path) -> None:

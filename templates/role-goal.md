@@ -42,15 +42,25 @@ created: <ISO-8601>
 ## Hand-offs
 
 <!--
-  Which role(s) consume this role's outputs. Be explicit. If this is the
-  last role in the chain, write "user" or "none".
+  Which role(s) consume this role's outputs. One bullet per consumer, and
+  start each bullet with the consuming role's exact ID from
+  .squad/roster.json, then a colon:
+
+    - <role-id>: <what they need from you>
+
+  If this is the last role in the chain, write "- user: <what the human
+  gets>" or "- none".
 
   This creates an implicit dependency graph across the squad. squad-spawn
   uses it to order sequential dispatches when parallel execution isn't
-  possible.
+  possible, and `squad-export orca-dispatch` orders its stages by it: a
+  bullet that contains an active role's exact ID makes that role wait for
+  this one. A bullet that names no active role (a nickname such as "the
+  writer", an inactive role, a typo) orders nothing; the dispatch plan
+  lists it as a warning.
 -->
 
-- <next role>: <what they need from you>
+- <role-id>: <what they need from you>
 
 ## Stop conditions
 

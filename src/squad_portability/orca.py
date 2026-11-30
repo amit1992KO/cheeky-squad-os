@@ -66,6 +66,8 @@ _SPAWN_SKILL = "skills/squad-spawn/SKILL.md"
 _SPAWN_SCRIPT = "skills/squad-spawn/scripts/spawn.sh"
 _PROVISION_SCRIPT = "skills/squad-env/scripts/provision.sh"
 _LEDGER_KIND = "squad-os/orca-dispatch-plan"
+# The role ID shape the roster contract enforces (contracts.Role.id: lowercase kebab-case).
+_ROLE_ID = r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?"
 
 # Enforcement on this path, per boundary. The vocabulary is docs/compatibility-security.md's.
 _WORKTREE_ISOLATION = (
@@ -127,6 +129,7 @@ class PreparedDispatch:
     plan: ExportPlan
     writes: tuple[PreparedWrite, ...]
     preconditions: tuple[PathState, ...]
+    warnings: tuple[HandoffWarning, ...] = ()
 
     def write_map(self) -> dict[str, bytes]:
         return {item.path: item.content for item in self.writes}
@@ -214,27 +217,143 @@ def _bullets(items: Sequence[str]) -> str:
     return "\n".join(f"- {item}" for item in items)
 
 
-def _declared_consumers(role_goal: str, role_id: str, active: Sequence[str]) -> tuple[str, ...]:
-    """Roles named in a role goal's ``## Hand-offs`` bullets, as ``- <role>: <what>``.
+@dataclass(frozen=True)
+class HandoffWarning:
+    """A hand-off line that orders nothing, shown to the person before any worker starts.
 
-    The roster schema has no hand-off field; the role-goal template's "Hand-offs"
-    section is where a squad declares who consumes a role's outputs.
+    ``line`` is the role goal's text, one entry joined onto one line; it is empty when
+    the warning is about the section itself.
+    """
+
+    role: str
+    role_goal: str
+    line: str
+    problem: str
+
+    def to_dict(self) -> dict[str, str]:
+        return {
+            "role": self.role,
+            "role_goal": self.role_goal,
+            "line": self.line,
+            "problem": self.problem,
+        }
+
+
+_HEADING = re.compile(r"(#{1,6})\s")
+_HANDOFF_HEADING = re.compile(r"#{1,6}\s+hand[- ]?offs?\b", re.IGNORECASE)
+_FENCE = re.compile(r"\s*(?:```|~~~)")
+_ENTRY_START = re.compile(r"(?:[-*+]|\d+[.)])\s+")
+_CHAIN_ENDS = frozenset({"user", "none"})
+"""Labels the role-goal template prescribes for "nothing in the squad consumes this"."""
+
+
+def _handoff_entries(role_goal: str) -> tuple[str, ...] | None:
+    """Each entry of a role goal's hand-off sections, as one line; None if it has none.
+
+    A hand-off section is any heading that starts with "Hand-off", "Handoff" or "Hand
+    off", singular or plural, at any level and in any case, up to the next heading at
+    the same or a higher level. An entry is a top-level bullet (with its continuation
+    lines and nested bullets) or a paragraph. HTML comments are not entries.
     """
 
     text = re.sub(r"<!--.*?-->", "", role_goal, flags=re.DOTALL)
-    consumers: list[str] = []
-    in_section = False
+    entries: list[list[str]] = []
+    current: list[str] | None = None
+    level = 0
+    found = False
+    fenced = False
     for line in text.splitlines():
-        if line.startswith("#"):
-            in_section = line.strip() == "## Hand-offs"
+        if _FENCE.match(line):
+            fenced = not fenced
             continue
-        match = re.match(r"\s*[-*]\s+(.+)", line) if in_section else None
-        if match is None:
+        heading = None if fenced else _HEADING.match(line)
+        if heading is not None:
+            depth = len(heading.group(1))
+            if _HANDOFF_HEADING.match(line):
+                level, found = depth, True
+            elif depth <= level:
+                level = 0
+            current = None
             continue
-        name = match.group(1).split(":", 1)[0].strip().strip("`*_").strip()
-        if name in active and name != role_id and name not in consumers:
-            consumers.append(name)
-    return tuple(consumers)
+        stripped = line.strip()
+        if not level:
+            continue
+        if not stripped:
+            current = None
+        elif current is None or (not line[:1].isspace() and _ENTRY_START.match(stripped)):
+            current = [stripped]
+            entries.append(current)
+        else:
+            current.append(stripped)
+    return tuple(" ".join(entry) for entry in entries) if found else None
+
+
+def _names(entry: str, role_id: str) -> bool:
+    """Whether ``entry`` contains ``role_id`` as a whole word, in any case.
+
+    Bold, italics, backticks and punctuation around the ID still count; a longer ID
+    such as ``report-writer-2`` does not name ``report-writer``.
+    """
+
+    pattern = rf"(?<![A-Za-z0-9-]){re.escape(role_id)}(?![A-Za-z0-9-])"
+    return re.search(pattern, entry, flags=re.IGNORECASE) is not None
+
+
+def _label(entry: str) -> str:
+    """The text before an entry's first colon or dash, without list or emphasis marks."""
+
+    text = _ENTRY_START.sub("", entry, count=1)
+    text = re.split(":| \u2014 | \u2013 | - ", text, maxsplit=1)[0]
+    return text.strip().strip("`*_").strip().lower()
+
+
+def _hand_offs(
+    role_goal: str, role_id: str, active: Sequence[str], inactive: Sequence[str]
+) -> tuple[tuple[str, ...], tuple[tuple[str, str], ...]]:
+    """The active roles that consume ``role_id``'s outputs, and every line that orders nothing.
+
+    The roster schema has no hand-off field; the role goal's "Hand-offs" section is where
+    a squad declares who consumes a role's outputs. A consumer is recognized wherever an
+    active role's ID appears as a whole word in an entry: running a consumer too early is
+    the dangerous direction, running it later than needed is harmless. Every entry that
+    names no other active role, or names an inactive one, comes back as ``(line,
+    problem)`` so the plan can show it, except ``user`` and ``none``, which end a chain.
+    """
+
+    entries = _handoff_entries(role_goal)
+    if entries is None:
+        return (), (
+            ("", "The role goal has no hand-off section (`## Hand-offs`), so no role waits for it"),
+        )
+    if not entries:
+        return (), (("", "The role goal's hand-off section is empty, so no role waits for it"),)
+    consumers: list[str] = []
+    problems: list[tuple[str, str]] = []
+    for entry in entries:
+        named = [other for other in active if other != role_id and _names(entry, other)]
+        consumers.extend(other for other in named if other not in consumers)
+        dormant = [other for other in inactive if _names(entry, other)]
+        if dormant:
+            listed = ", ".join(f"`{other}`" for other in dormant)
+            problems.append(
+                (entry, f"This line names inactive role {listed}, which this plan does not start")
+            )
+        if named or dormant:
+            continue
+        label = _label(entry)
+        if label in _CHAIN_ENDS:
+            continue
+        if _names(entry, role_id):
+            problem = "This line names only this role itself, so it orders nothing"
+        elif re.fullmatch(_ROLE_ID, label):
+            problem = (
+                f"This line names `{label}`, which is not a role in the roster, "
+                "so it orders nothing"
+            )
+        else:
+            problem = "This line names no active role by its exact ID, so it orders nothing"
+        problems.append((entry, problem))
+    return tuple(consumers), tuple(problems)
 
 
 def _stages(
@@ -476,9 +595,12 @@ def _commands(
             ]
             shell = shlex.join(argv)
             if producers[role_id]:
+                # `handoffs` exits 1 when it refuses a manifest (a symbolic link, say).
+                # A pipeline would start the worker anyway, so run it once as a check.
+                handoffs = f"bash {spawn} handoffs {shlex.quote(role_id)}"
                 shell = (
-                    f"{{ cat {shlex.quote(_spec_path(role_id))}; "
-                    f"bash {spawn} handoffs {shlex.quote(role_id)}; }} | {shell}"
+                    f"{handoffs} > /dev/null && "
+                    f"{{ cat {shlex.quote(_spec_path(role_id))}; {handoffs}; }} | {shell}"
                 )
             commands.append(_command("start-worker", shell, stage=number, role=role_id))
         commands.append(
@@ -498,7 +620,7 @@ def _commands(
             commands.append(
                 _command(
                     "merge",
-                    f'git merge --no-ff "{_worktree_field(role_id, "branch")}"',
+                    f'git merge --no-ff -- "{_worktree_field(role_id, "branch")}"',
                     stage=number,
                     role=role_id,
                 )
@@ -508,6 +630,32 @@ def _commands(
 
 def _code(commands: Sequence[Mapping[str, object]]) -> str:
     return "```sh\n" + "\n".join(str(item["shell"]) for item in commands) + "\n```"
+
+
+def _code_span(text: str) -> str:
+    """``text`` as one inline code span, whatever backticks it holds."""
+
+    fence = "`" * (max((len(run) for run in re.findall(r"`+", text)), default=0) + 1)
+    pad = " " if text.startswith("`") or text.endswith("`") else ""
+    return f"{fence}{pad}{text}{pad}{fence}"
+
+
+def _render_warnings(warnings: Sequence[Mapping[str, str]]) -> str:
+    items = "\n".join(
+        f"- {_code_span(item['role'])} ({_code_span(item['role_goal'])}): {item['problem']}"
+        + (f": {_code_span(item['line'])}" if item["line"] else ".")
+        for item in warnings
+    )
+    return (
+        "## Warnings: read these before you start\n\n"
+        "Stages are ordered only by hand-off lines that name an active role by its exact "
+        "ID. Each entry below orders nothing:\n\n"
+        f"{items}\n\n"
+        "If a line means a role, rewrite it to start with that role's ID (`- <role-id>: "
+        "<what it needs>`) and plan again; otherwise that role could start before this "
+        "one's deliverables are merged. If a line names no role on purpose, the plan is "
+        "right as it stands."
+    )
 
 
 def _render_guide(dispatch: Mapping[str, object], agent: Provider) -> bytes:
@@ -526,21 +674,34 @@ def _render_guide(dispatch: Mapping[str, object], agent: Provider) -> bytes:
         for name, item in enforcement.items()
     )
     preflight = [item for item in commands if "stage" not in item]
-    parts = [
-        f"# Orca dispatch plan: {dispatch['squad']['name']}",  # type: ignore[index]
+    warnings: list[dict] = dispatch["warnings"]  # type: ignore[assignment]
+    parts = [f"# Orca dispatch plan: {dispatch['squad']['name']}"]  # type: ignore[index]
+    if warnings:
+        parts.append(_render_warnings(warnings))
+    parts += [
         "Generated by `squad-export orca-dispatch`. This file starts nothing. Read it, then "
         "run the commands below yourself, or hand it to an agent that follows Orca's "
         "orchestration skill. Squad OS never invokes `orca`.",
         f"- Squad: `{dispatch['squad']['id']}`\n"  # type: ignore[index]
         f"- Agent CLI for every worker: `{agent.value}` (an Orca agent id)\n"
-        f"- Base branch: `{base}`. Every worker's worktree starts from it, and each stage "
-        "is merged back into it before the next stage starts.\n"
-        f"- Project root: `{dispatch['project_root']}`",
+        f"- Base branch: {_code_span(str(base))}. Every worker's worktree starts from it, "
+        "and each stage is merged back into it before the next stage starts.\n"
+        f"- Project root: {_code_span(str(dispatch['project_root']))}",
         "## Stages\n\n"
         "| Stage | Role | Worktree | Spec | Waits for |\n"
         "| --- | --- | --- | --- | --- |\n"
         f"{stage_rows}\n\n"
-        "A role waits for every role whose role goal names it under `## Hand-offs`.",
+        "A role waits for every active role whose role goal names it in a hand-off "
+        "section: under a heading that starts with `Hand-off`, `Handoff` or `Hand off` "
+        "(singular or plural, any level, any case), a bullet or paragraph that contains "
+        "the role's exact ID as a whole word, in any case, bold, backticks or prose "
+        "alike. A line that names no active role orders nothing. Apart from `user` and "
+        "`none`, which end a chain, "
+        + (
+            "each such line is listed under Warnings at the top of this file."
+            if warnings
+            else "this plan has no such line."
+        ),
         "## What is enforced on this path\n\n"
         "| Boundary | Label | What it means here |\n"
         "| --- | --- | --- |\n"
@@ -566,7 +727,9 @@ def _render_guide(dispatch: Mapping[str, object], agent: Provider) -> bytes:
         merges = [item for item in of_stage if item["kind"] == "merge"]
         parts.append(
             f"### Stage {number}: start\n\n{_code(starts)}\n\n"
-            "Workers in one stage are independent; start them together. Each spec is the "
+            "Workers in one stage declare no hand-off to each other; start them together. "
+            "A consumer's start command first checks its incoming hand-offs and does not "
+            "start the worker if one is refused. Each spec is the "
             "worker's whole prompt. Orca wakes the coordinator with each worker's report, "
             "and this lists every task's status:\n\n"
             f"{_code(checks)}"
@@ -589,8 +752,6 @@ def _render_guide(dispatch: Mapping[str, object], agent: Provider) -> bytes:
     return ("\n\n".join(parts) + "\n").encode()
 
 
-# The role ID shape the roster contract enforces (contracts.Role.id: lowercase kebab-case).
-_ROLE_ID = r"[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?"
 _GENERATED_SPEC = re.compile(re.escape(f"{DISPATCH_DIR}/specs/worker-") + _ROLE_ID + r"\.md")
 
 
@@ -649,7 +810,7 @@ def plan_orca_dispatch(
         if agent is not None
         else next((item for item in ORCA_AGENTS if item.value == owner), None)
     )
-    if selected not in ORCA_AGENTS:
+    if selected is None or selected not in ORCA_AGENTS:
         named = owner if agent is None else agent.value
         raise ExportError(
             f"Orca workers run claude or codex, not {named}; pass --agent with one of "
@@ -690,9 +851,17 @@ def plan_orca_dispatch(
     goal = bodies[index["squad_goal"]["snapshot"]]
 
     active = [role.id for role in roles]
-    consumers = {
-        role.id: _declared_consumers(role_goals[role.id], role.id, active) for role in roles
-    }
+    inactive = [role.id for role in roster.roles if role.id not in active]
+    consumers: dict[str, tuple[str, ...]] = {}
+    warnings: list[HandoffWarning] = []
+    for role in roles:
+        consumers[role.id], problems = _hand_offs(role_goals[role.id], role.id, active, inactive)
+        warnings.extend(
+            HandoffWarning(
+                role=role.id, role_goal=statuses[role.id]["source"], line=line, problem=problem
+            )
+            for line, problem in problems
+        )
     producers = {
         role.id: tuple(other for other in active if role.id in consumers[other]) for role in roles
     }
@@ -759,6 +928,7 @@ def plan_orca_dispatch(
             for name, (label, detail) in enforcement.items()
         },
         "omitted_from_prompts": list(_OMITTED),
+        "warnings": [item.to_dict() for item in warnings],
         "commands": commands,
     }
     desired[_GUIDE] = _render_guide(dispatch, selected)
@@ -807,6 +977,7 @@ def plan_orca_dispatch(
         plan=plan,
         writes=tuple(PreparedWrite(path=path, content=writes[path]) for path in sorted(writes)),
         preconditions=tuple(preconditions[path] for path in sorted(preconditions)),
+        warnings=tuple(warnings),
     )
 
 

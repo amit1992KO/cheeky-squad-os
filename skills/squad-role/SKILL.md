@@ -449,7 +449,13 @@ created: <ISO-8601>
 
 ## Hand-offs
 
-- <next role this role hands off to, if any>
+<!-- One bullet per consumer, starting with its exact role ID from the
+     roster: `- <role-id>: <what it needs>`. Last in the chain: `- user:
+     <what the human gets>` or `- none`. orca-dispatch orders its stages by
+     these lines and warns about any line that names no active role.
+     Shape and rationale: templates/role-goal.md. -->
+
+- <consumer role-id>: <what it needs from this role>
 
 ## Stop conditions
 

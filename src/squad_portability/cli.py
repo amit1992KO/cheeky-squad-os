@@ -136,7 +136,15 @@ def _orca_dispatch(args: argparse.Namespace) -> int:
         agent=None if args.agent is None else Provider(args.agent),
         source_root=args.source_root,
     )
-    plan_dict = prepared.plan.to_dict()
+    # Hand-off lines that order nothing travel with the preview, so a person sees them
+    # before confirming. They derive from the same inputs the plan ID binds.
+    warnings = [item.to_dict() for item in prepared.warnings]
+    plan_dict = {**prepared.plan.to_dict(), "warnings": warnings}
+    for item in warnings:
+        line = f": {item['line']}" if item["line"] else ""
+        sys.stderr.write(
+            f"warning: role {item['role']} ({item['role_goal']}): {item['problem']}{line}\n"
+        )
     if args.confirm_plan_id is None:
         if args.plan_file is not None:
             args.plan_file.write_text(pretty_json(plan_dict), encoding="utf-8")
@@ -154,6 +162,7 @@ def _orca_dispatch(args: argparse.Namespace) -> int:
                 "plan_id": result.plan_id,
                 "written": list(result.written),
                 "deleted": list(result.deleted),
+                "warnings": warnings,
                 "next": f"read {DISPATCH_DIR}/DISPATCH.md, then run its commands",
             }
         )

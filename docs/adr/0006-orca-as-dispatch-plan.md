@@ -35,9 +35,16 @@ registry, and the exporter never invokes `orca`.
   squad-spawn. The partner model and the world-model index are left out: both are
   live or private state that should not be written to disk ahead of time.
 - **Ordering is stages, run by the human.** The roster has no hand-off field; role goals
-  declare consumers under `## Hand-offs`. The planner layers roles so every producer
-  sits in an earlier stage than its consumers, keeps at most one mutating role per stage
-  when the agent is Codex, and refuses a cycle. Between stages the plan collects records
+  declare consumers in their hand-off section. A line there that contains an active
+  role's exact ID as a whole word makes that role a consumer, whatever the bullet's
+  shape: recognizing too many consumers only delays a role, recognizing too few runs a
+  consumer before its producer is merged. Every line that orders nothing (no active role
+  named, an inactive one, a missing section) is a warning in the preview, in
+  `dispatch.json` and at the top of `DISPATCH.md`; `user` and `none` end a chain without
+  one. Warnings do not block the apply, because a hand-off to the person is legitimate
+  and the plan-ID confirmation follows the preview that shows them. The planner layers
+  roles so every producer sits in an earlier stage than its consumers, keeps at most one
+  mutating role per stage when the agent is Codex, and refuses a cycle. Between stages the plan collects records
   and merges the producer's branch, which Orca task dependencies cannot express. Orca's
   guide also says a succeeded task unblocks dependents even when its report lists
   problems. So the plan does not use `--deps`.
