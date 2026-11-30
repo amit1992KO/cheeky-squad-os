@@ -15,28 +15,32 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from squad_portability.adapters.base import ProviderAdapter
+from squad_portability.adapters.registry import (
+    DEFAULT_ADAPTERS,
+    AdapterRegistry,
+    ProviderCompilers,
+)
 from squad_portability.contracts import (
     Destination,
-    Provider,
     Roster,
     SquadManifest,
 )
+from squad_portability.errors import ExportError
 from squad_portability.json_io import canonical_json_bytes, pretty_json, sha256_bytes
+from squad_portability.layout import (
+    ArtifactLayout,
+    OwnedRoot,
+    merge_outputs,
+    provider_role_map,
+    relative_path,
+    snapshot_prefix,
+)
 from squad_portability.migration import load_roster
-from squad_portability.namespace import (
-    provider_namespace,
-    provider_role_id,
-)
+from squad_portability.namespace import provider_namespace
 from squad_portability.plan import ExportPlan, build_export_plan
-from squad_portability.receipt import (
-    ExportReceipt,
-    ReceiptError,
-    ReceiptFile,
-    normalize_relative_path,
-)
+from squad_portability.receipt import ExportReceipt, ReceiptError, ReceiptFile
 
-Compiler = Callable[[SquadManifest, Roster], Mapping[str, bytes]]
-PluginCompiler = Callable[[SquadManifest, Roster, Mapping[str, bytes]], Mapping[str, bytes]]
 FaultHook = Callable[[str, str], None]
 
 _PLACEHOLDERS = (
@@ -94,21 +98,6 @@ SOFTWARE.
 """
 
 
-class ExportError(RuntimeError):
-    """An export cannot be planned, applied, validated, or removed safely."""
-
-
-@dataclass(frozen=True)
-class ProviderCompilers:
-    """Provider renderers injected at the portability boundary."""
-
-    claude_agents: Compiler | None = None
-    claude_plugin: PluginCompiler | None = None
-    codex_agents: Compiler | None = None
-    codex_skills: Compiler | None = None
-    codex_plugin: PluginCompiler | None = None
-
-
 @dataclass(frozen=True)
 class PreparedWrite:
     path: str
@@ -116,7 +105,7 @@ class PreparedWrite:
     executable: bool = False
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "path", _relative(self.path, "write path"))
+        object.__setattr__(self, "path", relative_path(self.path, "write path"))
         if not isinstance(self.content, bytes):
             raise ExportError("prepared write content must be bytes")
 
@@ -128,7 +117,7 @@ class PathState:
     sha256: str | None = None
 
     def __post_init__(self) -> None:
-        object.__setattr__(self, "path", _relative(self.path, "state path"))
+        object.__setattr__(self, "path", relative_path(self.path, "state path"))
         if self.kind not in {"missing", "file"}:
             raise ExportError("path state kind must be missing or file")
         if (self.kind == "file") != (self.sha256 is not None):
@@ -204,13 +193,6 @@ def squad_namespace(squad_id: str) -> str:
     return provider_namespace(squad_id)
 
 
-def _relative(value: str, label: str) -> str:
-    try:
-        return normalize_relative_path(value, label=label)
-    except ReceiptError as error:
-        raise ExportError(str(error)) from error
-
-
 def _private_path(path: str) -> bool:
     parts = PurePosixPath(path).parts
     name = parts[-1]
@@ -223,7 +205,7 @@ def _private_path(path: str) -> bool:
 
 
 def _validate_path_set(paths: Iterable[str]) -> tuple[str, ...]:
-    normalized = tuple(sorted(_relative(path, "output path") for path in paths))
+    normalized = tuple(sorted(relative_path(path, "output path") for path in paths))
     if len(normalized) != len(set(normalized)):
         raise ExportError("output paths must not contain duplicates")
     for index, path in enumerate(normalized):
@@ -235,20 +217,6 @@ def _validate_path_set(paths: Iterable[str]) -> tuple[str, ...]:
     return normalized
 
 
-def _merge_outputs(target: dict[str, bytes], rendered: Mapping[str, bytes]) -> None:
-    if not isinstance(rendered, Mapping):
-        raise ExportError("provider compiler output must be a path-to-bytes mapping")
-    for raw_path, content in rendered.items():
-        if not isinstance(raw_path, str) or not isinstance(content, bytes):
-            raise ExportError("provider compiler output must map string paths to bytes")
-        path = _relative(raw_path, "compiler output path")
-        if path in target:
-            if target[path] == content:
-                continue
-            raise ExportError(f"multiple generated artifacts collide at {path}")
-        target[path] = content
-
-
 def _add_engine_output(target: dict[str, bytes], path: str, content: bytes) -> None:
     if path in target:
         if target[path] == content:
@@ -257,38 +225,12 @@ def _add_engine_output(target: dict[str, bytes], path: str, content: bytes) -> N
     target[path] = content
 
 
-def _mount_agent_outputs(
-    target: dict[str, bytes], provider: Provider, rendered: Mapping[str, bytes]
-) -> None:
-    mounted: dict[str, bytes] = {}
-    for path, content in rendered.items():
-        relative = _relative(path, "provider-relative agent path")
-        if provider is Provider.CLAUDE and relative.startswith("agents/"):
-            destination = f".claude/{relative}"
-        elif provider is Provider.CODEX and relative.startswith("agents/"):
-            destination = f".codex/{relative}"
-        elif provider is Provider.CODEX and relative.startswith("skills/"):
-            destination = f".agents/{relative}"
-        else:
-            raise ExportError(f"unexpected {provider.value} project/user compiler path: {relative}")
-        mounted[destination] = content
-    _merge_outputs(target, mounted)
-
-
 def _json_bytes(value: object) -> bytes:
     return pretty_json(value).encode("utf-8")  # type: ignore[arg-type]
 
 
-def _snapshot_prefix(destination: Destination, namespace: str) -> str:
-    if destination is Destination.PROJECT:
-        return f".squad/exports/{namespace}"
-    if destination is Destination.USER:
-        return f".squad/squads/{namespace}"
-    return ".squad"
-
-
 def _canonical_paths(destination: Destination, namespace: str) -> tuple[str, str, str]:
-    prefix = _snapshot_prefix(destination, namespace)
+    prefix = snapshot_prefix(destination, namespace)
     receipt = (
         f".squad/receipts/{namespace}.json"
         if destination is Destination.USER
@@ -297,31 +239,25 @@ def _canonical_paths(destination: Destination, namespace: str) -> tuple[str, str
     return f"{prefix}/manifest.json", f"{prefix}/roster.json", receipt
 
 
-def _activation_bytes(manifest: SquadManifest) -> bytes:
-    namespace = squad_namespace(manifest.squad.id)
+def _activation_bytes(manifest: SquadManifest, registry: AdapterRegistry) -> bytes:
     sections = [
         "# Activate this portable squad\n\n"
         "This directory is a generated, vendored snapshot. It does not require the "
         "squad generator at runtime. Generation does not install or enable it.\n\n"
         f"Included providers: {', '.join(sorted(item.value for item in manifest.providers))}.\n"
     ]
-    if Provider.CLAUDE in manifest.providers:
-        sections.append(
-            "\n## Claude\n\nAdd this directory as a Claude plugin and explicitly enable it.\n"
-        )
-    if Provider.CODEX in manifest.providers:
-        sections.append(
-            "\n## Codex\n\nFrom this generated directory, register its local marketplace, "
-            "then install the namespaced plugin explicitly:\n\n"
-            "```sh\n"
-            'codex plugin marketplace add "$(pwd -P)"\n'
-            f"codex plugin add {namespace}@{namespace}\n"
-            "```\n\n"
-            "Packaged custom roles are dispatched from the vendored prompts because plugin "
-            "custom-agent discovery is not assumed.\n"
-        )
+    sections.extend(adapter.activation_notes(manifest) for adapter in _selected(manifest, registry))
     sections.append("\nThese commands are activation steps; the exporter does not run them.\n")
     return "".join(sections).encode()
+
+
+def _selected(manifest: SquadManifest, registry: AdapterRegistry) -> tuple[ProviderAdapter, ...]:
+    """Return the adapter of every selected provider, in stable provider order."""
+
+    return tuple(
+        registry.adapter_for(provider, manifest.destination)
+        for provider in sorted(manifest.providers, key=lambda item: item.value)
+    )
 
 
 def _portable_roster_dict(roster: Roster) -> dict[str, object]:
@@ -352,7 +288,7 @@ def _portable_roster_dict(roster: Roster) -> dict[str, object]:
 
 
 def _context_source_path(value: str, *, role_id: str | None) -> str:
-    path = _relative(value, "context source path")
+    path = relative_path(value, "context source path")
     expected = ".squad/goal.md" if role_id is None else f".squad/role-goal-{role_id}.md"
     if path != expected or _private_path(path):
         raise ExportError(f"context source must be the canonical authored file: {expected}")
@@ -570,8 +506,8 @@ def _reject_symlink_components(path: Path) -> None:
             raise ExportError(f"symlink path components are not allowed: {current}")
 
 
-def _capture_state(root: Path, relative_path: str) -> PathState:
-    path = _relative(relative_path, "filesystem path")
+def _capture_state(root: Path, target_path: str) -> PathState:
+    path = relative_path(target_path, "filesystem path")
     candidate = root.joinpath(*PurePosixPath(path).parts)
     _reject_symlink_components(candidate)
     try:
@@ -583,41 +519,41 @@ def _capture_state(root: Path, relative_path: str) -> PathState:
     raise ExportError(f"export paths must resolve to regular files or be absent: {path}")
 
 
-def _validate_owned_namespaces(
-    paths: Iterable[str], destination: Destination, namespace: str
-) -> None:
-    """Reject any path a project or user export of this squad could not own.
+def _engine_layout(destination: Destination, namespace: str) -> ArtifactLayout:
+    """Every path the engine itself writes for a squad at ``destination``."""
 
-    Both destinations share their target with files the squad does not own, so every
-    owned path must carry the squad namespace. A plugin target is a dedicated
-    directory and a session writes nothing; neither is namespaced.
+    manifest_path, roster_path, receipt = _canonical_paths(destination, namespace)
+    prefix = snapshot_prefix(destination, namespace)
+    if destination is Destination.PLUGIN:
+        # A plugin's snapshot sits directly in .squad/, the directory a squad's live
+        # state (goal, roster, verification, ledger) also uses, so it is owned file
+        # by file. shared/ holds whatever runtime the caller vendored, so it is
+        # owned as a directory.
+        return ArtifactLayout(
+            files=frozenset({manifest_path, roster_path, receipt, "ACTIVATION.md", "LICENSE"}),
+            roots=(OwnedRoot(f"{prefix}/context/"), OwnedRoot("shared/")),
+        )
+    return ArtifactLayout(files=frozenset({receipt}), roots=(OwnedRoot(f"{prefix}/"),))
+
+
+def _validate_owned_namespaces(
+    paths: Iterable[str], destination: Destination, namespace: str, registry: AdapterRegistry
+) -> None:
+    """Reject any path an export of this squad to ``destination`` could not own.
+
+    A path is owned only when the engine's layout or a registered adapter's layout
+    for this destination and namespace claims it. Project and user targets hold
+    files the squad does not own, so those layouts are namespaced; a plugin target
+    is a dedicated directory, but its receipt still may claim only paths a plugin
+    export can produce. Every registered adapter counts, not just the selected
+    ones: a receipt may still own the output of a provider dropped since.
     """
 
-    if destination not in {Destination.PROJECT, Destination.USER}:
-        return
-    canonical_prefix = f"{_snapshot_prefix(destination, namespace)}/"
-    _, _, receipt = _canonical_paths(destination, namespace)
-    agent_marker = f"{namespace}--"
-    # A skill directory needs its kind marker, not just "<namespace>-": a squad
-    # whose ID extends this one ("acme-two" beside "acme") has a namespace that
-    # starts with "<namespace>-" too. A namespace never contains "--", so the
-    # agent marker needs no such care.
-    skill_prefixes = (f"{namespace}-role-", f"{namespace}-squad-dispatch/")
-    provider_roots = {
-        ".agents/skills/": skill_prefixes,
-        ".claude/agents/": (agent_marker,),
-        ".claude/skills/": (agent_marker,),
-        ".codex/agents/": (agent_marker,),
-        ".codex/skills/": skill_prefixes,
-    }
+    owned = _engine_layout(destination, namespace)
+    for adapter in registry.adapters:
+        owned |= adapter.layout(destination, namespace)
     for path in paths:
-        if path.startswith(canonical_prefix) or path == receipt:
-            continue
-        owned = any(
-            path.startswith(root) and path.removeprefix(root).startswith(prefixes)
-            for root, prefixes in provider_roots.items()
-        )
-        if not owned:
+        if not owned.owns(path):
             raise ExportError(
                 f"{destination.value} artifact is not namespaced for {namespace}: {path}"
             )
@@ -660,9 +596,10 @@ def _validate_artifacts(
     destination: Destination,
     files: Mapping[str, bytes],
     namespace: str,
+    registry: AdapterRegistry,
 ) -> None:
     paths = _validate_path_set(files)
-    _validate_owned_namespaces(paths, destination, namespace)
+    _validate_owned_namespaces(paths, destination, namespace, registry)
     for path in paths:
         _validate_text(
             path,
@@ -671,62 +608,16 @@ def _validate_artifacts(
             namespace=namespace,
         )
 
-    context_index = f"{_snapshot_prefix(destination, namespace)}/context/index.json"
+    context_index = f"{snapshot_prefix(destination, namespace)}/context/index.json"
     if context_index not in files:
         raise ExportError("export output is missing its authored-context index")
     _validate_context_index(files[context_index], files, roster, destination, namespace)
 
-    if Provider.CLAUDE in manifest.providers:
-        if destination is Destination.PLUGIN:
-            required = ".claude-plugin/plugin.json"
-            if required not in files:
-                raise ExportError(f"Claude plugin output is missing {required}")
-            _validate_provider_manifest(
-                required, files[required], manifest.export_version, namespace
-            )
-        elif destination is not Destination.SESSION and not any(
-            path.startswith(".claude/agents/") and path.endswith(".md") for path in paths
-        ):
-            raise ExportError("Claude agent output must include a namespaced Markdown agent")
-        claude_agents = (
-            path
-            for path in paths
-            if path.endswith(".md") and path.startswith(("agents/", ".claude/agents/"))
-        )
-        for path in claude_agents:
-            _validate_claude_agent(path, files[path], namespace)
-    if Provider.CODEX in manifest.providers:
-        if destination is Destination.PLUGIN:
-            required = ".codex-plugin/plugin.json"
-            if required not in files:
-                raise ExportError(f"Codex plugin output is missing {required}")
-            _validate_provider_manifest(
-                required, files[required], manifest.export_version, namespace
-            )
-            marketplace_path = ".agents/plugins/marketplace.json"
-            nested_manifest = f"plugins/{namespace}/.codex-plugin/plugin.json"
-            if marketplace_path not in files or nested_manifest not in files:
-                raise ExportError("Codex plugin output is missing its local marketplace wrapper")
-            _validate_codex_marketplace(
-                files[marketplace_path], namespace=namespace, nested_manifest=nested_manifest
-            )
-            _validate_provider_manifest(
-                nested_manifest,
-                files[nested_manifest],
-                manifest.export_version,
-                namespace,
-            )
-        elif destination is not Destination.SESSION and not any(
-            path.startswith(".codex/agents/") and path.endswith(".toml") for path in paths
-        ):
-            raise ExportError("Codex agent output must include a namespaced TOML agent")
-        for path in (
-            path for path in paths if path.startswith(".codex/agents/") and path.endswith(".toml")
-        ):
-            _validate_codex_agent(path, files[path], namespace)
+    for adapter in _selected(manifest, registry):
+        adapter.validate(manifest, files)
 
     if destination in {Destination.PROJECT, Destination.USER}:
-        role_map = f"{_snapshot_prefix(destination, namespace)}/provider-role-map.json"
+        role_map = f"{snapshot_prefix(destination, namespace)}/provider-role-map.json"
         if role_map not in files:
             raise ExportError("installed output is missing its provider role map")
         _validate_provider_role_map(files[role_map], manifest, roster, namespace)
@@ -745,43 +636,11 @@ def _validate_artifacts(
             raise ExportError(f"plugin output is missing required artifacts: {', '.join(missing)}")
 
 
-def _validate_provider_manifest(
-    path: str, content: bytes, export_version: str, namespace: str
-) -> None:
-    value = json.loads(content)
-    if not isinstance(value, dict):
-        raise ExportError(f"provider manifest must be a JSON object: {path}")
-    if value.get("name") != namespace:
-        raise ExportError(f"provider manifest name does not match squad namespace: {path}")
-    if value.get("version") != export_version:
-        raise ExportError(f"provider manifest version does not match export version: {path}")
-
-
-def _validate_codex_marketplace(content: bytes, *, namespace: str, nested_manifest: str) -> None:
-    value = json.loads(content)
-    if not isinstance(value, dict) or value.get("name") != namespace:
-        raise ExportError("Codex marketplace name does not match the squad namespace")
-    plugins = value.get("plugins")
-    if not isinstance(plugins, list) or len(plugins) != 1 or not isinstance(plugins[0], dict):
-        raise ExportError("Codex marketplace must contain exactly one generated plugin")
-    entry = plugins[0]
-    source = entry.get("source")
-    expected_root = str(PurePosixPath(nested_manifest).parents[1])
-    expected_path = f"./{expected_root}"
-    if (
-        entry.get("name") != namespace
-        or not isinstance(source, dict)
-        or source.get("source") != "local"
-        or source.get("path") != expected_path
-    ):
-        raise ExportError("Codex marketplace source does not match the generated plugin")
-
-
 def _validate_provider_role_map(
     content: bytes, manifest: SquadManifest, roster: Roster, namespace: str
 ) -> None:
     value = json.loads(content)
-    expected = json.loads(_provider_role_map(manifest, roster))
+    expected = json.loads(provider_role_map(manifest, roster))
     if value != expected:
         raise ExportError("provider role map does not match the canonical active roles")
     roles = value.get("roles") if isinstance(value, dict) else None
@@ -818,7 +677,7 @@ def _validate_context_index(
     if set(entries) != {role.id for role in roster.roles}:
         raise ExportError("context index role entries do not match the roster")
 
-    prefix = _snapshot_prefix(destination, namespace)
+    prefix = snapshot_prefix(destination, namespace)
     records = [squad_goal, *entries.values()]
     allowed_statuses = {"included", "missing", "not-declared", "source-unavailable"}
     for record in records:
@@ -833,54 +692,10 @@ def _validate_context_index(
             raise ExportError("unavailable context must not claim a snapshot body")
 
 
-def _validate_claude_agent(path: str, content: bytes, namespace: str) -> None:
-    text = content.decode("utf-8")
-    if not text.startswith("---\n"):
-        raise ExportError(f"Claude agent is missing frontmatter: {path}")
-    try:
-        frontmatter = text.split("---\n", 2)[1]
-    except IndexError as error:
-        raise ExportError(f"Claude agent frontmatter is unterminated: {path}") from error
-    for field in ("name:", "description:"):
-        if not any(line.startswith(field) for line in frontmatter.splitlines()):
-            raise ExportError(f"Claude agent frontmatter is missing {field[:-1]}: {path}")
-    names = [
-        line.removeprefix("name:").strip().strip('"')
-        for line in frontmatter.splitlines()
-        if line.startswith("name:")
-    ]
-    expected = PurePosixPath(path).stem
-    if names != [expected] or not expected.startswith(f"{namespace}--"):
-        raise ExportError(f"Claude agent name does not match its namespaced path: {path}")
-
-
-def _validate_codex_agent(path: str, content: bytes, namespace: str) -> None:
-    value = tomllib.loads(content.decode("utf-8"))
-    for field in ("name", "description", "developer_instructions"):
-        if not isinstance(value.get(field), str) or not value[field]:
-            raise ExportError(f"Codex agent TOML is missing {field}: {path}")
-    expected = PurePosixPath(path).stem
-    if value["name"] != expected or not expected.startswith(f"{namespace}--"):
-        raise ExportError(f"Codex agent name does not match its namespaced path: {path}")
-
-
-def _provider_role_map(manifest: SquadManifest, roster: Roster) -> bytes:
-    roles = {
-        provider_role_id(manifest.squad.id, role.id): role.id
-        for role in sorted((item for item in roster.roles if item.active), key=lambda item: item.id)
-    }
-    return _json_bytes(
-        {
-            "schema_version": 1,
-            "roles": roles,
-        }
-    )
-
-
 def _mount_context(
     target: dict[str, bytes], destination: Destination, namespace: str, context: ContextSnapshot
 ) -> None:
-    prefix = _snapshot_prefix(destination, namespace)
+    prefix = snapshot_prefix(destination, namespace)
     _add_engine_output(target, f"{prefix}/context/index.json", context.index)
     for path, content in context.files:
         _add_engine_output(target, f"{prefix}/{path}", content)
@@ -889,7 +704,7 @@ def _mount_context(
 def _render_desired_files(
     manifest: SquadManifest,
     roster: Roster,
-    compilers: ProviderCompilers,
+    registry: AdapterRegistry,
     vendored_files: Mapping[str, bytes],
     license_bytes: bytes,
     context: ContextSnapshot,
@@ -903,26 +718,8 @@ def _render_desired_files(
         raise ExportError("vendored LICENSE conflicts with the selected export license")
     plugin_runtime.setdefault("LICENSE", license_bytes)
     for provider in sorted(manifest.providers, key=lambda item: item.value):
-        if manifest.destination is Destination.PLUGIN:
-            plugin_compiler = (
-                compilers.claude_plugin if provider is Provider.CLAUDE else compilers.codex_plugin
-            )
-            if plugin_compiler is None:
-                raise ExportError(f"no {provider.value} plugin compiler was provided")
-            _merge_outputs(rendered, plugin_compiler(manifest, portable_roster, plugin_runtime))
-            continue
-        agent_compiler = (
-            compilers.claude_agents if provider is Provider.CLAUDE else compilers.codex_agents
-        )
-        if agent_compiler is None:
-            raise ExportError(f"no {provider.value} agent compiler was provided")
-        _mount_agent_outputs(rendered, provider, agent_compiler(manifest, portable_roster))
-        if provider is Provider.CODEX and compilers.codex_skills is not None:
-            _mount_agent_outputs(
-                rendered,
-                provider,
-                compilers.codex_skills(manifest, portable_roster),
-            )
+        adapter = registry.adapter_for(provider, manifest.destination)
+        merge_outputs(rendered, adapter.compile(manifest, portable_roster, plugin_runtime))
 
     manifest_bytes = _json_bytes(manifest.to_dict())
     roster_bytes = _json_bytes(_portable_roster_dict(roster))
@@ -930,20 +727,18 @@ def _render_desired_files(
     _add_engine_output(rendered, roster_path, roster_bytes)
     _mount_context(rendered, manifest.destination, namespace, context)
     if manifest.destination in {Destination.PROJECT, Destination.USER}:
-        role_map_path = (
-            f"{_snapshot_prefix(manifest.destination, namespace)}/provider-role-map.json"
-        )
-        _add_engine_output(rendered, role_map_path, _provider_role_map(manifest, roster))
+        role_map_path = f"{snapshot_prefix(manifest.destination, namespace)}/provider-role-map.json"
+        _add_engine_output(rendered, role_map_path, provider_role_map(manifest, roster))
     if manifest.destination is Destination.PLUGIN:
         for path, content in {
-            "ACTIVATION.md": _activation_bytes(manifest),
+            "ACTIVATION.md": _activation_bytes(manifest, registry),
             "LICENSE": license_bytes,
             "shared/manifest.json": manifest_bytes,
             "shared/roster.json": roster_bytes,
         }.items():
             _add_engine_output(rendered, path, content)
         for path, content in sorted(vendored_files.items()):
-            runtime_path = _relative(path, "vendored runtime path")
+            runtime_path = relative_path(path, "vendored runtime path")
             shared_path = (
                 runtime_path
                 if runtime_path.startswith("shared/")
@@ -951,10 +746,10 @@ def _render_desired_files(
             )
             _add_engine_output(rendered, shared_path, content)
     else:
-        _merge_outputs(rendered, vendored_files)
+        merge_outputs(rendered, vendored_files)
     if receipt_path in rendered:
         raise ExportError("provider output cannot replace the engine-owned export receipt")
-    _validate_artifacts(manifest, roster, manifest.destination, rendered, namespace)
+    _validate_artifacts(manifest, roster, manifest.destination, rendered, namespace, registry)
     return rendered, manifest_path, roster_path, receipt_path
 
 
@@ -965,6 +760,7 @@ def _load_receipt(
     *,
     squad_id: str | None = None,
     destination: Destination | None = None,
+    registry: AdapterRegistry = DEFAULT_ADAPTERS,
 ) -> tuple[ExportReceipt | None, PathState]:
     state = _capture_state(root, receipt_path)
     if state.kind == "missing":
@@ -982,7 +778,9 @@ def _load_receipt(
     # A receipt is read back from the target, so it is untrusted input: it may only
     # claim paths this squad's export could have generated there.
     paths = _validate_path_set(item.path for item in receipt.files)
-    _validate_owned_namespaces(paths, receipt.destination, squad_namespace(receipt.squad_id))
+    _validate_owned_namespaces(
+        paths, receipt.destination, squad_namespace(receipt.squad_id), registry
+    )
     return receipt, state
 
 
@@ -999,11 +797,22 @@ def _validate_receipt_source(
         raise ExportError("export receipt source hash does not match its owned file ledger")
 
 
+def _registry(
+    compilers: ProviderCompilers | None, adapters: AdapterRegistry | None
+) -> AdapterRegistry:
+    if compilers is not None and adapters is not None:
+        raise ExportError("pass provider adapters or compatibility compilers, not both")
+    if compilers is not None:
+        return compilers.registry()
+    return DEFAULT_ADAPTERS if adapters is None else adapters
+
+
 def plan_export(
     *,
     manifest: SquadManifest,
     roster: Roster,
     compilers: ProviderCompilers | None = None,
+    adapters: AdapterRegistry | None = None,
     target_root: Path | None = None,
     home: Path | None = None,
     source_root: Path | None = None,
@@ -1011,12 +820,17 @@ def plan_export(
     executable_paths: Iterable[str] = (),
     license_bytes: bytes = _MIT_LICENSE,
 ) -> PreparedExport:
-    """Validate inputs and return the exact, deterministic write/delete preview."""
+    """Validate inputs and return the exact, deterministic write/delete preview.
+
+    Each selected provider is compiled by its adapter in ``adapters`` (by default
+    every registered adapter). ``compilers`` is the compatibility way to replace the
+    Claude and Codex compile functions; pass one or the other, not both.
+    """
 
     if manifest.execution_mode is not roster.execution_mode:
         raise ExportError("manifest and roster execution modes must match")
     root = _target_path(manifest.destination, target_root, home)
-    selected_compilers = ProviderCompilers() if compilers is None else compilers
+    registry = _registry(compilers, adapters)
     vendored = {} if vendored_files is None else dict(vendored_files)
     context = _context_snapshot(roster, source_root)
 
@@ -1041,9 +855,9 @@ def plan_export(
     assert root is not None
     _reject_abandoned_transactions(root)
     desired, _, _, receipt_path = _render_desired_files(
-        manifest, roster, selected_compilers, vendored, license_bytes, context
+        manifest, roster, registry, vendored, license_bytes, context
     )
-    requested_executables = {_relative(path, "executable path") for path in executable_paths}
+    requested_executables = {relative_path(path, "executable path") for path in executable_paths}
     executable: set[str] = set()
     for requested in requested_executables:
         matches = {path for path in desired if path == requested or path.endswith(f"/{requested}")}
@@ -1051,7 +865,7 @@ def plan_export(
             raise ExportError("executable paths must be generated output files")
         executable.update(matches)
     source_hash = _source_hash(manifest, roster, desired, None)
-    old_receipt, receipt_state = _load_receipt(root, receipt_path, manifest)
+    old_receipt, receipt_state = _load_receipt(root, receipt_path, manifest, registry=registry)
     old_files = {} if old_receipt is None else {item.path: item for item in old_receipt.files}
 
     writes: dict[str, bytes] = {}
@@ -1276,14 +1090,22 @@ def validate_installed_export(
     destination: Destination,
     squad_id: str,
     home: Path | None = None,
+    adapters: AdapterRegistry | None = None,
 ) -> ValidationReport:
-    """Validate receipt hashes, canonical contracts, placeholders, and provider artifacts."""
+    """Validate receipt hashes, canonical contracts, placeholders, and provider artifacts.
+
+    ``adapters`` must be the registry the export was made with; it defaults to the
+    built-in providers.
+    """
 
     root = _target_path(destination, target_root, home)
     if root is None:
         raise ExportError("session exports have no installed files to validate")
     manifest_path, roster_path, receipt_path = _installed_common_paths(destination, squad_id)
-    receipt, _ = _load_receipt(root, receipt_path, squad_id=squad_id, destination=destination)
+    registry = DEFAULT_ADAPTERS if adapters is None else adapters
+    receipt, _ = _load_receipt(
+        root, receipt_path, squad_id=squad_id, destination=destination, registry=registry
+    )
     if receipt is None:
         raise ExportError("installed export receipt is missing")
     files: dict[str, bytes] = {}
@@ -1310,7 +1132,7 @@ def validate_installed_export(
     if manifest.execution_mode is not roster.execution_mode:
         raise ExportError("installed manifest and roster execution modes do not match")
     _validate_receipt_source(receipt, manifest, roster)
-    _validate_artifacts(manifest, roster, destination, files, squad_namespace(squad_id))
+    _validate_artifacts(manifest, roster, destination, files, squad_namespace(squad_id), registry)
     return ValidationReport(
         squad_id=squad_id,
         destination=destination,
@@ -1324,8 +1146,13 @@ def plan_uninstall_export(
     destination: Destination,
     squad_id: str,
     home: Path | None = None,
+    adapters: AdapterRegistry | None = None,
 ) -> PreparedUninstall:
-    """Preview the exact receipt-authorized removal without changing the filesystem."""
+    """Preview the exact receipt-authorized removal without changing the filesystem.
+
+    ``adapters`` must be the registry the export was made with; it defaults to the
+    built-in providers.
+    """
 
     if destination is Destination.SESSION:
         raise ExportError("session exports create nothing to uninstall")
@@ -1334,7 +1161,11 @@ def plan_uninstall_export(
     _reject_abandoned_transactions(root)
     manifest_path, _, receipt_path = _installed_common_paths(destination, squad_id)
     receipt, receipt_state = _load_receipt(
-        root, receipt_path, squad_id=squad_id, destination=destination
+        root,
+        receipt_path,
+        squad_id=squad_id,
+        destination=destination,
+        registry=DEFAULT_ADAPTERS if adapters is None else adapters,
     )
     if receipt is None:
         raise ExportError("export receipt is missing; no files can be safely uninstalled")

@@ -8,7 +8,7 @@ discovery, permissions, and activation honest.
 ```text
 schemas/                         manifest, roster, role, and export-plan JSON Schemas
 src/squad_portability/   frozen contracts, migration, plans, receipts, exporter
-src/.../adapters/               pure Claude and Codex byte compilers
+src/.../adapters/               ProviderAdapter Protocol, registry, Claude and Codex adapters
 .claude-plugin/                 source Claude lifecycle plugin manifest
 .codex-plugin/                  source Codex plugin manifest
 skills/                         nine lifecycle/authoring skills
@@ -32,6 +32,18 @@ decisions in the neutral contract.
 
 Adapters are pure: they validate inputs and return a deterministic path-to-bytes map.
 They do not choose a destination or write to disk.
+
+The engine reaches a provider only through its adapter. `ProviderAdapter`
+(`adapters/base.py`) is the whole seam: `supports(destination)`,
+`compile(manifest, roster, runtime_files)` returning target-relative paths,
+`layout(destination, namespace)` declaring every path the provider may own,
+`validate(manifest, files)`, and `activation_notes(manifest)` for a plugin's
+`ACTIVATION.md`. `AdapterRegistry` (`adapters/registry.py`) maps each `Provider` to
+one adapter; a provider without one, or a destination its adapter does not support,
+fails with `ExportError`. Receipt ownership for every destination is derived from the
+declared layouts, so a layout must list exactly what `compile` can produce: no more,
+or a receipt can claim files the squad never wrote; no less, or the export rejects its
+own output. See `docs/adr/0004-provider-adapter-registry.md`.
 
 ### Cadence is not destination
 
@@ -85,6 +97,22 @@ Never broaden a failure into “best effort.” A stale plan or uncertain owners
 a new preview or human decision.
 
 ## Provider rules
+
+### Adding a provider
+
+1. Add the provider to `Provider` and `RuntimeOwner` in `contracts.py` and to
+   `schemas/manifest.schema.json`.
+2. Write `src/squad_portability/adapters/<provider>.py`: pure compile functions plus a
+   frozen adapter class satisfying `ProviderAdapter`, reusing `adapters/base.py`.
+3. Register it in `DEFAULT_ADAPTERS` in `adapters/registry.py`.
+4. Add adapter tests and goldens under `tests/fixtures/providers/<provider>/`, a receipt
+   test per destination it supports, and a provider guide under `docs/providers/`.
+
+Do not edit `exporter.py`. If the engine seems to need provider knowledge, the
+Protocol is missing a question; raise that instead. A provider that registers shared
+lifecycle hooks must register them only when `manifest.runtime_owner` names it, as
+the Claude adapter does. The plan goldens under `tests/fixtures/plans/` pin existing
+providers' bytes and must keep passing untouched.
 
 ### Claude
 

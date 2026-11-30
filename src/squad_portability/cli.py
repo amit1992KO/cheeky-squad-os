@@ -10,6 +10,7 @@ from pathlib import Path
 
 from squad_portability.contracts import Destination, Roster, SquadManifest
 from squad_portability.exporter import (
+    AdapterRegistry,
     ExportError,
     ProviderCompilers,
     apply_export,
@@ -21,30 +22,6 @@ from squad_portability.exporter import (
 from squad_portability.json_io import pretty_json
 from squad_portability.migration import load_roster
 from squad_portability.runtime import collect_runtime_files
-
-
-def _default_compilers() -> ProviderCompilers:
-    """Load provider adapters lazily so contract-only use remains importable."""
-
-    try:
-        from squad_portability.adapters.claude import (
-            compile_claude_agents,
-            compile_claude_plugin,
-        )
-        from squad_portability.adapters.codex import (
-            compile_codex_agents,
-            compile_codex_plugin,
-            compile_codex_skills,
-        )
-    except ImportError as error:
-        raise ExportError("provider adapters are not installed") from error
-    return ProviderCompilers(
-        claude_agents=compile_claude_agents,
-        claude_plugin=compile_claude_plugin,
-        codex_agents=compile_codex_agents,
-        codex_skills=compile_codex_skills,
-        codex_plugin=compile_codex_plugin,
-    )
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -118,15 +95,16 @@ def _source_root(explicit: Path | None, roster_path: Path) -> Path | None:
     return None
 
 
-def run_cli(argv: Sequence[str], *, compilers: ProviderCompilers | None = None) -> int:
+def run_cli(
+    argv: Sequence[str],
+    *,
+    compilers: ProviderCompilers | None = None,
+    adapters: AdapterRegistry | None = None,
+) -> int:
     args = _parser().parse_args(argv)
     try:
         if args.verb in {"plan", "apply"}:
             manifest, roster = _load_inputs(args.manifest, args.roster)
-            if manifest.destination is Destination.SESSION:
-                selected_compilers = ProviderCompilers() if compilers is None else compilers
-            else:
-                selected_compilers = _default_compilers() if compilers is None else compilers
             if manifest.destination is Destination.PLUGIN:
                 runtime_files, executable_paths = _runtime_bundle(args.runtime_root)
             else:
@@ -134,7 +112,8 @@ def run_cli(argv: Sequence[str], *, compilers: ProviderCompilers | None = None) 
             prepared = plan_export(
                 manifest=manifest,
                 roster=roster,
-                compilers=selected_compilers,
+                compilers=compilers,
+                adapters=adapters,
                 target_root=args.target,
                 home=args.home,
                 source_root=_source_root(args.source_root, args.roster),
@@ -176,6 +155,7 @@ def run_cli(argv: Sequence[str], *, compilers: ProviderCompilers | None = None) 
                 destination=destination,
                 squad_id=args.squad_id,
                 home=args.home,
+                adapters=adapters,
             )
             sys.stdout.write(
                 pretty_json(
@@ -193,6 +173,7 @@ def run_cli(argv: Sequence[str], *, compilers: ProviderCompilers | None = None) 
             destination=destination,
             squad_id=args.squad_id,
             home=args.home,
+            adapters=adapters,
         )
         plan_dict = prepared.plan.to_dict()
         if args.confirm_plan_id is None:

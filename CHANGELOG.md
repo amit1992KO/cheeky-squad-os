@@ -25,6 +25,21 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Security
 
+- **A plugin receipt may claim only paths a plugin export produces.** Ownership checks
+  skipped `plugin` because its target is a dedicated directory, so a hand-edited plugin
+  receipt that listed, say, the owner's `notes.md` with its current hash put that file
+  in the uninstall and re-export delete plan. A plugin receipt, and generated plugin
+  output, may now claim only: the snapshot's own files under `.squad/` (the manifest,
+  roster, receipt, role map and `context/`, never a squad's live `goal.md` or role
+  files), `ACTIVATION.md`, `LICENSE`, `shared/`, and each provider's declared package
+  layout. One limit remains: the directories that hold the vendored runtime (`shared/`,
+  `runtime/`, and in a Claude package `commands/`, `hooks/`, `scripts/`, `skills/` and
+  `templates/`) are owned as whole directories, because the caller chooses which
+  runtime files to vendor. A receipt can still claim a file you add inside one of
+  them, so keep a plugin target a dedicated directory. Receipts written by real
+  Claude, Codex and dual-provider plugin exports are unaffected. Receipts likewise can
+  no longer claim `.claude/skills/` or `.codex/skills/`, which no export writes.
+
 - **Skills no longer pre-approve every shell command and every file write.** Five
   skills declared `allowed-tools` with bare `Bash`, `Write` and `Edit`, which Claude
   Code treats as "run without asking for the rest of this turn": any command, any
@@ -40,11 +55,38 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Fixed
 
+- **A role is registered once, at the end.** `squad-role` wrote the roster's
+  `onboarded_skills` and handed off to `squad-env` before the role-goal file and the
+  roster entry existed, so both steps failed on a role that was not there yet. Q1 to Q8
+  now only collect answers; one Register step writes the skill files, the role goal,
+  the agent file and the roster entry, and `squad-env` runs after it.
+
+- **Export works from a plugin install.** `squad-roster` called a `squad-export` command
+  the plugin never puts on PATH. It now runs
+  `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m squad_portability.cli`.
+  On a Python older than 3.11 (stock macOS ships 3.9) the exporter answers with one line
+  naming the interpreter it found, in place of an `ImportError` traceback.
+
+- **Role prompts no longer point at files the project does not have.** The prompts
+  built by `squad-spawn` and the workflow template told a role to read
+  `templates/role-plan.md` and `templates/role-comm.md`, which exist only inside the
+  plugin. The short schemas are written into the prompt. Template paths read by the
+  orchestrating agent are spelled `${CLAUDE_PLUGIN_ROOT}/templates/...`.
+
+- **`squad-verify` does not count worktrees or dependencies.** `verify.sh` walked
+  `.claude/worktrees/` and `node_modules/`, so a broad scope counted every file again
+  per worktree.
+
+- **One vocabulary for skill-onboarding approval.** Onboarding asked `ask|auto` while
+  the roster stores `user|auto`. Every skill and `templates/goal.md` now use
+  `user|auto`; a goal without the field means `user`.
+
 - **The plugin works when installed under a path that contains a space.** Hook
   commands and four script invocations used `${CLAUDE_PLUGIN_ROOT}` unquoted, so on a
   machine whose plugin directory sits under, for example, `Application Support`, the
   hooks failed with "No such file" and the squad ran with no goal injection and no
   file-scope approval. Every path is now quoted, as the plugin reference requires.
+
 - **A long goal or partner model can no longer push the goal out of context.** Claude
   Code replaces any session-start context over 10,000 characters with a file path and
   a short preview. The hook now stays under that limit: the goal goes first and whole,
@@ -53,41 +95,38 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   unit is not documented and no other unit can come out larger; text outside ASCII is
   therefore cut sooner than a character count would cut it. A file written as one
   very long line is cut between characters and keeps its start.
+
 - `CLAUDE.md` imports `AGENTS.md` instead of asking the reader to open it, so
   contributors using Claude Code actually load the contributor contract.
 
-- **A role is registered once, at the end.** `squad-role` wrote the roster's
-  `onboarded_skills` and handed off to `squad-env` before the role-goal file and the
-  roster entry existed, so both steps failed on a role that was not there yet. Q1 to Q8
-  now only collect answers; one Register step writes the skill files, the role goal,
-  the agent file and the roster entry, and `squad-env` runs after it.
-- **Export works from a plugin install.** `squad-roster` called a `squad-export` command
-  the plugin never puts on PATH. It now runs
-  `PYTHONPATH="${CLAUDE_PLUGIN_ROOT}/src" python3 -m squad_portability.cli`.
-  On a Python older than 3.11 (stock macOS ships 3.9) the exporter answers with one line
-  naming the interpreter it found, in place of an `ImportError` traceback.
-- **Role prompts no longer point at files the project does not have.** The prompts
-  built by `squad-spawn` and the workflow template told a role to read
-  `templates/role-plan.md` and `templates/role-comm.md`, which exist only inside the
-  plugin. The short schemas are written into the prompt. Template paths read by the
-  orchestrating agent are spelled `${CLAUDE_PLUGIN_ROOT}/templates/...`.
-- **`squad-verify` does not count worktrees or dependencies.** `verify.sh` walked
-  `.claude/worktrees/` and `node_modules/`, so a broad scope counted every file again
-  per worktree.
-- **One vocabulary for skill-onboarding approval.** Onboarding asked `ask|auto` while
-  the roster stores `user|auto`. Every skill and `templates/goal.md` now use
-  `user|auto`; a goal without the field means `user`.
-
 ### Changed
+
+- **Each provider is compiled by a registered adapter.** The exporter picked a compiler
+  with "Claude, else Codex", so a third provider would have been compiled as Codex.
+  Every provider now has an adapter satisfying `ProviderAdapter`
+  (`squad_portability/adapters/base.py`), registered in `AdapterRegistry`
+  (`adapters/registry.py`); the adapter declares where its output sits under a target,
+  the paths it may own, its artifact checks and its activation notes, and receipt
+  ownership is derived from those layouts. A provider with no adapter, or a destination
+  its adapter does not support, fails with an error naming both. Adding a provider is
+  its contract and schema value, one adapter module and one registry entry. Generated
+  bytes are unchanged. `validate_installed_export` and `plan_uninstall_export` accept
+  the same `adapters=` registry, so an export made with a custom registry can be
+  validated and uninstalled with it.
+  `plan_export` and `run_cli` accept `adapters=` and default to the registered
+  adapters; `ProviderCompilers` remains as a compatibility constructor. See
+  `docs/adr/0004-provider-adapter-registry.md`.
 
 - **The plugin stays quiet in projects that have no squad.** `SessionStart` printed a
   "no goal yet" nudge in every project where the plugin was enabled. It now prints
   nothing unless a `.squad/` directory exists. The `squad-onboard` and `squad-spawn`
   descriptions no longer trigger on generic phrases ("build", "ship", "go", "run it").
+
 - **`squad-goal` writes a managed `.squad/.gitignore`** for the per-run
   files (`role-plan-*`, `role-comm-*`, `workspaces/`). It never edits the project's root
   `.gitignore`, and it leaves `partner.md` to the offer `squad-partner` makes when that
   file is created.
+
 - **A sandbox no longer widens file ownership.** `squad-env` added
   `<workspace>/**` to the role's `file_scope`; the permission hook already grants
   in-sandbox writes from `environment.workspace`, so the extra entry is gone.
