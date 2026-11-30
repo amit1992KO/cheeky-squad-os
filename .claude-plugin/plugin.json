@@ -6,6 +6,8 @@
   "author": {
     "name": "cheeky-amit"
   },
+  "homepage": "https://github.com/cheeky-amit/squad-os#readme",
+  "repository": "https://github.com/cheeky-amit/squad-os",
   "license": "MIT",
   "keywords": [
     "squad",
@@ -27,7 +29,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/session-start.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/session-start.sh",
             "timeout": 5
           }
         ]
@@ -38,7 +40,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/user-prompt-submit.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/user-prompt-submit.sh",
             "timeout": 3
           }
         ]
@@ -50,7 +52,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "${CLAUDE_PLUGIN_ROOT}/hooks/permission-request.sh",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}\"/hooks/permission-request.sh",
             "timeout": 3
           }
         ]

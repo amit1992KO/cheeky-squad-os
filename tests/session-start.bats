@@ -422,3 +422,139 @@ Always ask first: anything customer-facing.'
   [[ "$output" == *"jq not installed"* ]]
   [[ "$output" == *"1 open escalation is waiting on your ruling"* ]]
 }
+
+# ---- Context size (Claude Code caps additionalContext at 10,000 characters) ----
+#
+# Past the cap Claude Code replaces the whole string with a file path and a
+# 2,000-character preview, and does not ask the model to read the file. So an
+# oversized partner model would silently push the goal out of context, which
+# is exactly what hard rule #2 forbids. The hook keeps its own output under
+# the cap: the goal first and whole, the partner model cut at a line break
+# with a pointer to the file.
+
+# long_lines <count> <label> → <count> lines of 100 characters, each numbered.
+long_lines() {
+  awk -v n="$1" -v label="$2" 'BEGIN {
+    for (i = 1; i <= n; i++) printf "%s line %04d %s\n", label, i, sprintf("%080d", 0)
+  }'
+}
+
+@test "size: a large partner model is cut at a line break and the goal stays whole" {
+  publish_goal "$(long_lines 30 goal)"
+  long_lines 120 partner > "$PROJECT_DIR/.squad/partner.md"
+  run_hook
+  [ "$status" -eq 0 ]
+  [ "$(ctx | wc -m)" -le 10000 ]
+  ctx | grep -q "goal line 0001"
+  ctx | grep -q "goal line 0030"
+  ctx | grep -q "partner line 0001"
+  ! ctx | grep -q "partner line 0120"
+  ctx | grep -q "partner.md is cut here"
+  # Every partner line that made it is a whole line.
+  [ "$(ctx | grep -c '^partner line [0-9]* 0\{80\}$')" -eq "$(ctx | grep -c '^partner line')" ]
+}
+
+@test "size: an oversized goal is cut at a line break and says to read the file" {
+  publish_goal "$(long_lines 150 goal)"
+  run_hook
+  [ "$status" -eq 0 ]
+  [ "$(ctx | wc -m)" -le 10000 ]
+  ctx | grep -q "goal line 0001"
+  ! ctx | grep -q "goal line 0150"
+  ctx | grep -q "goal.md is cut here"
+}
+
+@test "size: with an oversized goal the partner model is named, not injected" {
+  publish_goal "$(long_lines 150 goal)"
+  long_lines 20 partner > "$PROJECT_DIR/.squad/partner.md"
+  run_hook
+  [ "$(ctx | wc -m)" -le 10000 ]
+  ! ctx | grep -q "partner line 0001"
+  ctx | grep -q "partner.md was left out"
+}
+
+@test "size: context under the cap is emitted exactly as before" {
+  publish_goal "$(long_lines 30 goal)"
+  long_lines 20 partner > "$PROJECT_DIR/.squad/partner.md"
+  run_hook
+  ! ctx | grep -q "cut here"
+  ! ctx | grep -q "left out"
+  ctx | grep -q "goal line 0030"
+  ctx | grep -q "partner line 0020"
+}
+
+@test "size: the escalation notice survives a cut" {
+  publish_goal "$(long_lines 150 goal)"
+  printf -- '---\nrole: scout\nstatus: escalated\n---\n' > "$PROJECT_DIR/.squad/role-plan-scout.md"
+  run_hook
+  [ "$(ctx | wc -m)" -le 10000 ]
+  ctx | grep -q "open escalation"
+}
+
+# Claude Code does not say whether its limit counts characters, UTF-16 units or
+# bytes, so the hook measures bytes: no other unit can come out larger. These run
+# in a UTF-8 locale, where bash would otherwise count characters.
+
+# utf8_locale → a UTF-8 locale this machine has, or nothing.
+utf8_locale() {
+  locale -a 2>/dev/null | grep -i -E '^(C|en_US)\.(UTF-8|utf8)$' | head -1
+}
+
+# repeat_lines <count> <text> → <count> numbered lines, each ending in <text>.
+repeat_lines() {
+  awk -v n="$1" -v text="$2" 'BEGIN { for (i = 1; i <= n; i++) printf "goal line %04d %s\n", i, text }'
+}
+
+# utf16_units → the length of the decoded context as JavaScript's .length sees it.
+utf16_units() {
+  printf '%s' "$output" | jq '.hookSpecificOutput.additionalContext
+    | explode | map(if . > 65535 then 2 else 1 end) | add'
+}
+
+@test "size: a goal of four-byte characters stays under the limit in every unit" {
+  local loc; loc="$(utf8_locale)"
+  [ -n "$loc" ] || skip "no UTF-8 locale on this machine"
+  # 7,200 characters, 11,200 UTF-16 units, 21,200 bytes.
+  publish_goal "$(repeat_lines 200 '🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯🎯')"
+  LC_ALL="$loc" run_hook
+  [ "$status" -eq 0 ]
+  [ "$(utf16_units)" -le 10000 ]
+  [ "$(ctx | LC_ALL=C wc -c)" -le 10000 ]
+  ctx | grep -q "goal line 0001"
+  ctx | grep -q "goal.md is cut here"
+}
+
+@test "size: a goal written as one long line keeps its start, not just the cut notice" {
+  publish_goal "START $(awk 'BEGIN { for (i = 0; i < 12000; i++) printf "a" }') END"
+  run_hook
+  [ "$status" -eq 0 ]
+  [ "$(ctx | LC_ALL=C wc -c)" -le 10000 ]
+  ctx | grep -q "START aaaa"
+  ! ctx | grep -q " END"
+  ctx | grep -q "goal.md is cut here"
+  [ "$(ctx | LC_ALL=C wc -c)" -ge 9000 ]
+}
+
+@test "size: one long line without spaces is cut between characters, never inside one" {
+  local loc; loc="$(utf8_locale)"
+  [ -n "$loc" ] || skip "no UTF-8 locale on this machine"
+  publish_goal "$(awk 'BEGIN { for (i = 0; i < 5000; i++) printf "目標" }')"
+  LC_ALL="$loc" run_hook
+  [ "$status" -eq 0 ]
+  [ "$(ctx | LC_ALL=C wc -c)" -le 10000 ]
+  ctx | grep -q "目標目標"
+  # jq replaces a broken sequence with U+FFFD when it encodes the string.
+  [ "$(printf '%s' "$output" | jq '.hookSpecificOutput.additionalContext | explode | map(select(. == 65533)) | length')" -eq 0 ]
+  ctx | grep -q "goal.md is cut here"
+}
+
+@test "size: an oversized partner model written as one long line keeps its start" {
+  publish_goal "Ship the thing."
+  printf 'PARTNER %s\n' "$(awk 'BEGIN { for (i = 0; i < 12000; i++) printf "b" }')" > "$PROJECT_DIR/.squad/partner.md"
+  run_hook
+  [ "$status" -eq 0 ]
+  [ "$(ctx | LC_ALL=C wc -c)" -le 10000 ]
+  ctx | grep -q "Ship the thing."
+  ctx | grep -q "PARTNER bbbb"
+  ctx | grep -q "partner.md is cut here"
+}
