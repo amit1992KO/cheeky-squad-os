@@ -25,17 +25,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Security
 
-- **A receipt can no longer claim files outside the squad's namespace.** A receipt is
-  read back from the export target, so it is untrusted input. Before this, a hand-edited
-  `project` or `user` receipt that listed any existing file with its current hash (a
-  `.zshrc` under home, source code in a repository) put that file in the uninstall and
-  re-export delete plan. `plan_export`, `plan_uninstall_export`, and
-  `validate_installed_export` now reject any receipt path that is not namespaced for the
-  squad, with the same check generated output already passed for `user`; `project`
-  output is now held to it as well. Skill directories must carry their kind marker
-  (`<namespace>-role-` or `<namespace>-squad-dispatch`), so a receipt cannot claim a
-  squad whose namespace merely extends its own. `plugin` receipts are covered by the
-  next entry.
 - **A plugin receipt may claim only paths a plugin export produces.** Ownership checks
   skipped `plugin` because its target is a dedicated directory, so a hand-edited plugin
   receipt that listed, say, the owner's `notes.md` with its current hash put that file
@@ -50,46 +39,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   them, so keep a plugin target a dedicated directory. Receipts written by real
   Claude, Codex and dual-provider plugin exports are unaffected. Receipts likewise can
   no longer claim `.claude/skills/` or `.codex/skills/`, which no export writes.
-- **The permission hook never auto-approves agent-control files.** A role scoped `**`
-  was auto-approved to write `.claude/settings.json`, another role's
-  `.claude/agents/*.md`, `.git/hooks/*`, `.mcp.json`, `CLAUDE.md`, and CI workflows:
-  only `.squad/` was reserved. `hooks/permission-request.sh` now defers, on both the
-  Edit/Write and the scaffolding-Bash surfaces, when any segment of the path is one of:
-  `.git`, `.gitmodules`, `.githooks`, `.husky`, `.pre-commit-config.yaml`,
-  `lefthook.yml`, `.github`, `.gitlab-ci.yml`, `.circleci`, `.claude`, `.codex`,
-  `.agents`, `.gemini`, `.cursor`, `.vscode`, `.claude-plugin`, `.codex-plugin`,
-  `.mcp.json`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`,
-  `GEMINI.md`. Work product inside a role worktree (`.claude/worktrees/<role>/`) is
-  judged by its path inside the worktree and still auto-approves. Deferring prompts the
-  human; nothing is denied. Build files such as `package.json` are not on the list.
-- **The `.squad/` reservation no longer depends on spelling.** On a case-insensitive
-  disk (the macOS default) `.Squad/verification.md` and `.ſquad/verification.md`
-  (U+017F) are the reserved file, but the hook matched the exact spelling only, so a
-  broad-scope role was auto-approved to overwrite it. Any other casing of `.squad` now
-  defers. A path with a non-ASCII byte is folded (U+017F, U+212A), stripped of
-  zero-width and other non-ASCII bytes, and checked again against the reserved and
-  control names; a dot-segment with a non-ASCII byte always defers.
 
 ### Fixed
 
-- **Re-export no longer orphans a modified file.** When a receipt-owned file had been
-  edited and was no longer generated (its role was deactivated, for example), the plan
-  succeeded, left the file on disk, and dropped it from the new receipt, so no later
-  uninstall could find it. The plan now stops with "receipt-owned file was modified and
-  cannot be deleted", as `docs/portability.md` already promised, and says how to
-  proceed: restore the exported content or delete the file, then plan again.
-- **`spawn.sh` no longer resets an existing role branch.** `git worktree add -B` moved
-  `squad-<role>` to HEAD even when the branch held commits HEAD did not have, discarding
-  a teammate's work. Such a branch is now attached as it stands and reported with
-  `"branch_state": "kept"`; a branch with nothing unmerged still starts from HEAD and is
-  reported as `"advanced"`, so an existing branch is never described as `"new"`.
-  The check uses the full ref, so a tag of the same name cannot hide the commits, and a
-  failed `git worktree add` now reports git's own error.
-
-- **The workflow template's syntax gate matches the Workflow runtime.** `node --check`
-  treats the template as an ES module and, on newer Node releases, rejects its
-  top-level `return`, which the Workflow runtime allows. CI now runs
-  `tests/workflow-syntax.sh`, which parses the body as an async function.
 - **A role is registered once, at the end.** `squad-role` wrote the roster's
   `onboarded_skills` and handed off to `squad-env` before the role-goal file and the
   roster entry existed, so both steps failed on a role that was not there yet. Q1 to Q8
@@ -140,6 +92,65 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - **A sandbox no longer widens file ownership.** `squad-env` added
   `<workspace>/**` to the role's `file_scope`; the permission hook already grants
   in-sandbox writes from `environment.workspace`, so the extra entry is gone.
+
+## [1.2.1] - 2026-11-30
+
+A security release. Update with `/plugin marketplace update cheeky-squad-os`, then
+`claude plugin update cheeky-squad-os@cheeky-squad-os`.
+
+### Security
+
+- **A receipt can no longer claim files outside the squad's namespace.** A receipt is
+  read back from the export target, so it is untrusted input. Before this, a hand-edited
+  `project` or `user` receipt that listed any existing file with its current hash (a
+  `.zshrc` under home, source code in a repository) put that file in the uninstall and
+  re-export delete plan. `plan_export`, `plan_uninstall_export`, and
+  `validate_installed_export` now reject any receipt path that is not namespaced for the
+  squad, with the same check generated output already passed for `user`; `project`
+  output is now held to it as well. Skill directories must carry their kind marker
+  (`<namespace>-role-` or `<namespace>-squad-dispatch`), so a receipt cannot claim a
+  squad whose namespace merely extends its own. `plugin` receipts are unchanged: that target is a
+  dedicated directory.
+- **The permission hook never auto-approves agent-control files.** A role scoped `**`
+  was auto-approved to write `.claude/settings.json`, another role's
+  `.claude/agents/*.md`, `.git/hooks/*`, `.mcp.json`, `CLAUDE.md`, and CI workflows:
+  only `.squad/` was reserved. `hooks/permission-request.sh` now defers, on both the
+  Edit/Write and the scaffolding-Bash surfaces, when any segment of the path is one of:
+  `.git`, `.gitmodules`, `.githooks`, `.husky`, `.pre-commit-config.yaml`,
+  `lefthook.yml`, `.github`, `.gitlab-ci.yml`, `.circleci`, `.claude`, `.codex`,
+  `.agents`, `.gemini`, `.cursor`, `.vscode`, `.claude-plugin`, `.codex-plugin`,
+  `.mcp.json`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`,
+  `GEMINI.md`. Work product inside a role worktree (`.claude/worktrees/<role>/`) is
+  judged by its path inside the worktree and still auto-approves. Deferring prompts the
+  human; nothing is denied. Build files such as `package.json` are not on the list.
+- **The `.squad/` reservation no longer depends on spelling.** On a case-insensitive
+  disk (the macOS default) `.Squad/verification.md` and `.ſquad/verification.md`
+  (U+017F) are the reserved file, but the hook matched the exact spelling only, so a
+  broad-scope role was auto-approved to overwrite it. Any other casing of `.squad` now
+  defers. A path with a non-ASCII byte is folded (U+017F, U+212A), stripped of
+  zero-width and other non-ASCII bytes, and checked again against the reserved and
+  control names; a dot-segment with a non-ASCII byte always defers.
+
+### Fixed
+
+- **Re-export no longer orphans a modified file.** When a receipt-owned file had been
+  edited and was no longer generated (its role was deactivated, for example), the plan
+  succeeded, left the file on disk, and dropped it from the new receipt, so no later
+  uninstall could find it. The plan now stops with "receipt-owned file was modified and
+  cannot be deleted", as `docs/portability.md` already promised, and says how to
+  proceed: restore the exported content or delete the file, then plan again.
+- **`spawn.sh` no longer resets an existing role branch.** `git worktree add -B` moved
+  `squad-<role>` to HEAD even when the branch held commits HEAD did not have, discarding
+  a teammate's work. Such a branch is now attached as it stands and reported with
+  `"branch_state": "kept"`; a branch with nothing unmerged still starts from HEAD and is
+  reported as `"advanced"`, so an existing branch is never described as `"new"`.
+  The check uses the full ref, so a tag of the same name cannot hide the commits, and a
+  failed `git worktree add` now reports git's own error.
+
+- **The workflow template's syntax gate matches the Workflow runtime.** `node --check`
+  treats the template as an ES module and, on newer Node releases, rejects its
+  top-level `return`, which the Workflow runtime allows. CI now runs
+  `tests/workflow-syntax.sh`, which parses the body as an async function.
 
 ## [1.2.0] - 2026-08-15
 
