@@ -435,3 +435,28 @@ render_workflow_prompt() {
   [ "$goal_pos" -lt "$partner_pos" ]
   [ "$partner_pos" -lt "$rolegoal_pos" ]
 }
+
+# --- The workflow template's syntax gate -------------------------------------
+#
+# The gate must accept what the Workflow runtime accepts (top-level await and
+# return) and still reject a real syntax error, or it is not a gate.
+
+@test "workflow syntax gate accepts the shipped template" {
+  run bash "$BATS_TEST_DIRNAME/workflow-syntax.sh" \
+    "$BATS_TEST_DIRNAME/../templates/squad-dispatch.workflow.js"
+  [ "$status" -eq 0 ]
+}
+
+@test "workflow syntax gate rejects a template with a syntax error" {
+  BROKEN="$BATS_TEST_TMPDIR/broken.workflow.js"
+  { cat "$BATS_TEST_DIRNAME/../templates/squad-dispatch.workflow.js"; echo 'const = ;'; } > "$BROKEN"
+  run bash "$BATS_TEST_DIRNAME/workflow-syntax.sh" "$BROKEN"
+  [ "$status" -eq 1 ]
+}
+
+@test "workflow syntax gate rejects a script with no meta export" {
+  PLAIN="$BATS_TEST_TMPDIR/plain.js"
+  echo 'const x = 1' > "$PLAIN"
+  run bash "$BATS_TEST_DIRNAME/workflow-syntax.sh" "$PLAIN"
+  [ "$status" -eq 1 ]
+}

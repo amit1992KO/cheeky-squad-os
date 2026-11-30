@@ -76,7 +76,7 @@ jobs:
       - name: Syntax-check the workflow dispatch template
         # templates/squad-dispatch.workflow.js is shipped JavaScript that CI
         # never parsed. A syntax error would only surface at dispatch time.
-        run: node --check templates/squad-dispatch.workflow.js
+        run: bash tests/workflow-syntax.sh
 
       - name: Lint example rosters against the canonical schema
         shell: bash

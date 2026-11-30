@@ -54,6 +54,11 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   The check uses the full ref, so a tag of the same name cannot hide the commits, and a
   failed `git worktree add` now reports git's own error.
 
+- **The workflow template's syntax gate matches the Workflow runtime.** `node --check`
+  treats the template as an ES module and, on newer Node releases, rejects its
+  top-level `return`, which the Workflow runtime allows. CI now runs
+  `tests/workflow-syntax.sh`, which parses the body as an async function.
+
 ## [1.2.0] - 2026-08-15
 
 The apprenticeship release. A squad no longer has to build every role's competence

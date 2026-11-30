@@ -43,7 +43,8 @@ of `squad-roster`; do not add a provider-specific role-authoring skill.
   practical, `ruff` formatting/linting, and `pytest`.
 - Shell: run `shellcheck` and `bats`; hooks fail open and defer permission decisions
   to the human.
-- JavaScript: run `node --check` on the workflow template.
+- JavaScript: run `bash tests/workflow-syntax.sh`, which parses the workflow template
+  the way the Workflow runtime does (`node --check` rejects its top-level `return`).
 - JSON/TOML: parse generated artifacts and keep golden fixtures deterministic.
 - Use conventional commits and update code, tests, and documentation together.
 
