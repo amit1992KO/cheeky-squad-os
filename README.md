@@ -7,7 +7,7 @@
 *Give it a goal. It builds the team that goal needs, holds that team to evidence, and
 packages the same roles for Claude Code, Codex, or both.*
 
-[![CI](https://github.com/cheeky-amit/squad-os/actions/workflows/ci.yml/badge.svg)](https://github.com/cheeky-amit/squad-os/actions/workflows/ci.yml)
+[![CI](https://github.com/amit1992KO/squad-os/actions/workflows/ci.yml/badge.svg)](https://github.com/amit1992KO/squad-os/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.2.1-blue.svg)](CHANGELOG.md)
 [![Providers](https://img.shields.io/badge/providers-Claude_Code_%2B_Codex-6f42c1.svg)](docs/compatibility-security.md)
@@ -68,7 +68,7 @@ repo. The client is fictional.
 In Claude Code:
 
 ```text
-/plugin marketplace add cheeky-amit/squad-os
+/plugin marketplace add amit1992KO/squad-os
 /plugin install squad-os@squad-os
 ```
 

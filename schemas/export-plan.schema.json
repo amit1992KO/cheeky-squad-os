@@ -1,13 +1,13 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/cheeky-amit/squad-os/schemas/export-plan-v1.json",
+  "$id": "https://github.com/amit1992KO/squad-os/schemas/export-plan-v1.json",
   "title": "Portable squad export plan v1",
   "type": "object",
   "additionalProperties": false,
   "required": ["schema_version", "manifest", "target_root", "source_sha256", "writes", "deletes", "plan_id"],
   "properties": {
     "schema_version": {"const": 1},
-    "manifest": {"$ref": "https://github.com/cheeky-amit/squad-os/schemas/manifest-v2.json"},
+    "manifest": {"$ref": "https://github.com/amit1992KO/squad-os/schemas/manifest-v2.json"},
     "target_root": {"type": "string", "minLength": 1},
     "source_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
     "plan_id": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
