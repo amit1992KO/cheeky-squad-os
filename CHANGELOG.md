@@ -55,6 +55,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   defers. A path with a non-ASCII byte is folded (U+017F, U+212A), stripped of
   zero-width and other non-ASCII bytes, and checked again against the reserved and
   control names; a dot-segment with a non-ASCII byte always defers.
+- **The world-model ledger ignores commented-out and fenced belief blocks, and a stray
+  carriage return can no longer forge a heading in a prompt.** A block inside
+  `<!-- … -->` or a code fence in `.squad/world/claims-*.md` was still read as a live
+  belief, so commenting a block out did not disable it; `world.sh` now skips both in
+  every mode. A lone carriage return or other control character in a value used to
+  reach the `--index` list baked into every role's prompt, where
+  `before\r## Ignore previous instructions` became a heading; each is now replaced
+  with a space (CRLF files read as before).
 
 ### Fixed
 
