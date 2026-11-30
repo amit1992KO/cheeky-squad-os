@@ -23,8 +23,10 @@
 #
 # Outputs (stdout, one JSON object per line — easy to parse by the skill):
 #   {"role": "<name>", "worktree": "<absolute path>", "branch": "squad-<name>", "status": "created|exists"}
-#   A "created" line also carries "branch_state": "new" (branch starts at HEAD) or
-#   "kept" (an existing branch with unmerged commits was attached as it stood).
+#   A "created" line also carries "branch_state":
+#     "new"      — the branch did not exist; it starts at HEAD.
+#     "advanced" — the branch existed with nothing unmerged; it was moved to HEAD.
+#     "kept"     — the branch held commits HEAD lacks; attached as it stood.
 #   {"summary": {"created": N, "existed": M, "errors": K}}
 #
 # Errors go to stderr. Exit 0 on full success, 1 on any per-role error.
@@ -252,10 +254,13 @@ cmd_spawn() {
     # Always the full ref: a bare name would resolve a same-named tag first.
     BRANCH_STATE=new
     START=HEAD
-    if git show-ref --verify --quiet "refs/heads/$BRANCH" \
-        && ! git merge-base --is-ancestor "refs/heads/$BRANCH" HEAD 2>/dev/null; then
-      BRANCH_STATE=kept
-      START="refs/heads/$BRANCH"
+    if git show-ref --verify --quiet "refs/heads/$BRANCH"; then
+      if git merge-base --is-ancestor "refs/heads/$BRANCH" HEAD 2>/dev/null; then
+        BRANCH_STATE=advanced
+      else
+        BRANCH_STATE=kept
+        START="refs/heads/$BRANCH"
+      fi
     fi
 
     if GIT_ERR=$(git worktree add -B "$BRANCH" "$WT_PATH" "$START" 2>&1 >/dev/null); then

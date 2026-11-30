@@ -21,16 +21,22 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 - **The permission hook never auto-approves agent-control files.** A role scoped `**`
   was auto-approved to write `.claude/settings.json`, another role's
   `.claude/agents/*.md`, `.git/hooks/*`, `.mcp.json`, `CLAUDE.md`, and CI workflows:
-  only `.squad/` was reserved. `hooks/permission-request.sh` now defers on `.git/`,
-  `.gitmodules`, `.githooks/`, `.husky/`, `.github/`, `.claude/`, `.codex/`,
-  `.agents/`, `.claude-plugin/`, `.codex-plugin/`, `.mcp.json`, and `CLAUDE.md`,
-  `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, on both the Edit/Write and the
-  scaffolding-Bash surfaces. Deferring prompts the human; nothing is denied.
+  only `.squad/` was reserved. `hooks/permission-request.sh` now defers, on both the
+  Edit/Write and the scaffolding-Bash surfaces, when any segment of the path is one of:
+  `.git`, `.gitmodules`, `.githooks`, `.husky`, `.pre-commit-config.yaml`,
+  `lefthook.yml`, `.github`, `.gitlab-ci.yml`, `.circleci`, `.claude`, `.codex`,
+  `.agents`, `.gemini`, `.cursor`, `.vscode`, `.claude-plugin`, `.codex-plugin`,
+  `.mcp.json`, `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`,
+  `GEMINI.md`. Work product inside a role worktree (`.claude/worktrees/<role>/`) is
+  judged by its path inside the worktree and still auto-approves. Deferring prompts the
+  human; nothing is denied. Build files such as `package.json` are not on the list.
 - **The `.squad/` reservation no longer depends on spelling.** On a case-insensitive
   disk (the macOS default) `.Squad/verification.md` and `.ſquad/verification.md`
   (U+017F) are the reserved file, but the hook matched the exact spelling only, so a
-  broad-scope role was auto-approved to overwrite it. Any other casing of `.squad`
-  now defers, and so does a non-ASCII byte in any dot-segment or Markdown file name.
+  broad-scope role was auto-approved to overwrite it. Any other casing of `.squad` now
+  defers. A path with a non-ASCII byte is folded (U+017F, U+212A), stripped of
+  zero-width and other non-ASCII bytes, and checked again against the reserved and
+  control names; a dot-segment with a non-ASCII byte always defers.
 
 ### Fixed
 
@@ -38,11 +44,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   edited and was no longer generated (its role was deactivated, for example), the plan
   succeeded, left the file on disk, and dropped it from the new receipt, so no later
   uninstall could find it. The plan now stops with "receipt-owned file was modified and
-  cannot be deleted", as `docs/portability.md` already promised.
+  cannot be deleted", as `docs/portability.md` already promised, and says how to
+  proceed: restore the exported content or delete the file, then plan again.
 - **`spawn.sh` no longer resets an existing role branch.** `git worktree add -B` moved
   `squad-<role>` to HEAD even when the branch held commits HEAD did not have, discarding
   a teammate's work. Such a branch is now attached as it stands and reported with
-  `"branch_state": "kept"`; a branch with nothing unmerged still starts from HEAD.
+  `"branch_state": "kept"`; a branch with nothing unmerged still starts from HEAD and is
+  reported as `"advanced"`, so an existing branch is never described as `"new"`.
   The check uses the full ref, so a tag of the same name cannot hide the commits, and a
   failed `git worktree add` now reports git's own error.
 

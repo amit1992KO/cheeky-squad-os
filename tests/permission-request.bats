@@ -1024,10 +1024,65 @@ JSON
 }
 
 @test "control: non-ASCII names in ordinary work product still auto-approve" {
-  for p in "src/café.ts" "reports/דוח.txt" "data/übersicht.csv"; do
+  for p in "src/café.ts" "reports/דוח.txt" "data/übersicht.csv" "docs/סיכום.md" \
+           "docs/résumé.md"; do
     run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
     [ "$status" -eq 0 ]
     printf '%s' "$output" | jq -e '.hookSpecificOutput.decision.behavior == "allow"' \
       || { echo "deferred: $p"; return 1; }
+  done
+}
+
+# Some filesystems (HFS+) ignore zero-width characters wherever they appear, so
+# the alias need not sit inside the name: it can come before the leading dot or
+# after the extension.
+@test "control: a zero-width character before or after a protected name defers" {
+  zw=$'\xe2\x80\x8d'
+  for p in "${zw}.git/hooks/pre-commit" "${zw}.claude/settings.json" "${zw}.squad/roster.json" \
+           "CLAUDE.md${zw}" "pkg/${zw}AGENTS.md" ".squad${zw}/verification.md"; do
+    run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || { echo "auto-approved: $p"; return 1; }
+  done
+}
+
+# spawn.sh puts role worktrees under .claude/worktrees/<role>/. A role's work
+# product there is not harness configuration; the same rules apply inside it.
+@test "control: work product inside a role worktree still auto-approves" {
+  for p in .claude/worktrees/alpha/src/app.ts .claude/worktrees/alpha/docs/notes.md; do
+    run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
+    [ "$status" -eq 0 ]
+    printf '%s' "$output" | jq -e '.hookSpecificOutput.decision.behavior == "allow"' \
+      || { echo "deferred: $p"; return 1; }
+  done
+}
+
+@test "control: agent-control files inside a role worktree still defer" {
+  for p in .claude/worktrees/alpha/.claude/settings.json .claude/worktrees/alpha/.git \
+           .claude/worktrees/alpha/CLAUDE.md .claude/worktrees/alpha \
+           .claude/worktrees/alpha/.claude/worktrees/beta/src/app.ts \
+           .Claude/Worktrees/alpha/.git/config; do
+    run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || { echo "auto-approved: $p"; return 1; }
+  done
+}
+
+@test "control: git and CI configuration defers in nested packages too" {
+  for p in frontend/.husky/pre-commit vendor/lib/.github/workflows/ci.yml pkg/.gitmodules \
+           pkg/.githooks/pre-push apps/web/.mcp.json; do
+    run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || { echo "auto-approved: $p"; return 1; }
+  done
+}
+
+@test "control: other CI systems, hook managers and agent harnesses defer" {
+  for p in .gitlab-ci.yml .circleci/config.yml .pre-commit-config.yaml lefthook.yml \
+           .cursor/rules/style.mdc .vscode/tasks.json .gemini/settings.json GEMINI.md \
+           pkg/GEMINI.md; do
+    run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || { echo "auto-approved: $p"; return 1; }
   done
 }

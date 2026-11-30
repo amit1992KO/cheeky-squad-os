@@ -521,7 +521,8 @@ of them — see the CHANGELOG's v0.4.1 security note.
 **Agent-control files (`C1`).** Before the `.squad/` reservation and before any scope
 test, a path that configures an agent harness, git, or CI defers, as does any path
 that could open one of those files or a reserved `.squad/` file under a spelling a
-textual match cannot recognize (another letter case, a non-ASCII look-alike). The
+textual match cannot recognize (another letter case, a non-ASCII look-alike, a
+zero-width character). A path inside a role worktree is judged by what it names there. The
 scaffolding-Bash surface applies the same check to every operand. The list and the
 reasoning are in ARCHITECTURE.md's hooks section.
 

@@ -1086,7 +1086,10 @@ def plan_export(
         if state.sha256 != old.sha256:
             # Dropping it from the new receipt would orphan it: left on disk, owned by
             # nothing, and unreachable by any later uninstall.
-            raise ExportError(f"receipt-owned file was modified and cannot be deleted: {path}")
+            raise ExportError(
+                f"receipt-owned file was modified and cannot be deleted: {path}; "
+                "restore its exported content or delete it, then plan again"
+            )
         deletes.append(path)
 
     receipt = ExportReceipt(

@@ -483,29 +483,47 @@ rel_under_squad() {
 # run code on the next commit or push), so no scope glob and no workspace
 # prefix ever reaches them. The caller defers and the human decides.
 #
+# The list is exact, not a category: a path defers when any of its segments is
+# one of the names below. Build files that can also run code (package.json,
+# Makefile) are ordinary work product and stay under file_scope.
+#
 # Matched in lower case: on a case-insensitive disk (the macOS default)
 # ".Claude/settings.json" IS ".claude/settings.json". LC_ALL=C is set above,
 # so the fold is exactly A-Z.
 #
-# Harness directories and instruction files match at any depth, because
-# harnesses read them from nested packages too. .github/, .githooks/, .husky/,
-# .gitmodules and .mcp.json only mean something at the project root.
+# Matched at any depth: harnesses read their files from nested packages, and
+# a monorepo package or a submodule has its own hooks and workflows.
+#
+# One exception. spawn.sh puts role worktrees under .claude/worktrees/<role>/.
+# A worktree is a second copy of the project, so the path is judged by what it
+# names inside the worktree. One level only: a worktree nested in a worktree
+# is not something spawn.sh creates.
 rel_is_agent_control() {
-  local rel
+  local rel seg
   rel=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
   case "$rel" in
-    .git|.git/*|*/.git|*/.git/*) return 0 ;;
-    .gitmodules|.githooks|.githooks/*|.husky|.husky/*) return 0 ;;
-    .github|.github/*) return 0 ;;
-    .claude|.claude/*|*/.claude|*/.claude/*) return 0 ;;
-    .codex|.codex/*|*/.codex|*/.codex/*) return 0 ;;
-    .agents|.agents/*|*/.agents|*/.agents/*) return 0 ;;
-    .claude-plugin|.claude-plugin/*|*/.claude-plugin|*/.claude-plugin/*) return 0 ;;
-    .codex-plugin|.codex-plugin/*|*/.codex-plugin|*/.codex-plugin/*) return 0 ;;
-    .mcp.json) return 0 ;;
-    claude.md|*/claude.md|claude.local.md|*/claude.local.md) return 0 ;;
-    agents.md|*/agents.md|agents.override.md|*/agents.override.md) return 0 ;;
+    .claude/worktrees/?*/?*)
+      rel="${rel#.claude/worktrees/}"
+      rel="${rel#*/}"
+      ;;
   esac
+
+  while [ -n "$rel" ]; do
+    seg="${rel%%/*}"
+    if [ "$seg" = "$rel" ]; then rel=''; else rel="${rel#*/}"; fi
+    case "$seg" in
+      # git, and what runs on commit or push
+      .git|.gitmodules|.githooks|.husky) return 0 ;;
+      .pre-commit-config.yaml|lefthook.yml|.lefthook.yml) return 0 ;;
+      # CI
+      .github|.gitlab-ci.yml|.circleci) return 0 ;;
+      # agent harnesses and editors that run tasks or load rules
+      .claude|.codex|.agents|.gemini|.cursor|.vscode) return 0 ;;
+      .claude-plugin|.codex-plugin|.mcp.json) return 0 ;;
+      # instruction files
+      claude.md|claude.local.md|agents.md|agents.override.md|gemini.md) return 0 ;;
+    esac
+  done
   return 1
 }
 
@@ -513,22 +531,26 @@ rel_is_agent_control() {
 # control file under a spelling the textual checks cannot recognize.
 #
 # Every protection in this hook is a textual match, and a filesystem may treat
-# two different texts as one file. Two cases are closed here:
+# two different texts as one file. Three cases are closed here:
 #
 #   1. Any casing of ".squad" other than the exact one. Only the exact
 #      spelling takes the structural reservation; ".Squad/verification.md"
 #      would otherwise fall through to file_scope and be auto-approved.
-#   2. A non-ASCII byte in a dot-segment, or in a Markdown file name. A
-#      case-insensitive disk folds more than A-Z (U+017F opens the same file
-#      as "s", U+212A the same as "k") and some filesystems ignore zero-width
-#      characters entirely, so ".ſquad", "AGENTſ.md" and ".mcp.jſon" name the
-#      protected files. The folding rules differ per filesystem and cannot be
-#      modelled here, so these defer. Fail closed, don't get clever.
+#   2. The two aliasing mechanisms that are known. A case-insensitive disk
+#      folds U+017F to "s" and U+212A to "k", and some filesystems ignore
+#      zero-width characters wherever they sit, before the leading dot
+#      included. So the path is folded, stripped of every remaining non-ASCII
+#      byte, and asked the same questions again: ".ſquad", "AGENTſ.md" and
+#      "<U+200D>.git" all come out as the names they open.
+#   3. Any other non-ASCII byte in a dot-segment. Folding rules differ per
+#      filesystem and are not all modelled; a dot-directory with a non-ASCII
+#      name is rare enough in work product that it simply defers.
 #
-# Non-ASCII names elsewhere ("src/café.ts") are ordinary work product: every
-# protected name is either a dot-segment or a Markdown file.
+# Non-ASCII names elsewhere ("src/café.ts", "docs/סיכום.md") are ordinary work
+# product and reach file_scope as usual.
 rel_may_alias_protected() {
-  local rest="$1" seg lower
+  local rest="$1" seg lower folded
+  local long_s=$'\xc5\xbf' kelvin=$'\xe2\x84\xaa'
 
   lower=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
   case "$lower" in
@@ -537,21 +559,28 @@ rel_may_alias_protected() {
       ;;
   esac
 
+  case "$1" in
+    *[!\ -~]*) ;;
+    *) return 1 ;;     # printable ASCII only: the textual checks are complete
+  esac
+
+  folded="${1//$long_s/s}"
+  folded="${folded//$kelvin/k}"
+  folded="${folded//[! -~]/}"
+  if rel_is_agent_control "$folded"; then
+    return 0
+  fi
+  lower=$(printf '%s' "$folded" | tr '[:upper:]' '[:lower:]')
+  case "$lower" in
+    .squad|.squad/*) return 0 ;;
+  esac
+
   while [ -n "$rest" ]; do
     seg="${rest%%/*}"
     if [ "$seg" = "$rest" ]; then rest=''; else rest="${rest#*/}"; fi
     case "$seg" in
-      *[!\ -~]*) ;;     # a byte outside printable ASCII: look closer
-      *) continue ;;
+      .*[!\ -~]*) return 0 ;;
     esac
-    case "$seg" in
-      .*) return 0 ;;
-    esac
-    if [ -z "$rest" ]; then
-      case "$seg" in
-        *.[mM][dD]) return 0 ;;
-      esac
-    fi
   done
   return 1
 }

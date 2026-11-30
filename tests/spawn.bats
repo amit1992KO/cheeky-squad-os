@@ -136,6 +136,9 @@ JSON
   [ "$status" -eq 0 ]
   [ "$(git rev-parse squad-alpha)" = "$(git rev-parse HEAD)" ]
   [ -f .claude/worktrees/alpha/later.txt ]
+  # The branch existed and was moved; "new" would hide that from the human.
+  printf '%s\n' "$output" | grep '"role":"alpha"' | jq -e '.branch_state == "advanced"'
+  printf '%s\n' "$output" | grep '"role":"beta"' | jq -e '.branch_state == "new"'
 }
 
 # --- preflight refusals ------------------------------------------------------
