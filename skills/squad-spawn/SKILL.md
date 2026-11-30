@@ -182,7 +182,8 @@ Before your first write to anything else, write your engagement record to
 `.squad/role-plan-<role.name>.md`, with exactly this shape:
 frontmatter `role: <role.name>`, `created: <ISO-8601>`, `status: active`;
 body sections in order — `## Task read`, `## Intended approach`,
-`## Deliverables` (one path per bullet), `## Assumptions`, `## Amendments`.
+`## Deliverables` (one backtick-quoted path per bullet), `## Assumptions` (each
+bullet starts with its grade tag, as in `- [assumed] …`), `## Amendments`.
 `status` is `active`, `amended` (append a timestamped note under
 `## Amendments`; never rewrite the sections above it), or `escalated`
 (below) — no other value. Grade every assumption
@@ -239,7 +240,7 @@ record is not optional even though you also returned a status.
 # Your task on this invocation
 <task description — see below per mode>
 
-Read .squad/goal.md and .squad/role-goal-<role.name>.md at any time during your work. Stay inside your file scope. Hand off deliverables by writing to your scope. When a deliverable is ready for another role, publish a hand-off manifest at .squad/role-comm-<role.name>--<consumer>.md: frontmatter `from: <role.name>`, `to: <consumer>`, `created: <ISO-8601>`, `status: ready`; then `## What's ready` (one artifact path per bullet, with a one-line description), `## How to consume` (read order, entry point, format notes), and `## Caveats` (known gaps; leave it empty only if the consumer may rely on everything).
+Read .squad/goal.md and .squad/role-goal-<role.name>.md at any time during your work. Stay inside your file scope. Hand off deliverables by writing to your scope. When a deliverable is ready for another role, publish a hand-off manifest at .squad/role-comm-<role.name>--<consumer>.md: frontmatter `from: <role.name>`, `to: <consumer>`, `created: <ISO-8601>`, `status: ready`; then `## What's ready` (one artifact path per bullet, with a one-line description), `## How to consume` (read order, entry point, format notes), and `## Caveats` (known gaps; leave it empty only if the consumer may rely on everything). Overwrite your own earlier manifest to the same consumer; if the consumer may already have read it, set `status: superseded` on it instead of deleting it.
 ```
 
 Include the workspace block only for roles that have an `environment`; omit it otherwise. Include the Step 0 block and the "Your stop conditions" block always — both are baked unconditionally, in every mode, with no opt-out. A role with an empty `## Stop conditions` section (shouldn't happen post-`squad-role`, but don't assume) still gets the contract block — it just has nothing to fire on. The "Onboarded skills" block is conditional too, but unlike the two below, its yes/no is decided per-role, not once for the whole dispatch — read straight from that role's own roster entry (`onboarded_skills`) when building its prompt, and never bake an empty heading. Resolve every `local_path` in it to an absolute path before baking it in: a worktree checkout won't have `.squad/skills/**` if it isn't tracked in git, so the relative form can silently point at nothing. The "Shared world model" block and the "Partner model" block are the two sections in this template that are decided *once, for the whole dispatch*, per steps 9 and 10 above respectively — every role in a given dispatch gets the same yes/no on each, since both reflect state that's squad-wide (or project-wide, for the partner model) rather than anything role-specific. Never bake an empty "Partner model" heading — absent or empty `.squad/partner.md` means the section is left out entirely, not printed with nothing under it.

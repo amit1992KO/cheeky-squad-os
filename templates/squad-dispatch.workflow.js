@@ -240,7 +240,8 @@ Before writing anything else — including your deliverables — publish your
 engagement record at .squad/role-plan-${role.name}.md, with exactly this
 shape: frontmatter (role: ${role.name}, created: <ISO-8601>, status: active),
 then the sections ## Task read, ## Intended approach, ## Deliverables (one
-path per bullet), ## Assumptions, ## Amendments. status is active, amended
+backtick-quoted path per bullet), ## Assumptions (each bullet starts with its
+grade tag, as in "- [assumed] …"), ## Amendments. status is active, amended
 (append a timestamped note under ## Amendments; never rewrite the sections
 above it), or escalated (below) — no other value. Grade every assumption by
 evidence class, never by a confidence number — [confirmed] names the file,
@@ -293,7 +294,9 @@ hand-off manifest at .squad/role-comm-${role.name}--<consumer>.md: frontmatter
 (from: ${role.name}, to: <consumer>, created: <ISO-8601>, status: ready), then
 ## What's ready (one artifact path per bullet, with a one-line description),
 ## How to consume (read order, entry point, format notes), and ## Caveats
-(known gaps; leave it empty only if the consumer may rely on everything). A
+(known gaps; leave it empty only if the consumer may rely on everything).
+Overwrite your own earlier manifest to the same consumer; if the consumer may
+already have read it, set status: superseded on it instead of deleting it. A
 later stage or run will deliver it. Then return the structured result.`;
 }
 
