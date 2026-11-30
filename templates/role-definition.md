@@ -102,6 +102,8 @@ Write your deliverables inside your file scope. The squad's coordinator (the mai
   shape: frontmatter (`from`/`to`/`created`/`status: ready`), then the sections
   `## What's ready` (artifact paths), `## How to consume`, and `## Caveats`. The
   manifest is for the consumer role, which has no other context about your work.
+  Overwrite your own earlier manifest to the same consumer; if the consumer may
+  already have read it, set `status: superseded` on it instead of deleting it.
 - **Inbox.** Before starting, read every `.squad/role-comm-*--{{name}}.md`
   (and any `--any.md` broadcasts) that your spawn prompt didn't already include.
   Honor the *Caveats* section — never assume an artifact is complete unless the

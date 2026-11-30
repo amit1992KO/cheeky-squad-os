@@ -680,7 +680,6 @@ Read .squad/roster.json       →  refuse if no active roles
 
 For each active role lacking an `environment`:
   Derive { workspace, dirs, env, context, tools } from the role goal + scope + tools
-  Ensure <workspace>/** is in the role's file_scope (via squad-roster)
 
 Run skills/squad-env/scripts/provision.sh (dry):
   Materialize (contained, run locally):
@@ -946,7 +945,7 @@ Schemas for `goal.md` and `roster.json` are above. `role-goal-<role-name>.md` mi
 | `.claude/workflows/squad-dispatch.js` | **Commit** | Generated dynamic-Workflow dispatch script (One-time mode, optional); committing it makes the squad's fan-out rerunnable by anyone who clones. |
 | `.squad/squads/<slug>/` | **Commit** | Parked squads (see below) — same commit-grade state as the active squad, just inactive. |
 
-The shipped `.gitignore` matches exactly this policy. In a user's project, `squad-goal` writes a managed `.squad/.gitignore` when it first creates `.squad/`, covering the four gitignored `.squad/` paths above (`partner.md`, `role-plan-*`, `role-comm-*`, `workspaces/`); it never edits the project's root `.gitignore`, so `.claude/worktrees/` is the one line left for the user to add. Users who want their generated roles to stay private can move them to `~/.claude/agents/` instead (user scope) — Claude Code's subagent scanner finds both locations.
+The shipped `.gitignore` matches exactly this policy. In a user's project, `squad-goal` writes a managed `.squad/.gitignore` when it first creates `.squad/`, covering the three per-run `.squad/` paths above (`role-plan-*`, `role-comm-*`, `workspaces/`); it never edits the project's root `.gitignore`, so `.claude/worktrees/` is left for the user to add, and `partner.md` is left to the ignore line `squad-partner` offers when that file is created (hard rule #12). Users who want their generated roles to stay private can move them to `~/.claude/agents/` instead (user scope) — Claude Code's subagent scanner finds both locations.
 
 ### One active squad, many parked
 
