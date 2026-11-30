@@ -697,6 +697,34 @@ def test_project_receipt_cannot_authorize_files_outside_the_squad_namespace(
     assert (target / "src/app.py").is_file()
 
 
+def test_receipt_cannot_claim_a_squad_whose_namespace_extends_its_own(
+    tmp_path: Path, compilers: ProviderCompilers
+) -> None:
+    target = repository(tmp_path)
+    prepared = plan_export(
+        manifest=manifest(Destination.PROJECT),
+        roster=roster(),
+        compilers=compilers,
+        target_root=target,
+    )
+    apply_export(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    namespace = squad_namespace(prepared.plan.manifest.squad.id)
+    # A squad whose ID is this one's plus "-two" gets the namespace "<ns>-htwo".
+    neighbour = f".agents/skills/{namespace}-htwo-role-reader/SKILL.md"
+    (target / neighbour).parent.mkdir(parents=True)
+    (target / neighbour).write_text("# Another squad's skill\n", encoding="utf-8")
+    assert prepared.receipt_path is not None
+    claim_in_receipt(target / prepared.receipt_path, target, neighbour)
+
+    with pytest.raises(ExportError, match="not namespaced"):
+        plan_uninstall_export(
+            target_root=target,
+            destination=Destination.PROJECT,
+            squad_id=prepared.plan.manifest.squad.id,
+        )
+    assert (target / neighbour).is_file()
+
+
 def test_validate_detects_hash_tampering_and_placeholders(
     tmp_path: Path, compilers: ProviderCompilers
 ) -> None:

@@ -597,23 +597,27 @@ def _validate_owned_namespaces(
         return
     canonical_prefix = f"{_snapshot_prefix(destination, namespace)}/"
     _, _, receipt = _canonical_paths(destination, namespace)
-    direct_roots = {
-        ".agents/skills": (2, f"{namespace}-"),
-        ".claude/agents": (2, f"{namespace}--"),
-        ".claude/skills": (2, f"{namespace}--"),
-        ".codex/agents": (2, f"{namespace}--"),
-        ".codex/skills": (2, f"{namespace}-"),
+    agent_marker = f"{namespace}--"
+    # A skill directory needs its kind marker, not just "<namespace>-": a squad
+    # whose ID extends this one ("acme-two" beside "acme") has a namespace that
+    # starts with "<namespace>-" too. A namespace never contains "--", so the
+    # agent marker needs no such care.
+    skill_prefixes = (f"{namespace}-role-", f"{namespace}-squad-dispatch/")
+    provider_roots = {
+        ".agents/skills/": skill_prefixes,
+        ".claude/agents/": (agent_marker,),
+        ".claude/skills/": (agent_marker,),
+        ".codex/agents/": (agent_marker,),
+        ".codex/skills/": skill_prefixes,
     }
     for path in paths:
         if path.startswith(canonical_prefix) or path == receipt:
             continue
-        parts = PurePosixPath(path).parts
-        matched = False
-        for root, (index, expected) in direct_roots.items():
-            if path.startswith(f"{root}/") and len(parts) > index:
-                matched = parts[index].startswith(expected)
-                break
-        if not matched:
+        owned = any(
+            path.startswith(root) and path.removeprefix(root).startswith(prefixes)
+            for root, prefixes in provider_roots.items()
+        )
+        if not owned:
             raise ExportError(
                 f"{destination.value} artifact is not namespaced for {namespace}: {path}"
             )

@@ -112,6 +112,21 @@ JSON
   printf '%s\n' "$output" | grep '"role":"beta"' | jq -e '.branch_state == "new"'
 }
 
+@test "a tag named like the role branch cannot make its commits look merged" {
+  git checkout -q -b squad-alpha
+  echo "teammate work" > teammate.txt
+  git add teammate.txt && git commit -q -m "teammate work"
+  WORK=$(git rev-parse HEAD)
+  git checkout -q -
+  git tag squad-alpha
+
+  run "$SPAWN"
+  [ "$status" -eq 0 ]
+  [ "$(git rev-parse refs/heads/squad-alpha)" = "$WORK" ]
+  [ "$(git -C .claude/worktrees/alpha symbolic-ref HEAD)" = "refs/heads/squad-alpha" ]
+  [ -f .claude/worktrees/alpha/teammate.txt ]
+}
+
 @test "an existing role branch with nothing unmerged starts from the current HEAD" {
   git branch squad-alpha
   echo "later" > later.txt

@@ -948,7 +948,8 @@ JSON
 
 @test "control: a broad-scope role is never auto-approved to edit harness settings" {
   for p in .claude/settings.json .claude/settings.local.json .claude/agents/reporter.md \
-           .codex/agents/reporter.toml .agents/skills/x/SKILL.md .mcp.json; do
+           .codex/agents/reporter.toml .agents/skills/x/SKILL.md .mcp.json \
+           .claude-plugin/plugin.json .codex-plugin/plugin.json; do
     run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
     [ "$status" -eq 0 ]
     [ -z "$output" ] || { echo "auto-approved: $p"; return 1; }
@@ -956,7 +957,9 @@ JSON
 }
 
 @test "control: a broad-scope role is never auto-approved to plant a git hook or CI workflow" {
-  for p in .git/hooks/pre-commit .git/config .github/workflows/ci.yml; do
+  for p in .git/hooks/pre-commit .git/config .gitmodules .githooks/pre-push \
+           .husky/pre-commit .github/workflows/ci.yml .github/actions/build/action.yml \
+           .github/CODEOWNERS; do
     run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
     [ "$status" -eq 0 ]
     [ -z "$output" ] || { echo "auto-approved: $p"; return 1; }
@@ -964,7 +967,8 @@ JSON
 }
 
 @test "control: instruction files defer at the root and in subdirectories" {
-  for p in CLAUDE.md AGENTS.md CLAUDE.local.md docs/CLAUDE.md pkg/api/AGENTS.md; do
+  for p in CLAUDE.md AGENTS.md CLAUDE.local.md AGENTS.override.md docs/CLAUDE.md \
+           pkg/api/AGENTS.md; do
     run_hook '{"agent_type":"broadscope","tool_name":"Edit","tool_input":{"file_path":"'"$p"'"}}'
     [ "$status" -eq 0 ]
     [ -z "$output" ] || { echo "auto-approved: $p"; return 1; }
@@ -998,7 +1002,29 @@ JSON
 }
 
 @test "control: look-alike names that are ordinary work product still auto-approve" {
-  for p in src/claude.ts docs/agents.md.txt notes/CLAUDE-notes.md .gitignore .github/README.md; do
+  for p in src/claude.ts docs/agents.md.txt notes/CLAUDE-notes.md .gitignore github/ci.yml; do
+    run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
+    [ "$status" -eq 0 ]
+    printf '%s' "$output" | jq -e '.hookSpecificOutput.decision.behavior == "allow"' \
+      || { echo "deferred: $p"; return 1; }
+  done
+}
+
+# A case-insensitive disk folds more than A-Z: U+017F (long s) opens the same
+# file as "s", U+212A (Kelvin sign) the same as "k", and other filesystems
+# ignore zero-width characters outright. The hook cannot model every folding
+# rule, so a non-ASCII byte in a dot-path or a Markdown file name defers.
+@test "control: a non-ASCII look-alike of a reserved or control path defers" {
+  for p in ".ſquad/verification.md" "AGENTſ.md" ".agentſ/skills/x/SKILL.md" ".mcp.jſon" \
+           ".github/worKflows/ci.yml" "docs/CLAUDE‍.md"; do
+    run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
+    [ "$status" -eq 0 ]
+    [ -z "$output" ] || { echo "auto-approved: $p"; return 1; }
+  done
+}
+
+@test "control: non-ASCII names in ordinary work product still auto-approve" {
+  for p in "src/café.ts" "reports/דוח.txt" "data/übersicht.csv"; do
     run_hook '{"agent_type":"broadscope","tool_name":"Write","tool_input":{"file_path":"'"$p"'"}}'
     [ "$status" -eq 0 ]
     printf '%s' "$output" | jq -e '.hookSpecificOutput.decision.behavior == "allow"' \

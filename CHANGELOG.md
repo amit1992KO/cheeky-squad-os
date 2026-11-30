@@ -14,19 +14,23 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   re-export delete plan. `plan_export`, `plan_uninstall_export`, and
   `validate_installed_export` now reject any receipt path that is not namespaced for the
   squad, with the same check generated output already passed for `user`; `project`
-  output is now held to it as well. `plugin` receipts are unchanged: that target is a
+  output is now held to it as well. Skill directories must carry their kind marker
+  (`<namespace>-role-` or `<namespace>-squad-dispatch`), so a receipt cannot claim a
+  squad whose namespace merely extends its own. `plugin` receipts are unchanged: that target is a
   dedicated directory.
 - **The permission hook never auto-approves agent-control files.** A role scoped `**`
   was auto-approved to write `.claude/settings.json`, another role's
   `.claude/agents/*.md`, `.git/hooks/*`, `.mcp.json`, `CLAUDE.md`, and CI workflows:
   only `.squad/` was reserved. `hooks/permission-request.sh` now defers on `.git/`,
-  `.claude/`, `.codex/`, `.agents/`, `.mcp.json`, `.github/workflows/`, and
-  `CLAUDE.md` / `AGENTS.md` at any depth, on both the Edit/Write and the
+  `.gitmodules`, `.githooks/`, `.husky/`, `.github/`, `.claude/`, `.codex/`,
+  `.agents/`, `.claude-plugin/`, `.codex-plugin/`, `.mcp.json`, and `CLAUDE.md`,
+  `CLAUDE.local.md`, `AGENTS.md`, `AGENTS.override.md`, on both the Edit/Write and the
   scaffolding-Bash surfaces. Deferring prompts the human; nothing is denied.
-- **The `.squad/` reservation no longer depends on letter case.** On a
-  case-insensitive disk (the macOS default) `.Squad/verification.md` is the reserved
-  file, but the hook matched the exact spelling only, so a broad-scope role was
-  auto-approved to overwrite it. Any other casing of `.squad` now defers.
+- **The `.squad/` reservation no longer depends on spelling.** On a case-insensitive
+  disk (the macOS default) `.Squad/verification.md` and `.ſquad/verification.md`
+  (U+017F) are the reserved file, but the hook matched the exact spelling only, so a
+  broad-scope role was auto-approved to overwrite it. Any other casing of `.squad`
+  now defers, and so does a non-ASCII byte in any dot-segment or Markdown file name.
 
 ### Fixed
 
@@ -39,6 +43,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   `squad-<role>` to HEAD even when the branch held commits HEAD did not have, discarding
   a teammate's work. Such a branch is now attached as it stands and reported with
   `"branch_state": "kept"`; a branch with nothing unmerged still starts from HEAD.
+  The check uses the full ref, so a tag of the same name cannot hide the commits, and a
+  failed `git worktree add` now reports git's own error.
 
 ## [1.2.0] - 2026-08-15
 

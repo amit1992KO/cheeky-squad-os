@@ -45,6 +45,15 @@
 #   - <its own environment.workspace>/** its own sandbox (hard rule #8)
 # Deferred: every other .squad/ path, for every role, at every scope.
 #
+# AGENT-CONTROL FILES
+# -------------------
+# Checked before the .squad/ reservation and before file_scope, on both
+# surfaces: files that configure an agent harness, git, or CI are never
+# auto-approved, whatever the role's scope or workspace says. So is any path
+# that could open one of them, or a reserved .squad/ file, under a spelling a
+# textual match cannot recognize. See rel_is_agent_control and
+# rel_may_alias_protected.
+#
 # THE PLAN GATE (hard rule #11)
 # -----------------------------
 # Both auto-approve surfaces above — in-scope Edit/Write and in-sandbox Bash —
@@ -475,25 +484,82 @@ rel_under_squad() {
 # prefix ever reaches them. The caller defers and the human decides.
 #
 # Matched in lower case: on a case-insensitive disk (the macOS default)
-# ".Claude/settings.json" IS ".claude/settings.json". For the same reason any
-# non-exact casing of ".squad" is treated as control here, because only the
-# exact spelling takes the structural reservation that guards squad state.
+# ".Claude/settings.json" IS ".claude/settings.json". LC_ALL=C is set above,
+# so the fold is exactly A-Z.
+#
+# Harness directories and instruction files match at any depth, because
+# harnesses read them from nested packages too. .github/, .githooks/, .husky/,
+# .gitmodules and .mcp.json only mean something at the project root.
 rel_is_agent_control() {
   local rel
   rel=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
   case "$rel" in
     .git|.git/*|*/.git|*/.git/*) return 0 ;;
+    .gitmodules|.githooks|.githooks/*|.husky|.husky/*) return 0 ;;
+    .github|.github/*) return 0 ;;
     .claude|.claude/*|*/.claude|*/.claude/*) return 0 ;;
     .codex|.codex/*|*/.codex|*/.codex/*) return 0 ;;
     .agents|.agents/*|*/.agents|*/.agents/*) return 0 ;;
-    .mcp.json|.github/workflows|.github/workflows/*) return 0 ;;
+    .claude-plugin|.claude-plugin/*|*/.claude-plugin|*/.claude-plugin/*) return 0 ;;
+    .codex-plugin|.codex-plugin/*|*/.codex-plugin|*/.codex-plugin/*) return 0 ;;
+    .mcp.json) return 0 ;;
     claude.md|*/claude.md|claude.local.md|*/claude.local.md) return 0 ;;
     agents.md|*/agents.md|agents.override.md|*/agents.override.md) return 0 ;;
+  esac
+  return 1
+}
+
+# rel_may_alias_protected <rel> → returns 0 if <rel> could open a reserved or
+# control file under a spelling the textual checks cannot recognize.
+#
+# Every protection in this hook is a textual match, and a filesystem may treat
+# two different texts as one file. Two cases are closed here:
+#
+#   1. Any casing of ".squad" other than the exact one. Only the exact
+#      spelling takes the structural reservation; ".Squad/verification.md"
+#      would otherwise fall through to file_scope and be auto-approved.
+#   2. A non-ASCII byte in a dot-segment, or in a Markdown file name. A
+#      case-insensitive disk folds more than A-Z (U+017F opens the same file
+#      as "s", U+212A the same as "k") and some filesystems ignore zero-width
+#      characters entirely, so ".ſquad", "AGENTſ.md" and ".mcp.jſon" name the
+#      protected files. The folding rules differ per filesystem and cannot be
+#      modelled here, so these defer. Fail closed, don't get clever.
+#
+# Non-ASCII names elsewhere ("src/café.ts") are ordinary work product: every
+# protected name is either a dot-segment or a Markdown file.
+rel_may_alias_protected() {
+  local rest="$1" seg lower
+
+  lower=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')
+  case "$lower" in
     .squad|.squad/*)
       rel_under_squad "$1" || return 0
       ;;
   esac
+
+  while [ -n "$rest" ]; do
+    seg="${rest%%/*}"
+    if [ "$seg" = "$rest" ]; then rest=''; else rest="${rest#*/}"; fi
+    case "$seg" in
+      *[!\ -~]*) ;;     # a byte outside printable ASCII: look closer
+      *) continue ;;
+    esac
+    case "$seg" in
+      .*) return 0 ;;
+    esac
+    if [ -z "$rest" ]; then
+      case "$seg" in
+        *.[mM][dD]) return 0 ;;
+      esac
+    fi
+  done
   return 1
+}
+
+# rel_never_scope_approved <rel> → the one question both auto-approve surfaces
+# ask before any scope or workspace test.
+rel_never_scope_approved() {
+  rel_is_agent_control "$1" || rel_may_alias_protected "$1"
 }
 
 # safe_agent_name <agent_type> → returns 0 if the name is safe to build a path
@@ -590,7 +656,7 @@ case "$TOOL_NAME" in
     if path_has_symlink "$REL_PATH"; then
       exit 0  # a textual in-scope path can escape through a symlink
     fi
-    if rel_is_agent_control "$REL_PATH"; then
+    if rel_never_scope_approved "$REL_PATH"; then
       exit 0  # harness, git and CI configuration is never scope-approved
     fi
 
@@ -711,7 +777,7 @@ case "$TOOL_NAME" in
       if path_has_symlink "$REL"; then
         exit 0  # a workspace path can escape through a symlink
       fi
-      if rel_is_agent_control "$REL"; then
+      if rel_never_scope_approved "$REL"; then
         exit 0  # a workspace declared on a control directory grants nothing
       fi
       # An operand under .squad/ takes the SAME structural reservation the

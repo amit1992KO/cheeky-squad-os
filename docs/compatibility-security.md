@@ -24,10 +24,10 @@ their runtimes have identical control surfaces.
 | Workspace access | Provider permission policy; eligible writes may be auto-approved by the hook | Provider permission policy plus runtime-owner auto-approval hook | Sandbox-enforced by generated `read-only` or `workspace-write` mode | Sandbox-enforced by the invoking Codex session |
 | Concurrent read-only dispatch | Supported where dependencies allow | Supported where dependencies allow | Instructional, dependency-safe concurrency allowed | Instructional, dependency-safe concurrency allowed |
 | Concurrent mutating dispatch | Claude dispatch path plus hook/runtime policy | Claude dispatch path plus hook/runtime policy | Unsupported by squad policy; dispatched sequentially | Unsupported by squad policy; prompt-baked dispatcher is sequential |
-| File-scope auto-approval gate | Supported only by the active Claude lifecycle runtime; out-of-scope requests defer to the human | Supported only when Claude is runtime owner; out-of-scope requests defer to the human | Unsupported | Unsupported |
+| File-scope auto-approval gate | Supported only by the active Claude lifecycle runtime; out-of-scope requests and agent-control files (harness, git, and CI configuration) defer to the human | Supported only when Claude is runtime owner; out-of-scope requests and agent-control files defer to the human | Unsupported | Unsupported |
 | Shared lifecycle hooks | Runtime-owner only | Runtime-owner only | Unsupported as an equivalent file-scope auto-approval gate | Unsupported as an equivalent file-scope auto-approval gate |
 | Standalone vendored package | Supported | Supported | Supported through plugin skills/prompts | Supported |
-| Receipt-based removal | Mechanically enforced by exporter | Mechanically enforced by exporter | Mechanically enforced by exporter | Mechanically enforced by exporter |
+| Receipt-based removal | Mechanically enforced by exporter; a project or user receipt is untrusted input and may claim only paths namespaced for its squad | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule | Mechanically enforced by exporter, same receipt rule |
 
 The important negative claim is explicit: Codex v1 has no registered file-scope
 auto-approval hook. `file_ownership` coordinates roles and is included in developer instructions, but

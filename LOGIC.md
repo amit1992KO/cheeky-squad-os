@@ -465,7 +465,9 @@ flowchart TD
     P1 -->|yes subagent| P1a{role registered<br/>in roster?}
     P1a -->|no| DEFER
     P1a -->|yes| P2{tool?}
-    P2 -->|Edit / Write| R1{path under<br/>.squad/ ?}
+    P2 -->|Edit / Write| C1{agent-control file,<br/>or a spelling that could<br/>alias one or .squad/ ?}
+    C1 -->|yes| DEFER
+    C1 -->|no| R1{path under<br/>.squad/ ?}
     R1 -->|yes| R1a{"own engagement record?<br/>.squad/role-plan-&lt;me&gt;.md"}
     R1a -->|yes bootstrap| ALLOW["decision: allow<br/>(behavior only)"]
     R1a -->|no| R2{"own outbox?<br/>.squad/role-comm-&lt;me&gt;--*"}
@@ -515,6 +517,13 @@ the roster, `verification.md`, and every other role's goal, outbox, and sandbox 
 defer to the human, at any scope. Before v0.4.1
 these were matched against `file_scope`, so a role scoped `**` auto-approved all
 of them — see the CHANGELOG's v0.4.1 security note.
+
+**Agent-control files (`C1`).** Before the `.squad/` reservation and before any scope
+test, a path that configures an agent harness, git, or CI defers, as does any path
+that could open one of those files or a reserved `.squad/` file under a spelling a
+textual match cannot recognize (another letter case, a non-ASCII look-alike). The
+scaffolding-Bash surface applies the same check to every operand. The list and the
+reasoning are in ARCHITECTURE.md's hooks section.
 
 **The plan gate (rule #11, v1.0).** `PG0`/`PG1`/`PG2` above are the same bare
 file-existence check on `.squad/role-plan-<agent_type>.md` — no schema

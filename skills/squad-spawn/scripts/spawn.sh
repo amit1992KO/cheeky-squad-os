@@ -246,17 +246,19 @@ cmd_spawn() {
     fi
 
     # A role branch can outlive its worktree. If it holds commits HEAD does not
-    # have, attach the worktree to it as it stands: resetting it (`-B`) would
-    # silently discard a teammate's work. Only a branch with nothing unmerged
-    # is moved up to HEAD, because that loses nothing.
+    # have, the worktree starts from the branch's own tip: starting from HEAD
+    # would reset it and silently discard a teammate's work. A branch with
+    # nothing unmerged starts from HEAD, because that loses nothing.
+    # Always the full ref: a bare name would resolve a same-named tag first.
     BRANCH_STATE=new
+    START=HEAD
     if git show-ref --verify --quiet "refs/heads/$BRANCH" \
-        && ! git merge-base --is-ancestor "$BRANCH" HEAD 2>/dev/null; then
+        && ! git merge-base --is-ancestor "refs/heads/$BRANCH" HEAD 2>/dev/null; then
       BRANCH_STATE=kept
+      START="refs/heads/$BRANCH"
     fi
 
-    if { [ "$BRANCH_STATE" = kept ] && git worktree add "$WT_PATH" "$BRANCH" 2>/dev/null; } \
-        || { [ "$BRANCH_STATE" = new ] && git worktree add -B "$BRANCH" "$WT_PATH" 2>/dev/null; }; then
+    if GIT_ERR=$(git worktree add -B "$BRANCH" "$WT_PATH" "$START" 2>&1 >/dev/null); then
       WT_ABS=$(cd "$WT_PATH" && pwd -P)
       printf '{"role":"%s","worktree":"%s","branch":"%s","status":"created","branch_state":"%s"}\n' \
         "$ROLE" "$WT_ABS" "$BRANCH" "$BRANCH_STATE"
@@ -268,7 +270,7 @@ cmd_spawn() {
       printf '{"role":"%s","worktree":"%s","branch":"%s","status":"exists"}\n' "$ROLE" "$WT_ABS" "$BRANCH"
       EXISTED=$((EXISTED + 1))
     else
-      err "failed to create worktree for role '$ROLE' at $WT_PATH"
+      err "failed to create worktree for role '$ROLE' at $WT_PATH: ${GIT_ERR:-unknown git error}"
       ERRORS=$((ERRORS + 1))
     fi
   done <<< "$ROLES"
