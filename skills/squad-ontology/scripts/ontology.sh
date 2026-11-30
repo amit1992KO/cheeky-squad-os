@@ -1,0 +1,449 @@
+#!/usr/bin/env bash
+# ontology.sh — the squad ontology's parser (hard rule #17).
+#
+# READ-ONLY. Parses the human-owned .squad/ontology.md and never writes any
+# file. Run from the PROJECT ROOT. Errors go to stderr. Exit 0 in every case
+# except a missing jq or awk (exit 1). The block format, the seven kinds and
+# every reason code are documented in templates/ontology.md.
+#
+# USAGE
+#   ontology.sh                    JSON lines, summary last:
+#     {"term":"<key>","label":…,"kind":…,"definition":…,"avoid":[…],
+#      "relates":[{"relation":…,"target":…}],"source":…,"status":"live|retired"}
+#     {"invalid":"<key>","block":"term|question","reasons":[…]}
+#     {"question":"<key>","asks":…,"needs":[…],"covered":true|false,"missing":[…]}
+#     {"summary":true,"terms":N,"live":N,"retired":N,"invalid":N,
+#      "questions":N,"covered":N,"uncovered":N}
+#   ontology.sh --index [--cap N]  the literal text a spawn prompt pastes in:
+#     ## Vocabulary
+#     - <key> "<label>" (<kind>): <definition> [avoid: <w>, <w>]   key order
+#     +<N> more on disk                         only beyond --cap (default 40)
+#   ontology.sh --check <file>...  every remaining argument is a file:
+#     {"drift":"<avoided word>","use":"<term-key>","file":"<path>","line":N}
+#     {"summary":true,"files":N,"drift":N}
+#   ontology.sh --skos             SKOS Turtle for the live valid terms.
+#
+# "covered" means every term a question needs is defined and live. That is
+# coverage, not truth: it says the words exist, never that the answer does.
+#
+# ABSENCE CONTRACT: no .squad/ontology.md, or one with no "## Term:" or
+# "## Question:" block, prints NOTHING in every mode, not even a summary.
+# --index and --skos are also silent when no live valid term exists, so a
+# prompt never gets an empty heading. The default mode keeps talking then:
+# it is the human's inspection surface, and silence would hide why.
+#
+# Unknown arguments are ignored: this is a reporting tool, not a gate.
+
+set -u  # no -e: a malformed block degrades to "invalid", it never aborts.
+
+LC_ALL=C
+export LC_ALL
+
+err() { echo "ontology.sh: $*" >&2; }
+
+for dep in jq awk; do
+  if ! command -v "$dep" >/dev/null 2>&1; then
+    err "$dep is required but not installed."
+    exit 1
+  fi
+done
+
+is_uint() {
+  case "$1" in
+    ''|*[!0-9]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+MODE="default"
+CAP=40
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --index) MODE="index"; shift ;;
+    --cap)
+      is_uint "${2:-}" && CAP="$2"
+      shift 2 2>/dev/null || shift $#
+      ;;
+    --skos) MODE="skos"; shift ;;
+    --check) MODE="check"; shift; break ;;
+    *) shift ;;
+  esac
+done
+
+ONTOLOGY=".squad/ontology.md"
+[ -f "$ONTOLOGY" ] || exit 0
+
+TMP=$(mktemp -d 2>/dev/null) || exit 0
+trap 'rm -rf "$TMP"' EXIT
+
+US=$'\037'  # field separator; list items inside a field are joined with \036
+
+# --- Parse: one record per "## Term:" / "## Question:" block -----------------
+#
+# A block ends at the next markdown heading of ANY level, so a field line
+# under an unrelated heading can never complete a block from outside it
+# (the same rule world.sh follows). A trailing HTML comment is stripped from
+# every field value. A repeated field inside one block: the last one wins.
+RECORDS="$TMP/records"
+awk '
+  function trim(s) {
+    sub(/[[:space:]]*<!--.*$/, "", s)
+    sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s
+  }
+  function value(line, name) { sub("^" name ":", "", line); return trim(line) }
+  function emit() {
+    if (type == "T") {
+      printf "T\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", \
+        key, f["Label"], f["Kind"], f["Definition"], f["Avoid"], \
+        f["Relates"], f["Source"], f["Status"]
+    } else if (type == "Q") {
+      printf "Q\037%s\037%s\037%s\n", key, f["Asks"], f["Needs"]
+    }
+    type = ""
+  }
+  function start(t, line) {
+    emit()
+    type = t; key = line
+    sub(/^##[ \t]+(Term|Question):/, "", key)
+    key = trim(key)
+    split("Label Kind Definition Avoid Relates Source Status Asks Needs", names, " ")
+    for (i in names) f[names[i]] = ""
+  }
+  /^##[ \t]+Term:/     { start("T", $0); next }
+  /^##[ \t]+Question:/ { start("Q", $0); next }
+  /^#+[ \t]/           { emit(); next }
+  type == "T" && /^(Label|Kind|Definition|Avoid|Relates|Source|Status):/ {
+    n = $0; sub(/:.*/, "", n); f[n] = value($0, n); next
+  }
+  type == "Q" && /^(Asks|Needs):/ {
+    n = $0; sub(/:.*/, "", n); f[n] = value($0, n); next
+  }
+  END { emit() }
+' "$ONTOLOGY" > "$RECORDS" 2>/dev/null
+
+# Absence contract: no parseable block anywhere → nothing, in every mode.
+[ -s "$RECORDS" ] || exit 0
+
+# --- Validate -------------------------------------------------------------------
+#
+# Output records:
+#   V <key> <label> <kind> <definition> <avoid list> <relates list> <source> <status>
+#   X <key> <block> <reasons csv>
+#   Q <key> <asks> <needs list> <covered 0|1> <missing list>
+# Lists are joined with \036; a relates item is "<relation> <target>".
+VALIDATED="$TMP/validated"
+awk -F"$US" '
+  function trim(s) { sub(/^[[:space:]]+/, "", s); sub(/[[:space:]]+$/, "", s); return s }
+  function list(raw, sep,    parts, n, i, out, item) {
+    out = ""
+    n = split(raw, parts, sep)
+    for (i = 1; i <= n; i++) {
+      item = trim(parts[i])
+      if (item != "") out = (out == "" ? item : out "\036" item)
+    }
+    return out
+  }
+  function add(r) { reasons = (reasons == "" ? r : reasons "," r) }
+  function check_key(k) {
+    if (k == "") add("missing_key")
+    else if (k !~ /^[a-z0-9]+(-[a-z0-9]+)*$/) add("bad_key")
+  }
+  BEGIN {
+    split("actor artifact event metric state system thing", ks, " ")
+    for (i in ks) KIND[ks[i]] = 1
+  }
+  # Pass 1: each block on its own. A block that fails here never reaches
+  # pass 2, so one broken block cannot make a healthy one look broken.
+  $1 == "T" {
+    reasons = ""
+    status = ($9 == "" ? "live" : $9)
+    check_key($2)
+    if ($3 == "") add("missing_label")
+    if ($4 == "") add("missing_kind"); else if (!($4 in KIND)) add("bad_kind")
+    if ($5 == "") add("missing_definition")
+    if ($8 == "") add("missing_source")
+    if (status != "live" && status != "retired") add("bad_status")
+    if (reasons != "") { printf "X\037%s\037term\037%s\n", $2, reasons; next }
+    nt++
+    tkey[nt] = $2; tlabel[nt] = $3; tkind[nt] = $4; tdef[nt] = $5
+    tavoid[nt] = list($6, ","); trel[nt] = list($7, ";"); tsrc[nt] = $8
+    tstatus[nt] = status
+    next
+  }
+  $1 == "Q" {
+    reasons = ""
+    check_key($2)
+    if ($3 == "") add("missing_asks")
+    if (list($4, ",") == "") add("missing_needs")
+    if (reasons != "") { printf "X\037%s\037question\037%s\n", $2, reasons; next }
+    nq++; qkey[nq] = $2; qasks[nq] = $3; qneeds[nq] = list($4, ","); nqk[$2]++
+    next
+  }
+  # Pass 2: across blocks, over pass-1 survivors only. Retired terms are
+  # kept for the record but are never checked here and never count as a
+  # target, a key or a label: retiring a term takes it out of the language.
+  END {
+    for (i = 1; i <= nt; i++) {
+      bad[i] = ""
+      if (tstatus[i] == "live") nlive[tkey[i]]++
+    }
+    # Duplicate live keys: neither block wins, both go.
+    for (i = 1; i <= nt; i++)
+      if (tstatus[i] == "live" && nlive[tkey[i]] > 1) bad[i] = "duplicate_key"
+    # The base vocabulary for the remaining checks (lower-cased).
+    for (i = 1; i <= nt; i++) {
+      if (tstatus[i] != "live" || bad[i] != "") continue
+      word[tolower(tkey[i])] = 1; word[tolower(tlabel[i])] = 1
+      na = split(tavoid[i], av, "\036")
+      for (j = 1; j <= na; j++) {
+        w = tolower(av[j])
+        if (!((w SUBSEP i) in seen)) { seen[w, i] = 1; claims[w]++ }
+      }
+    }
+    for (i = 1; i <= nt; i++) {
+      if (tstatus[i] != "live" || bad[i] != "") continue
+      r = ""
+      nr = split(trel[i], rl, "\036")
+      for (j = 1; j <= nr; j++)
+        if (rl[j] !~ /^[a-z0-9]+(-[a-z0-9]+)*[ \t]+[a-z0-9]+(-[a-z0-9]+)*$/) {
+          r = "bad_relates"; break
+        }
+      na = split(tavoid[i], av, "\036"); coll = 0; shared = 0
+      for (j = 1; j <= na; j++) {
+        w = tolower(av[j])
+        if (w in word) coll = 1
+        if (claims[w] > 1) shared = 1
+      }
+      if (coll) r = (r == "" ? "avoid_collision" : r ",avoid_collision")
+      if (shared) r = (r == "" ? "avoid_shared" : r ",avoid_shared")
+      bad[i] = r
+    }
+    # Relations last, to a fixed point: a relation must land on a term that
+    # survives every check, so invalidating one term can invalidate the
+    # terms that point at it. Only ever removes terms, so it terminates.
+    do {
+      changed = 0
+      delete ok
+      for (i = 1; i <= nt; i++)
+        if (tstatus[i] == "live" && bad[i] == "") ok[tkey[i]] = 1
+      for (i = 1; i <= nt; i++) {
+        if (tstatus[i] != "live" || bad[i] != "") continue
+        nr = split(trel[i], rl, "\036")
+        for (j = 1; j <= nr; j++) {
+          n2 = split(rl[j], parts, /[ \t]+/)
+          if (!(parts[n2] in ok)) { bad[i] = "dangling_relation"; changed = 1; break }
+        }
+      }
+    } while (changed)
+    # Coverage: every needed key is a term that survived every check.
+    # Coverage says the words exist, never that an answer is true.
+    for (i = 1; i <= nq; i++) {
+      if (nqk[qkey[i]] > 1) { printf "X\037%s\037question\037duplicate_key\n", qkey[i]; continue }
+      miss = ""
+      nn = split(qneeds[i], nd, "\036")
+      for (j = 1; j <= nn; j++)
+        if (!(nd[j] in ok)) miss = (miss == "" ? nd[j] : miss "\036" nd[j])
+      printf "Q\037%s\037%s\037%s\037%d\037%s\n", qkey[i], qasks[i], qneeds[i], (miss == "" ? 1 : 0), miss
+    }
+    for (i = 1; i <= nt; i++) {
+      if (bad[i] != "") {
+        printf "X\037%s\037term\037%s\n", tkey[i], bad[i]
+      } else {
+        printf "V\037%s\037%s\037%s\037%s\037%s\037%s\037%s\037%s\n", \
+          tkey[i], tlabel[i], tkind[i], tdef[i], tavoid[i], trel[i], tsrc[i], tstatus[i]
+      }
+    }
+  }
+' "$RECORDS" > "$VALIDATED"
+
+count() { awk -F"$US" -v t="$1" '$1==t' "$VALIDATED" | wc -l | tr -d ' '; }
+
+# --- Mode: default JSON lines ------------------------------------------------------
+
+if [ "$MODE" = "default" ]; then
+  while IFS="$US" read -r t key label kind definition avoid relates source status; do
+    [ "$t" = "V" ] || continue
+    jq -nc --arg term "$key" --arg label "$label" --arg kind "$kind" \
+      --arg definition "$definition" --arg avoid "$avoid" --arg relates "$relates" \
+      --arg source "$source" --arg status "$status" '
+      def items: if . == "" then [] else split("\u001e") end;
+      {term:$term, label:$label, kind:$kind, definition:$definition,
+       avoid: ($avoid | items),
+       relates: ($relates | items | map([splits("[ \t]+")] | {relation: .[0], target: .[1]})),
+       source:$source, status:$status}'
+  done < "$VALIDATED"
+
+  while IFS="$US" read -r t key block reasons; do
+    [ "$t" = "X" ] || continue
+    jq -nc --arg invalid "$key" --arg block "$block" --arg r "$reasons" \
+      '{invalid:$invalid, block:$block, reasons: ($r | split(","))}'
+  done < "$VALIDATED"
+
+  while IFS="$US" read -r t key asks needs covered missing; do
+    [ "$t" = "Q" ] || continue
+    jq -nc --arg q "$key" --arg asks "$asks" --arg needs "$needs" \
+      --argjson covered "$([ "$covered" = 1 ] && echo true || echo false)" --arg missing "$missing" '
+      def items: if . == "" then [] else split("\u001e") end;
+      {question:$q, asks:$asks, needs:($needs | items), covered:$covered,
+       missing:($missing | items)}'
+  done < "$VALIDATED"
+
+  TERMS=$(count V)
+  LIVE=$(awk -F"$US" '$1=="V" && $9=="live"' "$VALIDATED" | wc -l | tr -d ' ')
+  RETIRED=$((TERMS - LIVE))
+  jq -nc --argjson terms "$TERMS" --argjson live "$LIVE" --argjson retired "$RETIRED" \
+    --argjson invalid "$(count X)" --argjson questions "$(count Q)" \
+    --argjson covered "$(awk -F"$US" '$1=="Q" && $5=="1"' "$VALIDATED" | wc -l | tr -d ' ')" \
+    '{summary:true, terms:$terms, live:$live, retired:$retired, invalid:$invalid,
+      questions:$questions, covered:$covered, uncovered:($questions - $covered)}'
+  exit 0
+fi
+
+# Live, valid terms only, sorted by key (byte order under LC_ALL=C).
+LIVE_TERMS="$TMP/live"
+awk -F"$US" '$1=="V" && $9=="live"' "$VALIDATED" | sort -t"$US" -k2,2 > "$LIVE_TERMS"
+
+# --- Mode: --index --------------------------------------------------------------
+#
+# The literal text a spawn prompt pastes in. Silent when no live valid term
+# exists: a prompt has nothing to be told, so it gets no heading at all.
+if [ "$MODE" = "index" ]; then
+  [ -s "$LIVE_TERMS" ] || exit 0
+  printf '## Vocabulary\n'
+  awk -F"$US" -v cap="$CAP" '
+    NR <= cap {
+      line = "- " $2 " \"" $3 "\" (" $4 "): " $5
+      if ($6 != "") { a = $6; gsub(/\036/, ", ", a); line = line " [avoid: " a "]" }
+      print line
+    }
+    END { if (NR > cap) print "+" (NR - cap) " more on disk" }
+  ' "$LIVE_TERMS"
+  exit 0
+fi
+
+# --- Mode: --check <file>... ------------------------------------------------------
+#
+# Reports, never edits. One drift line per avoided word per line of a file,
+# in the order the words first appear on that line; then a summary. Matching
+# is case-insensitive (ASCII letters only, under LC_ALL=C) on whole words or
+# phrases: the characters on either side must not be a letter, digit or
+# underscore, and runs of spaces or tabs count as one space. A phrase broken
+# across two lines is not seen. An unreadable file is skipped with a note on
+# stderr; the run still exits 0.
+if [ "$MODE" = "check" ]; then
+  AVOIDS="$TMP/avoids"   # word \037 term-key, live valid terms only
+  awk -F"$US" '$6 != "" {
+    n = split($6, a, "\036")
+    for (i = 1; i <= n; i++) printf "%s\037%s\n", a[i], $2
+  }' "$LIVE_TERMS" > "$AVOIDS"
+  FILES=0
+  DRIFT="$TMP/drift"
+  : > "$DRIFT"
+  for f in "$@"; do
+    if [ ! -f "$f" ] || [ ! -r "$f" ]; then
+      err "skipping unreadable file: $f"
+      continue
+    fi
+    FILES=$((FILES + 1))
+    [ -s "$AVOIDS" ] || continue
+    # The avoid list arrives through the environment: BWK awk rejects a
+    # newline inside a -v value, and mishandles NR==FNR on an empty file.
+    ONTOLOGY_AVOIDS="$(cat "$AVOIDS")" ONTOLOGY_FILE="$f" awk '
+      BEGIN {
+        file = ENVIRON["ONTOLOGY_FILE"]
+        n = split(ENVIRON["ONTOLOGY_AVOIDS"], rows, "\n")
+        for (i = 1; i <= n; i++) {
+          split(rows[i], kv, "\037")
+          word[i] = kv[1]; use[i] = kv[2]
+          w = tolower(kv[1]); gsub(/[ \t]+/, " ", w); needle[i] = w
+        }
+      }
+      function wordch(c) { return c ~ /[a-z0-9_]/ }
+      {
+        l = tolower($0); gsub(/[ \t]+/, " ", l)
+        m = 0
+        for (i = 1; i <= n; i++) {
+          rest = l; off = 0; first = 0
+          while ((p = index(rest, needle[i])) > 0) {
+            at = off + p
+            before = (at > 1) ? substr(l, at - 1, 1) : ""
+            after = substr(l, at + length(needle[i]), 1)
+            if (!wordch(before) && !wordch(after)) { first = at; break }
+            off = at; rest = substr(l, at + 1)
+          }
+          if (first) { m++; pos[m] = first; hit[m] = i }
+        }
+        for (a = 2; a <= m; a++)
+          for (b = a; b > 1 && pos[b - 1] > pos[b]; b--) {
+            t = pos[b]; pos[b] = pos[b - 1]; pos[b - 1] = t
+            t = hit[b]; hit[b] = hit[b - 1]; hit[b - 1] = t
+          }
+        for (a = 1; a <= m; a++)
+          printf "%s\037%s\037%s\037%d\n", word[hit[a]], use[hit[a]], file, FNR
+      }
+    ' "$f" >> "$DRIFT"
+  done
+  while IFS="$US" read -r w use f line; do
+    jq -nc --arg drift "$w" --arg use "$use" --arg file "$f" --argjson line "$line" \
+      '{drift:$drift, use:$use, file:$file, line:$line}'
+  done < "$DRIFT"
+  jq -nc --argjson files "$FILES" --argjson drift "$(wc -l < "$DRIFT" | tr -d ' ')" \
+    '{summary:true, files:$files, drift:$drift}'
+  exit 0
+fi
+
+# --- Mode: --skos ---------------------------------------------------------------------
+#
+# SKOS Turtle for live valid terms, sorted by key, no dependency beyond awk.
+# Keys are lowercase kebab-case (bad_key otherwise), which is always a legal
+# Turtle local name, so term:<key> needs no escaping. Literals escape the
+# backslash, the double quote, tab and carriage return; everything else,
+# UTF-8 included, is written as is, which Turtle allows. What SKOS cannot
+# carry is dropped, not invented: Kind, Source, retired terms, questions,
+# and relation names (skos:related is one unnamed, symmetric link).
+if [ "$MODE" = "skos" ]; then
+  [ -s "$LIVE_TERMS" ] || exit 0
+  awk -F"$US" '
+    function lit(s,    out, i, c) {
+      out = ""
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "\\") out = out "\\\\"
+        else if (c == "\"") out = out "\\\""
+        else if (c == "\t") out = out "\\t"
+        else if (c == "\r") out = out "\\r"
+        else out = out c
+      }
+      return "\"" out "\""
+    }
+    BEGIN {
+      print "@prefix skos: <http://www.w3.org/2004/02/skos/core#> ."
+      print "@prefix term: <urn:squad-os:term:> ."
+    }
+    {
+      print ""
+      print "term:" $2 " a skos:Concept ;"
+      printf "    skos:prefLabel %s ;\n", lit($3)
+      printf "    skos:definition %s", lit($5)
+      if ($6 != "") {
+        n = split($6, a, "\036"); line = ""
+        for (i = 1; i <= n; i++) line = line (i > 1 ? " , " : "") lit(a[i])
+        printf " ;\n    skos:hiddenLabel %s", line
+      }
+      if ($7 != "") {
+        n = split($7, r, "\036"); line = ""; delete got
+        for (i = 1; i <= n; i++) {
+          k = split(r[i], parts, /[ \t]+/); t = parts[k]
+          if (t in got) continue
+          got[t] = 1
+          line = line (line == "" ? "" : " , ") "term:" t
+        }
+        printf " ;\n    skos:related %s", line
+      }
+      print " ."
+    }
+  ' "$LIVE_TERMS"
+  exit 0
+fi
+
+exit 0
