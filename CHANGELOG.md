@@ -24,6 +24,14 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
 
 ### Security
 
+- **Skills no longer pre-approve every shell command and every file write.** Five
+  skills declared `allowed-tools` with bare `Bash`, `Write` and `Edit`, which Claude
+  Code treats as "run without asking for the rest of this turn": any command, any
+  file, including the harness settings the permission hook refuses to approve. Each
+  skill now pre-approves only its own bundled script and writes under `.squad/`.
+  Anything else reaches you as a normal prompt. `squad-env` said it never runs an
+  install without your approval; now the platform enforces that, not the prose.
+
 - **A receipt can no longer claim files outside the squad's namespace.** A receipt is
   read back from the export target, so it is untrusted input. Before this, a hand-edited
   `project` or `user` receipt that listed any existing file with its current hash (a
@@ -56,6 +64,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); version
   control names; a dot-segment with a non-ASCII byte always defers.
 
 ### Fixed
+
+- **The plugin works when installed under a path that contains a space.** Hook
+  commands and two script invocations used `${CLAUDE_PLUGIN_ROOT}` unquoted, so on a
+  machine whose plugin directory sits under, for example, `Application Support`, the
+  hooks failed with "No such file" and the squad ran with no goal injection and no
+  file-scope approval. Every path is now quoted, as the plugin reference requires.
+- **A long goal or partner model can no longer push the goal out of context.** Claude
+  Code replaces any session-start context over 10,000 characters with a file path and
+  a short preview. The hook now stays under that limit: the goal goes first and whole,
+  the partner model is cut at a line break with a pointer to the file, and the text
+  says so whenever something was cut.
+- `CLAUDE.md` imports `AGENTS.md` instead of asking the reader to open it, so
+  contributors using Claude Code actually load the contributor contract.
 
 - **Re-export no longer orphans a modified file.** When a receipt-owned file had been
   edited and was no longer generated (its role was deactivated, for example), the plan

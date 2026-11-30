@@ -422,3 +422,71 @@ Always ask first: anything customer-facing.'
   [[ "$output" == *"jq not installed"* ]]
   [[ "$output" == *"1 open escalation is waiting on your ruling"* ]]
 }
+
+# ---- Context size (Claude Code caps additionalContext at 10,000 characters) ----
+#
+# Past the cap Claude Code replaces the whole string with a file path and a
+# 2,000-character preview, and does not ask the model to read the file. So an
+# oversized partner model would silently push the goal out of context, which
+# is exactly what hard rule #2 forbids. The hook keeps its own output under
+# the cap: the goal first and whole, the partner model cut at a line break
+# with a pointer to the file.
+
+# long_lines <count> <label> → <count> lines of 100 characters, each numbered.
+long_lines() {
+  awk -v n="$1" -v label="$2" 'BEGIN {
+    for (i = 1; i <= n; i++) printf "%s line %04d %s\n", label, i, sprintf("%080d", 0)
+  }'
+}
+
+@test "size: a large partner model is cut at a line break and the goal stays whole" {
+  publish_goal "$(long_lines 30 goal)"
+  long_lines 120 partner > "$PROJECT_DIR/.squad/partner.md"
+  run_hook
+  [ "$status" -eq 0 ]
+  [ "$(ctx | wc -m)" -le 10000 ]
+  ctx | grep -q "goal line 0001"
+  ctx | grep -q "goal line 0030"
+  ctx | grep -q "partner line 0001"
+  ! ctx | grep -q "partner line 0120"
+  ctx | grep -q "partner.md is cut here"
+  # Every partner line that made it is a whole line.
+  [ "$(ctx | grep -c '^partner line [0-9]* 0\{80\}$')" -eq "$(ctx | grep -c '^partner line')" ]
+}
+
+@test "size: an oversized goal is cut at a line break and says to read the file" {
+  publish_goal "$(long_lines 150 goal)"
+  run_hook
+  [ "$status" -eq 0 ]
+  [ "$(ctx | wc -m)" -le 10000 ]
+  ctx | grep -q "goal line 0001"
+  ! ctx | grep -q "goal line 0150"
+  ctx | grep -q "goal.md is cut here"
+}
+
+@test "size: with an oversized goal the partner model is named, not injected" {
+  publish_goal "$(long_lines 150 goal)"
+  long_lines 20 partner > "$PROJECT_DIR/.squad/partner.md"
+  run_hook
+  [ "$(ctx | wc -m)" -le 10000 ]
+  ! ctx | grep -q "partner line 0001"
+  ctx | grep -q "partner.md was left out"
+}
+
+@test "size: context under the cap is emitted exactly as before" {
+  publish_goal "$(long_lines 30 goal)"
+  long_lines 20 partner > "$PROJECT_DIR/.squad/partner.md"
+  run_hook
+  ! ctx | grep -q "cut here"
+  ! ctx | grep -q "left out"
+  ctx | grep -q "goal line 0030"
+  ctx | grep -q "partner line 0020"
+}
+
+@test "size: the escalation notice survives a cut" {
+  publish_goal "$(long_lines 150 goal)"
+  printf -- '---\nrole: scout\nstatus: escalated\n---\n' > "$PROJECT_DIR/.squad/role-plan-scout.md"
+  run_hook
+  [ "$(ctx | wc -m)" -le 10000 ]
+  ctx | grep -q "open escalation"
+}

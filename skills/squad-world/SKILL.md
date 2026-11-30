@@ -2,7 +2,10 @@
 name: squad-world
 description: Use when the human wants to record, inspect, settle, or research what the squad believes about the world — phrases like "the squad should know X", "note that X is true", "what does the squad believe about X", "show the world model", "what's disputed", "settle the disagreement about X", "adjudicate X", "that's no longer true", "retire the belief about X", "research the domain first", or "research whether X changed". Manages owner-keyed claims files under .squad/world as the shared belief ledger — the human's own beliefs and rulings in claims-user.md, a read/adjudicate surface over every role's claims file, and the research verb's human-gated findings in claims-research.md. Seed, inspect, adjudicate, and retire are triggered on demand; research is the one exception, offered once by squad-onboard after goal approval and re-runnable thereafter.
 license: MIT
-allowed-tools: [Read, Write, Edit, Bash]
+allowed-tools:
+  - Read
+  - Edit(.squad/**)
+  - 'Bash(bash "${CLAUDE_PLUGIN_ROOT}/skills/squad-world/scripts/world.sh" *)'
 ---
 
 # squad-world

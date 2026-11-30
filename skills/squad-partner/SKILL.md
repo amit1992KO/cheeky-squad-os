@@ -12,7 +12,9 @@ description: >-
   at most 3 skippable questions), show, update (diff → confirm → bump `updated`),
   delete (requires typing `yes, delete`).
 license: MIT
-allowed-tools: [Read, Write, Edit, Bash]
+allowed-tools:
+  - Read
+  - Edit(.squad/**)
 ---
 
 # squad-partner

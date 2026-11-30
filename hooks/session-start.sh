@@ -256,9 +256,43 @@ emit_context() {
   fi
 }
 
+# --- Context budget -----------------------------------------------------------
+#
+# Claude Code caps additionalContext at 10,000 characters. Past the cap it
+# replaces the WHOLE string with a file path and a 2,000-character preview,
+# and does not ask the model to read that file — so one oversized partner
+# model would push the goal out of context without anyone noticing, which is
+# what hard rule #2 forbids. The hook therefore keeps its own output under
+# the cap and says so in the text when it cuts something:
+#   1. the escalation notice is reserved first (it is short and fixed);
+#   2. the goal comes next, whole if it fits, else cut at a line break with
+#      an instruction to read the file;
+#   3. the partner model gets whatever is left, cut at a line break, or is
+#      named and left out when less than PARTNER_MIN is left.
+# Lengths come from ${#var} and awk's length(): characters in a UTF-8 locale,
+# bytes otherwise. Bytes never undercount characters, so either way the
+# result stays under the cap. Cuts fall on line breaks, never inside a
+# character.
+CONTEXT_CAP=9500
+PARTNER_MIN=600
+GOAL_CUT='[squad-os: .squad/goal.md is cut here to fit the session-start limit. Read .squad/goal.md in full before acting.]'
+PARTNER_CUT='[squad-os: .squad/partner.md is cut here to fit the session-start limit. Read the file for the rest.]'
+PARTNER_OUT='[squad-os: .squad/partner.md was left out to fit the session-start limit. Read the file before relying on the partner model.]'
+
+# fit_lines <text> <max> → the leading whole lines of <text> that fit in <max>.
+fit_lines() {
+  printf '%s\n' "$1" | awk -v max="$2" '{ n += length($0) + 1; if (n > max) exit; print }'
+}
+
+BUDGET=$((CONTEXT_CAP - ${#NOTICE} - 2))
+
 if [ -f "$GOAL" ]; then
   CONTENT=$(cat "$GOAL" 2>/dev/null || printf '%s' '<failed to read .squad/goal.md>')
   PREAMBLE='[squad-os squad goal in scope — every action must serve this outcome]'
+  GOAL_ROOM=$((BUDGET - ${#PREAMBLE} - 2))
+  if [ "${#CONTENT}" -gt "$GOAL_ROOM" ]; then
+    CONTENT="$(fit_lines "$CONTENT" $((GOAL_ROOM - ${#GOAL_CUT} - 2 - ${#PARTNER_OUT} - 2)))"$'\n\n'"$GOAL_CUT"
+  fi
   CTX="$PREAMBLE"$'\n\n'"$CONTENT"
 else
   CTX='no squad goal set — run /squad-os:squad-onboard to set one'
@@ -278,7 +312,15 @@ if [ -s "$PARTNER" ]; then
   PARTNER_CONTENT=$(cat "$PARTNER" 2>/dev/null || printf '%s' '')
   if [ -n "$PARTNER_CONTENT" ]; then
     PARTNER_PREAMBLE='[squad-os partner model in scope — .squad/partner.md, hard rule #12: told, not inferred]'
-    CTX="$CTX"$'\n\n'"$PARTNER_PREAMBLE"$'\n\n'"$PARTNER_CONTENT"
+    PARTNER_ROOM=$((BUDGET - ${#CTX} - 2 - ${#PARTNER_PREAMBLE} - 2))
+    if [ "${#PARTNER_CONTENT}" -le "$PARTNER_ROOM" ]; then
+      CTX="$CTX"$'\n\n'"$PARTNER_PREAMBLE"$'\n\n'"$PARTNER_CONTENT"
+    elif [ "$PARTNER_ROOM" -ge "$PARTNER_MIN" ]; then
+      PARTNER_CONTENT=$(fit_lines "$PARTNER_CONTENT" $((PARTNER_ROOM - ${#PARTNER_CUT} - 2)))
+      CTX="$CTX"$'\n\n'"$PARTNER_PREAMBLE"$'\n\n'"$PARTNER_CONTENT"$'\n\n'"$PARTNER_CUT"
+    else
+      CTX="$CTX"$'\n\n'"$PARTNER_OUT"
+    fi
   fi
 fi
 
