@@ -55,6 +55,8 @@ _MUTATING_CAPABILITIES = frozenset(
         Capability.SHELL_EXECUTE.value,
     }
 )
+_MARKETPLACE = ".agents/plugins/marketplace.json"
+_PACKAGE_MANIFEST = ".codex-plugin/plugin.json"
 _PROFILE_EFFORT = {
     ReasoningProfile.FAST: ReasoningEffort.LOW,
     ReasoningProfile.BALANCED: ReasoningEffort.MEDIUM,
@@ -153,7 +155,7 @@ def compile_codex_plugin(
     if "LICENSE" not in runtime_files:
         raise ContractError("a self-contained Codex plugin requires LICENSE in runtime_files")
     plugin_files: dict[str, bytes] = {
-        ".codex-plugin/plugin.json": pretty_json(plugin_manifest).encode("utf-8"),
+        _PACKAGE_MANIFEST: pretty_json(plugin_manifest).encode("utf-8"),
         "LICENSE": runtime_files["LICENSE"],
         f"skills/{provider_dispatch_skill_id(manifest.squad.id)}/SKILL.md": (
             _dispatch_skill(manifest, roles)
@@ -176,11 +178,11 @@ def compile_codex_plugin(
             continue
         plugin_files[f"runtime/{path}"] = content
     output: dict[str, bytes] = {
-        ".agents/plugins/marketplace.json": pretty_json(marketplace).encode("utf-8"),
+        _MARKETPLACE: pretty_json(marketplace).encode("utf-8"),
         **plugin_files,
     }
     output.update(
-        {f"plugins/{plugin_name}/{path}": content for path, content in plugin_files.items()}
+        {f"{_package_root(plugin_name)}{path}": content for path, content in plugin_files.items()}
     )
     return dict(sorted(output.items()))
 
@@ -459,18 +461,26 @@ class CodexAdapter:
                     OwnedRoot(_AGENT_MOUNTS["skills/"], _skill_prefixes(namespace)),
                 )
             )
+        if destination is Destination.PLUGIN:
+            # The package sits at the plugin root and again under the local
+            # marketplace's plugins/<namespace>/, beside the marketplace file.
+            return (
+                ArtifactLayout(files=frozenset({_MARKETPLACE}))
+                | _package_layout("", namespace)
+                | _package_layout(_package_root(namespace), namespace)
+            )
         return ArtifactLayout()
 
     def validate(self, manifest: SquadManifest, files: Mapping[str, bytes]) -> None:
         namespace = provider_namespace(manifest.squad.id)
         paths = sorted(files)
         if manifest.destination is Destination.PLUGIN:
-            required = ".codex-plugin/plugin.json"
+            required = _PACKAGE_MANIFEST
             if required not in files:
                 raise ExportError(f"Codex plugin output is missing {required}")
             validate_package_manifest(required, files[required], manifest.export_version, namespace)
-            marketplace_path = ".agents/plugins/marketplace.json"
-            nested_manifest = f"plugins/{namespace}/.codex-plugin/plugin.json"
+            marketplace_path = _MARKETPLACE
+            nested_manifest = f"{_package_root(namespace)}{_PACKAGE_MANIFEST}"
             if marketplace_path not in files or nested_manifest not in files:
                 raise ExportError("Codex plugin output is missing its local marketplace wrapper")
             _validate_marketplace(
@@ -499,6 +509,23 @@ class CodexAdapter:
             "Packaged custom roles are dispatched from the vendored prompts because plugin "
             "custom-agent discovery is not assumed.\n"
         )
+
+
+def _package_root(namespace: str) -> str:
+    return f"plugins/{namespace}/"
+
+
+def _package_layout(prefix: str, namespace: str) -> ArtifactLayout:
+    """Every path one copy of the Codex package may hold below ``prefix``."""
+
+    return ArtifactLayout(
+        files=frozenset({f"{prefix}{_PACKAGE_MANIFEST}", f"{prefix}LICENSE"}),
+        roots=(
+            OwnedRoot(f"{prefix}skills/", _skill_prefixes(namespace)),
+            OwnedRoot(f"{prefix}roles/", (agent_prefix(namespace),)),
+            OwnedRoot(f"{prefix}runtime/"),
+        ),
+    )
 
 
 def _skill_prefixes(namespace: str) -> tuple[str, ...]:

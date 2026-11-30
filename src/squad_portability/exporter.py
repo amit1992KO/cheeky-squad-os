@@ -520,30 +520,33 @@ def _capture_state(root: Path, target_path: str) -> PathState:
 
 
 def _engine_layout(destination: Destination, namespace: str) -> ArtifactLayout:
-    """The snapshot directory and receipt the engine itself writes for a squad."""
+    """Every path the engine itself writes for a squad at ``destination``."""
 
     _, _, receipt = _canonical_paths(destination, namespace)
-    return ArtifactLayout(
+    layout = ArtifactLayout(
         files=frozenset({receipt}),
         roots=(OwnedRoot(f"{snapshot_prefix(destination, namespace)}/"),),
     )
+    if destination is Destination.PLUGIN:
+        layout |= ArtifactLayout(
+            files=frozenset({"ACTIVATION.md", "LICENSE"}), roots=(OwnedRoot("shared/"),)
+        )
+    return layout
 
 
 def _validate_owned_namespaces(
     paths: Iterable[str], destination: Destination, namespace: str, registry: AdapterRegistry
 ) -> None:
-    """Reject any path a project or user export of this squad could not own.
+    """Reject any path an export of this squad to ``destination`` could not own.
 
-    Both destinations share their target with files the squad does not own, so every
-    owned path must lie in the engine's snapshot or in a root some registered
-    adapter declares for this squad's namespace. Every registered adapter counts,
-    not just the selected ones: a receipt may still own a provider dropped since.
-    A plugin target is a dedicated directory and a session writes nothing; neither
-    is namespaced.
+    A path is owned only when the engine's layout or a registered adapter's layout
+    for this destination and namespace claims it. Project and user targets hold
+    files the squad does not own, so those layouts are namespaced; a plugin target
+    is a dedicated directory, but its receipt still may claim only paths a plugin
+    export can produce. Every registered adapter counts, not just the selected
+    ones: a receipt may still own the output of a provider dropped since.
     """
 
-    if destination not in {Destination.PROJECT, Destination.USER}:
-        return
     owned = _engine_layout(destination, namespace)
     for adapter in registry.adapters:
         owned |= adapter.layout(destination, namespace)

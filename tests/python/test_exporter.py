@@ -24,6 +24,7 @@ from squad_portability.exporter import (
 )
 from squad_portability.migration import load_roster
 from squad_portability.receipt import ExportReceipt, ReceiptFile
+from squad_portability.runtime import collect_runtime_files
 
 ROOT = Path(__file__).parents[2]
 FIXTURES = ROOT / "tests" / "fixtures" / "portable"
@@ -124,7 +125,7 @@ def codex_plugin(squad: SquadManifest, _roster: Roster, _runtime: object) -> dic
             json.dumps(marketplace, sort_keys=True) + "\n"
         ).encode(),
         ".codex-plugin/plugin.json": manifest_bytes,
-        f".agents/skills/{namespace}-squad-dispatch/SKILL.md": (
+        f"skills/{namespace}-squad-dispatch/SKILL.md": (
             b"# Dispatch\n\nUse vendored, prompt-baked roles sequentially for mutations.\n"
         ),
         f"plugins/{namespace}/.codex-plugin/plugin.json": manifest_bytes,
@@ -696,6 +697,87 @@ def test_project_receipt_cannot_authorize_files_outside_the_squad_namespace(
             target_root=target,
         )
     assert (target / "src/app.py").is_file()
+
+
+@pytest.mark.parametrize(
+    "unowned",
+    ["notes.md", "docs/notes.md", "roles/notes.md", "plugins/{namespace}/notes.md"],
+)
+def test_plugin_receipt_cannot_authorize_files_outside_the_plugin_layout(
+    tmp_path: Path, compilers: ProviderCompilers, unowned: str
+) -> None:
+    target = tmp_path / "portable-plugin"
+    target.mkdir()
+    unused_home = tmp_path / "unused-home"
+    prepared = plan_export(
+        manifest=manifest(Destination.PLUGIN),
+        roster=roster(),
+        compilers=compilers,
+        target_root=target,
+        home=unused_home,
+    )
+    apply_export(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    claimed = unowned.format(namespace=squad_namespace(prepared.plan.manifest.squad.id))
+    (target / claimed).parent.mkdir(parents=True, exist_ok=True)
+    (target / claimed).write_text("The owner's own notes.\n", encoding="utf-8")
+    assert prepared.receipt_path is not None
+    claim_in_receipt(target / prepared.receipt_path, target, claimed)
+
+    with pytest.raises(ExportError, match=rf"not namespaced.*{claimed}"):
+        plan_uninstall_export(
+            target_root=target,
+            destination=Destination.PLUGIN,
+            squad_id=prepared.plan.manifest.squad.id,
+            home=unused_home,
+        )
+    with pytest.raises(ExportError, match=rf"not namespaced.*{claimed}"):
+        plan_export(
+            manifest=prepared.plan.manifest,
+            roster=roster(),
+            compilers=compilers,
+            target_root=target,
+            home=unused_home,
+        )
+    assert (target / claimed).is_file()
+
+
+@pytest.mark.parametrize(
+    "providers",
+    [(Provider.CLAUDE,), (Provider.CODEX,), (Provider.CLAUDE, Provider.CODEX)],
+    ids=["claude", "codex", "claude-codex"],
+)
+def test_real_plugin_receipt_validates_and_uninstalls_cleanly(
+    tmp_path: Path, providers: tuple[Provider, ...]
+) -> None:
+    target = tmp_path / "portable-plugin"
+    target.mkdir()
+    unused_home = tmp_path / "unused-home"
+    runtime = collect_runtime_files(ROOT)
+    arguments = {
+        "manifest": manifest(Destination.PLUGIN, providers),
+        "roster": roster(),
+        "target_root": target,
+        "home": unused_home,
+        "vendored_files": runtime,
+        "executable_paths": {path for path in runtime if path.endswith(".sh")},
+        "license_bytes": runtime["LICENSE"],
+    }
+    prepared = plan_export(**arguments)
+    apply_export(prepared, confirmed_plan_id=prepared.plan.plan_id)
+    squad_id = prepared.plan.manifest.squad.id
+
+    validate_installed_export(
+        target_root=target, destination=Destination.PLUGIN, squad_id=squad_id, home=unused_home
+    )
+    assert plan_export(**arguments).plan.writes == ()
+    uninstall = plan_uninstall_export(
+        target_root=target, destination=Destination.PLUGIN, squad_id=squad_id, home=unused_home
+    )
+    result = apply_uninstall_export(uninstall, confirmed_plan_id=uninstall.plan.plan_id)
+
+    assert result.preserved_modified == ()
+    assert result.receipt_retained is False
+    assert not any(path.is_file() for path in target.rglob("*"))
 
 
 def test_receipt_cannot_claim_a_squad_whose_namespace_extends_its_own(

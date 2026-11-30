@@ -65,6 +65,9 @@ _REQUIRED_HOOKS = (
     "hooks/user-prompt-submit.sh",
 )
 _RUNTIME_PREFIXES = ("commands/", "hooks/", "scripts/", "skills/", "templates/")
+_PLUGIN_MANIFEST = ".claude-plugin/plugin.json"
+_PLUGIN_ROLE_MAP = ".squad/provider-role-map.json"
+_PLUGIN_README = "README.md"
 
 
 def _require_claude(manifest: SquadManifest) -> None:
@@ -419,9 +422,9 @@ def compile_claude_plugin(
     canonical = canonical_roster(manifest, roster)
     artifacts = _vendored_runtime(manifest, runtime_files)
     generated = {
-        ".claude-plugin/plugin.json": _plugin_manifest(manifest),
-        ".squad/provider-role-map.json": provider_role_map(manifest, canonical),
-        "README.md": _activation_readme(manifest, canonical),
+        _PLUGIN_MANIFEST: _plugin_manifest(manifest),
+        _PLUGIN_ROLE_MAP: provider_role_map(manifest, canonical),
+        _PLUGIN_README: _activation_readme(manifest, canonical),
         **compile_claude_agents(manifest, canonical),
     }
     collisions = sorted(set(artifacts) & set(generated))
@@ -476,13 +479,23 @@ class ClaudeAdapter:
             return ArtifactLayout(
                 roots=(OwnedRoot(_AGENT_MOUNTS["agents/"], (agent_prefix(namespace),)),)
             )
+        if destination is Destination.PLUGIN:
+            # The plugin root is the package: its manifest, role map, README and
+            # license, the squad's agents, and the vendored runtime directories.
+            return ArtifactLayout(
+                files=frozenset({_PLUGIN_MANIFEST, _PLUGIN_ROLE_MAP, _PLUGIN_README, "LICENSE"}),
+                roots=(
+                    OwnedRoot("agents/", (agent_prefix(namespace),)),
+                    *(OwnedRoot(prefix) for prefix in _RUNTIME_PREFIXES),
+                ),
+            )
         return ArtifactLayout()
 
     def validate(self, manifest: SquadManifest, files: Mapping[str, bytes]) -> None:
         namespace = provider_namespace(manifest.squad.id)
         paths = sorted(files)
         if manifest.destination is Destination.PLUGIN:
-            required = ".claude-plugin/plugin.json"
+            required = _PLUGIN_MANIFEST
             if required not in files:
                 raise ExportError(f"Claude plugin output is missing {required}")
             validate_package_manifest(required, files[required], manifest.export_version, namespace)
