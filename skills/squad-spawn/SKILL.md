@@ -299,7 +299,7 @@ You (a skill) **cannot launch a workflow yourself** — the only triggers are th
 
 > *"This squad has N roles — it's a good fit for the Workflow dispatch path: deterministic fan-out, structured hand-offs, resumable in-session. Run `/squad-os:squad-workflow` to dispatch it that way (you'll be asked to approve the workflow run). Note: workflow subagents run with file edits auto-approved, so a role's writes are not gated by its file_scope on that path — it fans out read/analyze roles with self-policed scoped writes; keep code-mutating roles on this direct path. A role that hits a stop condition on this path returns `status: "blocked"` from its step AND still writes its engagement record with `status: escalated` — `verify.sh` trusts only the record, never the step's return value alone."*
 
-Then stop, or proceed with the direct-`Agent` path if the user prefers it. See the ["Dynamic Workflows"](../../ARCHITECTURE.md) section of `ARCHITECTURE.md` for where this fits and the canonical script shape in `${CLAUDE_PLUGIN_ROOT}/templates/squad-dispatch.workflow.js`.
+Then stop, or proceed with the direct-`Agent` path if the user prefers it. See the ["Dynamic Workflows"](../../docs/ARCHITECTURE.md) section of `docs/ARCHITECTURE.md` for where this fits and the canonical script shape in `${CLAUDE_PLUGIN_ROOT}/templates/squad-dispatch.workflow.js`.
 
 #### Optional: dispatch through Orca (one worker and worktree per role)
 

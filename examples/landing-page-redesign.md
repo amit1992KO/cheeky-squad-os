@@ -485,7 +485,7 @@ matches the role goal as written; no divergence to flag this invocation.
 <!-- none — status: active -->
 ```
 
-Four grades, one bullet each, each owing exactly what `ARCHITECTURE.md`'s
+Four grades, one bullet each, each owing exactly what `docs/ARCHITECTURE.md`'s
 evidence-grade glossary says it owes. The `[assumed]` bullet is the one to
 watch — its `if wrong →` clause names a literal Definition-of-done bullet
 from `.squad/goal.md`, not a vague "something might break." §10 shows why

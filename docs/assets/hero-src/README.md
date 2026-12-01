@@ -100,6 +100,24 @@ writeFileSync(`${dir}/list.txt`, [...lines, `file '${frames.at(-1).file}'`].join
 await browser.close()
 ```
 
+## Social preview
+
+`docs/assets/social-preview.png` is the card GitHub shows when the repository is
+shared: the dark still, scaled to fit 1280 x 640 with a margin, on `#0d1117`. GitHub
+takes it only as an upload (Settings, General, Social preview). Rebuild it after the
+dark still changes, with Python and Pillow:
+
+```python
+from PIL import Image
+
+hero = Image.open("docs/assets/hero-dark.png").convert("RGBA")
+scale = min((1280 - 96) / hero.width, (640 - 64) / hero.height)
+hero = hero.resize((round(hero.width * scale), round(hero.height * scale)), Image.LANCZOS)
+card = Image.new("RGBA", (1280, 640), "#0d1117")
+card.alpha_composite(hero, ((1280 - hero.width) // 2, (640 - hero.height) // 2))
+card.convert("RGB").save("docs/assets/social-preview.png", optimize=True)
+```
+
 ## License
 
 The images are output and carry this repository's license. `index.tsx` and

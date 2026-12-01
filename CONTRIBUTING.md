@@ -6,21 +6,27 @@ discovery, permissions, and activation honest.
 ## Repository layout
 
 ```text
-schemas/                         manifest, roster, role, and export-plan JSON Schemas
-src/squad_portability/   frozen contracts, migration, plans, receipts, exporter
-src/.../adapters/               ProviderAdapter Protocol, registry, Claude, Codex, Hermes, OpenClaw
-src/.../orca.py                 Orca dispatch plan (not a provider; see docs/orca.md)
-.claude-plugin/                 source Claude lifecycle plugin manifest
-.codex-plugin/                  source Codex plugin manifest
-skills/                         ten lifecycle/authoring skills
-hooks/                          Claude SessionStart, UserPromptSubmit, PermissionRequest
-templates/                      lifecycle and dispatch templates
-examples/                       cadence examples and portable export walkthrough
-tests/python/                   contracts, adapters, exporter, receipts, hardening
-tests/*.bats                    Bash runtime tests
-tests/fixtures/                 canonical contracts and provider goldens
-docs/                           ADRs, provider guides, compatibility/security
+.claude-plugin/              Claude lifecycle plugin and marketplace manifests
+.codex-plugin/               Codex plugin manifest
+skills/                      the ten lifecycle skills and the scripts five of them run
+commands/                    the squad-workflow command
+hooks/                       SessionStart, UserPromptSubmit, PermissionRequest
+templates/                   files a squad is created from
+schemas/                     manifest, roster, role and export-plan JSON Schemas
+src/squad_portability/       the exporter: contracts, migration, plans, receipts
+  adapters/                  one module per provider, behind one Protocol and registry
+  orca.py                    Orca dispatch plan (not a provider; see docs/orca.md)
+tests/python/                contracts, adapters, exporter, receipts, hardening
+tests/*.bats                 Bash runtime tests for hooks and skill scripts
+tests/fixtures/              canonical contracts and provider goldens
+docs/                        design, export guides, decision records (index: docs/README.md)
+examples/                    worked squads, one per cadence (index: examples/README.md)
+.github/                     CI workflow, issue forms, pull request template
 ```
+
+The repository root is the plugin root. Claude Code discovers `skills/`, `commands/`
+and `hooks/` there, skills read `templates/` by path, and the exporter copies from
+those four folders (and `LICENSE`) into a package, so they stay at the top level.
 
 ## Architecture rules
 
@@ -174,6 +180,8 @@ neither may be `runtime_owner`. Keep every claim traceable to
 - Update README, architecture/logic, compatibility, provider guide, smoke test, and
   changelog alongside behavior.
 - Use GitHub-flavored CommonMark and valid Mermaid syntax.
+- Link documents by relative path. `tests/doc-links.sh` fails on a link to a file that
+  does not exist; add a moved or new document to `docs/README.md`.
 
 ## Full local gate
 
@@ -186,6 +194,7 @@ PYTHONDONTWRITEBYTECODE=1 python3 -m pytest -q -p no:cacheprovider tests
 shellcheck hooks/*.sh skills/**/scripts/*.sh tests/*.sh
 bats tests/*.bats
 bash tests/mermaid-lint.sh
+bash tests/doc-links.sh
 bash tests/workflow-syntax.sh
 ```
 
@@ -208,6 +217,8 @@ skill-discovery, plugin, and prompt-baked dispatch in temporary homes.
   unless the task explicitly authorizes it.
 
 ## Issues
+
+Open an issue from one of the forms; they ask for what follows.
 
 Bug reports should include OS, Python/provider CLI versions, destination, selected
 providers, redacted manifest/roster, the plan ID, and expected versus observed behavior.

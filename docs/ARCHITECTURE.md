@@ -55,11 +55,11 @@ Every adapter satisfies one `ProviderAdapter` Protocol (`adapters/base.py`) and 
 entry in `adapters/registry.py`, so a new provider is one adapter module plus one
 registry entry and no engine edit. A receipt may claim a path only when the engine's
 own layout or a registered adapter's declared layout owns it, for every destination.
-See [ADR 0004](docs/adr/0004-provider-adapter-registry.md). Orca answers a different
+See [ADR 0004](adr/0004-provider-adapter-registry.md). Orca answers a different
 question from a provider (who runs the agents and where, not which files a runtime
 loads), so it is a dispatch plan beside the engine, reusing its plan-ID confirmation and
-atomic apply; see [ADR 0006](docs/adr/0006-orca-as-dispatch-plan.md) and
-[docs/orca.md](docs/orca.md).
+atomic apply; see [ADR 0006](adr/0006-orca-as-dispatch-plan.md) and
+[docs/orca.md](orca.md).
 
 This division promotes the central audit conclusion into an invariant: one shared
 contract, provider-owned syntax. A portability bug should not be fixed by leaking a
@@ -111,7 +111,7 @@ a project's or the home's `.hermes/skills/`; OpenClaw writes to `~/.openclaw/ski
 plus one workspace `AGENTS.md` per role. Neither edits a shared config file; the lead
 skill's activation notes print what the human adds. Their per-role tools, models and
 file ownership are instructional, except an OpenClaw read-only role's tool denial once
-the human adds its entry. See [docs/compatibility-security.md](docs/compatibility-security.md) for the
+the human adds its entry. See [docs/compatibility-security.md](compatibility-security.md) for the
 complete labeled matrix.
 
 ## What the plugin contains (and does not)

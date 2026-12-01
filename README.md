@@ -130,8 +130,8 @@ looks for open-source skills that teach the role its domain and how to operate i
 platform, proposes them for your approval, and says so when nothing fits.
 
 The three cadences (`one-time`, `multi-use`, `evergreen`) decide how the squad is
-dispatched. [ARCHITECTURE.md](ARCHITECTURE.md) has the full design and
-[LOGIC.md](LOGIC.md) the decision flow of every hook and skill.
+dispatched. [ARCHITECTURE.md](docs/ARCHITECTURE.md) has the full design and
+[LOGIC.md](docs/LOGIC.md) the decision flow of every hook and skill.
 
 ## Export a squad
 
@@ -230,8 +230,9 @@ vulnerability, see [SECURITY.md](SECURITY.md).
 
 | Read | For |
 | --- | --- |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | The design: hard rules, skills, hooks, data files |
-| [LOGIC.md](LOGIC.md) | Decision flow of each hook and skill, as diagrams |
+| [docs/](docs/README.md) | Index of every document below, plus the decision records |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | The design: hard rules, skills, hooks, data files |
+| [docs/LOGIC.md](docs/LOGIC.md) | Decision flow of each hook and skill, as diagrams |
 | [docs/portability.md](docs/portability.md) | Export destinations, plans, receipts |
 | [docs/compatibility-security.md](docs/compatibility-security.md) | What each provider enforces |
 | [docs/providers/claude.md](docs/providers/claude.md), [codex.md](docs/providers/codex.md), [hermes.md](docs/providers/hermes.md), [openclaw.md](docs/providers/openclaw.md) | Activating an exported squad |
@@ -249,8 +250,8 @@ shellcheck hooks/*.sh skills/**/scripts/*.sh tests/*.sh
 bats tests/*.bats
 ```
 
-[CONTRIBUTING.md](CONTRIBUTING.md) has the full gate and the rules for changing
-contracts, adapters, and enforcement language.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the repository layout, the full gate and the
+rules for changing contracts, adapters, and enforcement language.
 
 ## License
 
