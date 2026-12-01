@@ -253,6 +253,12 @@ bats tests/*.bats
 [CONTRIBUTING.md](CONTRIBUTING.md) has the repository layout, the full gate and the
 rules for changing contracts, adapters, and enforcement language.
 
+## Author
+
+Built by [Amit Kolton](https://github.com/amit1992KO). Related:
+[Counterfoil](https://github.com/amit1992KO/counterfoil), project continuity and context
+provenance for AI coding sessions.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

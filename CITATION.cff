@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "Squad OS"
+abstract: "Turns a measurable goal into the agent roles it needs, gives each role a file scope and a done-signal, and checks the work against evidence."
+authors:
+  - family-names: "Kolton"
+    given-names: "Amit"
+repository-code: "https://github.com/amit1992KO/squad-os"
+license: MIT
