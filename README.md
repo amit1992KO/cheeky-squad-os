@@ -5,12 +5,13 @@
 ### Ship the discipline, not the team.
 
 *Give it a goal. It builds the team that goal needs, holds that team to evidence, and
-packages the same roles for Claude Code, Codex, Hermes Agent and OpenClaw.*
+packages the same roles for Claude Code, Codex, Hermes Agent and OpenClaw, and plans them
+as Orca workers.*
 
 [![CI](https://github.com/amit1992KO/squad-os/actions/workflows/ci.yml/badge.svg)](https://github.com/amit1992KO/squad-os/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.2.1-blue.svg)](CHANGELOG.md)
-[![Providers](https://img.shields.io/badge/providers-Claude_Code_%7C_Codex_%7C_Hermes_%7C_OpenClaw-6f42c1.svg)](docs/compatibility-security.md)
+[![Providers](https://img.shields.io/badge/providers-Claude_Code_%7C_Codex_%7C_Hermes_%7C_OpenClaw_%7C_Orca_dispatch-6f42c1.svg)](docs/compatibility-security.md)
 
 **[Quickstart](#quickstart)** · **[How it works](#how-it-works)** ·
 **[Export](#export-a-squad)** · **[Examples](#examples)** ·
@@ -27,8 +28,8 @@ packages the same roles for Claude Code, Codex, Hermes Agent and OpenClaw.*
 
 Most agent frameworks ship a fixed cast: a planner, a coder, a reviewer. Squad OS
 ships **no roles at all**. You state a measurable goal, and it derives the roles that
-goal needs: three for an email audit, five for a marketing agency, different ones every
-time. What it does ship is the contract those roles work under.
+goal needs: one for a narrow job, three for an email audit, five for a marketing agency,
+different ones every time. What it does ship is the contract those roles work under.
 
 ```text
 You: Get Kettleworks' acquisition cost to $58 or under by mid-November.
@@ -111,7 +112,7 @@ Ten skills and three hooks. Five ideas carry most of the weight:
 
 1. **One goal, written down.** Every role reads the same `.squad/goal.md`, and
    every prompt you send carries a reminder of it.
-2. **Five seats.** A squad holds at most five active roles. A plan that wants a sixth is
+2. **Five seats.** A squad holds one to five active roles. A plan that wants a sixth is
    consolidated, not exempted.
 3. **Roles own files.** Each role declares the paths it may write. Writes inside that
    scope are approved for you; everything else comes to you as a normal prompt.
