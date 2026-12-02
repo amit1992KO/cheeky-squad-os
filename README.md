@@ -5,7 +5,7 @@
 ### Ship the discipline, not the team.
 
 *Give it a goal. It builds the team that goal needs, holds that team to evidence, and
-packages the same roles for Claude Code, Codex, Hermes Agent and OpenClaw, and plans them*
+packages the same roles for Claude Code, Codex, Hermes Agent and OpenClaw.*
 
 [![CI](https://github.com/amit1992KO/squad-os/actions/workflows/ci.yml/badge.svg)](https://github.com/amit1992KO/squad-os/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
